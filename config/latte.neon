@@ -1,6 +1,6 @@
 parameters:
     latteVariable:
-        cssVersion: 11
+        cssVersion: 12
         jsVersion: 4
 
 services:

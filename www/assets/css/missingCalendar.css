@@ -52,6 +52,17 @@
 .mc .pf-kpi-label { margin-top: 2px; font-size: 11px; }
 .mc .pf-kpi.mc-kpi-absent { max-width: 340px; }
 .mc-kpi-names { margin-top: 4px; color: #333; font-size: 12px; }
+/* Na úzkej obrazovke sa čísla mesiaca skladajú do mriežky 2 × 2 na celú šírku,
+   aby nerozťahovali stránku do strán. */
+@media (max-width: 767.98px) {
+	.mc-head-nav, .mc .pf-kpis { width: 100%; }
+	.mc .pf-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.mc .pf-kpi { min-width: 0; }
+	.mc .pf-kpi.mc-kpi-absent { max-width: none; }
+}
+@media (max-width: 575.98px) {
+	.mc-nav-title { min-width: 0; flex: 1 1 auto; font-size: 20px; }
+}
 
 /* Na širokej obrazovke sa stránka posúva celá a hlavička mriežky ostáva prilepená hore;
    na úzkej sa mriežka posúva do strán vo vlastnom ráme. */

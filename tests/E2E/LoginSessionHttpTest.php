@@ -341,7 +341,7 @@ final class LoginSessionHttpTest extends DatabaseTestCase
 		$header = $this->findMediaCookie($response);
 		self::assertNotNull($header);
 		$attributes = explode('; ', $header);
-		// value from config/.env.test; the real config/.env is never read in tests
+		// value from config/.env.test; the real env/.env is never read in tests
 		$secret = $_ENV['MEDIA_COOKIE_SECRET'] ?? null;
 		self::assertIsString($secret);
 		self::assertNotSame('', $secret);

@@ -50,13 +50,13 @@ class Bootstrap
 	}
 
 	/**
-	 * Načíta config/.env* pre dané prostredie do $_ENV a $_SERVER.
+	 * Načíta env/.env a config/.env.* pre dané prostredie do $_ENV a $_SERVER.
 	 * Ktoré súbory a v akom poradí, určuje EnvironmentFileLoader.
 	 */
 	public static function loadEnvironment(Environment $environment): void
 	{
 		$values = EnvironmentFileLoader::resolve(
-			dirname(__DIR__) . '/config',
+			dirname(__DIR__),
 			$environment,
 			self::OptionalEnvironmentKeys,
 			self::getEnvironmentValue(...),

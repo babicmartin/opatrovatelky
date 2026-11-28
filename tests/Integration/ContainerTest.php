@@ -22,12 +22,12 @@ final class ContainerTest extends ContainerTestCase
 	public function testTestEnvironmentUsesOnlyTheCommittedTestValues(): void
 	{
 		$this->getContainer();
-		$committed = EnvironmentFileLoader::read(dirname(__DIR__, 2) . '/config', Environment::TEST);
+		$committed = EnvironmentFileLoader::read(dirname(__DIR__, 2), Environment::TEST);
 
 		self::assertSame($committed['MEDIA_COOKIE_SECRET'], $_ENV['MEDIA_COOKIE_SECRET']);
-		// keys that exist only in the machine's config/.env must never reach a test run
+		// keys that exist only in the machine's env/.env must never reach a test run
 		foreach (['DB_USER', 'DB_NAME', 'DB_PASSWORD', 'CRM_AI_USER', 'CRM_AI_PASSWORD'] as $key) {
-			self::assertArrayNotHasKey($key, $_ENV, $key . ' leaked from config/.env into the test environment.');
+			self::assertArrayNotHasKey($key, $_ENV, $key . ' leaked from env/.env into the test environment.');
 		}
 	}
 }

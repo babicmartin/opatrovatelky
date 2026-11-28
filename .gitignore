@@ -38,3 +38,6 @@ Thumbs.db
 
 # Reports and SQL migrations (run on the database by hand)
 /report/
+
+# Values of this machine (passwords, MEDIA_COOKIE_SECRET), see config/.env.example
+/env/

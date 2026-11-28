@@ -122,7 +122,7 @@ What to try: a context of another presenter; a listed context with a foreign `id
 | Files under the web root | `www/documents`, `www/export`, `www/uploads`. `www/.htaccess` forbids `documents/` and `export/` with a rewrite rule; `security-scan.php status` prints the rule it finds for each folder |
 | Audit log | `app/Model/Service/Audit/ChangeAuditLogger.php` (`logCreated`, `logDeleted`, `logDocumentUploaded`, `logDocumentDeleted`), `ChangeLogRepository` |
 | Login, session | `app/UI/Login/`, `app/Model/Security/AdminAuthenticator.php`, `config/security.neon` |
-| Environment and secrets | `config/.env*`, `App\Model\Settings\EnvironmentFileLoader`, `App\Bootstrap::loadEnvironment()` |
+| Environment and secrets | `env/.env`, `config/.env.*`, `App\Model\Settings\EnvironmentFileLoader`, `App\Bootstrap::loadEnvironment()` |
 | Earlier security work | `workflow/_active/zabezpecenie-prihlasovania/`, `workflow/_active/authorizator/`, `workflow/cybersecurity/` (read before auditing `login` or `config`, so settled points are not raised again) |
 
 ## 6. Working with the test suite

@@ -47,10 +47,11 @@ config/
 - User: root
 - Password: (empty)
 
-**Environment files (`config/.env*`):** loaded by `App\Model\Settings\EnvironmentFileLoader`, called from `App\Bootstrap::loadEnvironment()`.
-- Priority, highest first: real environment variable → `config/.env` (this machine, git-ignored, required for development and production) → `config/.env.<environment>` (shared non-secret defaults, committed, optional).
-- Tests (`APP_ENV=test`) read only `config/.env.test` (committed, no real secrets) plus optional git-ignored `config/.env.test.local`. `config/.env` is never read in tests.
-- New key: add it to `config/.env.example`, to `config/.env` on every machine, and to `config/.env.test` if tests need it. A key that may be missing on a machine goes to `Bootstrap::OptionalEnvironmentKeys`.
+**Environment files (`env/.env`, `config/.env.*`):** loaded by `App\Model\Settings\EnvironmentFileLoader`, called from `App\Bootstrap::loadEnvironment()`.
+- Priority, highest first: real environment variable → `env/.env` (this machine, git-ignored, required for development and production) → `config/.env.<environment>` (shared non-secret defaults, committed, optional).
+- The machine file lives in `env/`, outside `config/`, so uploading `config/` to the server never overwrites the server's passwords. `config/.env` is no longer read.
+- Tests (`APP_ENV=test`) read only `config/.env.test` (committed, no real secrets) plus optional git-ignored `config/.env.test.local`. `env/.env` is never read in tests.
+- New key: add it to `config/.env.example`, to `env/.env` on every machine, and to `config/.env.test` if tests need it. A key that may be missing on a machine goes to `Bootstrap::OptionalEnvironmentKeys`.
 - Never put test-only values or secrets into PHP constants.
 
 **Key Tables:**

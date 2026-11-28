@@ -29,8 +29,8 @@ final class EnvironmentFileLoaderTest extends TestCase
 
 	public function testTestEnvironmentNeverReadsTheMachineFile(): void
 	{
-		$this->write('.env', "DB_PASSWORD=real-secret\nMEDIA_COOKIE_SECRET=real\n");
-		$this->write('.env.test', "MEDIA_COOKIE_SECRET=committed\nTEST_DATABASE_USER=root\n");
+		$this->write('env/.env', "DB_PASSWORD=real-secret\nMEDIA_COOKIE_SECRET=real\n");
+		$this->write('config/.env.test', "MEDIA_COOKIE_SECRET=committed\nTEST_DATABASE_USER=root\n");
 
 		self::assertSame(
 			['MEDIA_COOKIE_SECRET' => 'committed', 'TEST_DATABASE_USER' => 'root'],
@@ -40,8 +40,8 @@ final class EnvironmentFileLoaderTest extends TestCase
 
 	public function testLocalTestFileOverridesTheCommittedOne(): void
 	{
-		$this->write('.env.test', "TEST_DATABASE_USER=root\nTEST_DATABASE_PASSWORD=\n");
-		$this->write('.env.test.local', "TEST_DATABASE_USER=ci\n");
+		$this->write('config/.env.test', "TEST_DATABASE_USER=root\nTEST_DATABASE_PASSWORD=\n");
+		$this->write('config/.env.test.local', "TEST_DATABASE_USER=ci\n");
 
 		self::assertSame(
 			['TEST_DATABASE_USER' => 'ci', 'TEST_DATABASE_PASSWORD' => ''],
@@ -51,9 +51,9 @@ final class EnvironmentFileLoaderTest extends TestCase
 
 	public function testMachineFileOverridesCommittedEnvironmentDefaults(): void
 	{
-		$this->write('.env.development', "FEATURE_FLAG=off\nDB_NAME=shared\n");
-		$this->write('.env.production', "FEATURE_FLAG=production-only\n");
-		$this->write('.env', "DB_NAME=mine\nDB_PASSWORD=\"p=1;x\"\n");
+		$this->write('config/.env.development', "FEATURE_FLAG=off\nDB_NAME=shared\n");
+		$this->write('config/.env.production', "FEATURE_FLAG=production-only\n");
+		$this->write('env/.env', "DB_NAME=mine\nDB_PASSWORD=\"p=1;x\"\n");
 
 		self::assertSame(
 			['FEATURE_FLAG' => 'off', 'DB_NAME' => 'mine', 'DB_PASSWORD' => 'p=1;x'],
@@ -63,23 +63,34 @@ final class EnvironmentFileLoaderTest extends TestCase
 
 	public function testCommittedEnvironmentDefaultsAreOptional(): void
 	{
-		$this->write('.env', "DB_NAME=mine\n");
+		$this->write('env/.env', "DB_NAME=mine\n");
 
 		self::assertSame(['DB_NAME' => 'mine'], EnvironmentFileLoader::read($this->dir, Environment::PRODUCTION));
 	}
 
+	/**
+	 * Uploading the config folder to the server must not change the server's own values.
+	 */
+	public function testMachineFileInsideTheConfigFolderIsIgnored(): void
+	{
+		$this->write('config/.env', "DB_NAME=uploaded-from-a-laptop\nMEDIA_COOKIE_SECRET=laptop\n");
+		$this->write('env/.env', "DB_NAME=server\n");
+
+		self::assertSame(['DB_NAME' => 'server'], EnvironmentFileLoader::read($this->dir, Environment::PRODUCTION));
+	}
+
 	public function testMissingMachineFileIsReportedByName(): void
 	{
-		$this->write('.env.test', "TEST_DATABASE_USER=root\n");
+		$this->write('config/.env', "DB_NAME=old-place\n");
 
 		$this->expectException(RuntimeException::class);
-		$this->expectExceptionMessage('config/.env pre prostredie "production"');
+		$this->expectExceptionMessage('env/.env pre prostredie "production"');
 		EnvironmentFileLoader::read($this->dir, Environment::PRODUCTION);
 	}
 
 	public function testMissingTestFileIsReportedByName(): void
 	{
-		$this->write('.env', "DB_NAME=mine\n");
+		$this->write('env/.env', "DB_NAME=mine\n");
 
 		$this->expectException(RuntimeException::class);
 		$this->expectExceptionMessage('config/.env.test pre prostredie "test"');
@@ -88,7 +99,7 @@ final class EnvironmentFileLoaderTest extends TestCase
 
 	public function testProcessEnvironmentWinsAndOptionalKeysDefaultToEmpty(): void
 	{
-		$this->write('.env', "DB_NAME=from-file\nDB_USER=file-user\n");
+		$this->write('env/.env', "DB_NAME=from-file\nDB_USER=file-user\n");
 		$process = ['DB_NAME' => 'from-process', 'UNRELATED' => 'ignored'];
 
 		self::assertSame(
@@ -104,7 +115,7 @@ final class EnvironmentFileLoaderTest extends TestCase
 
 	public function testCommittedTestFileIsSafeToShare(): void
 	{
-		$values = EnvironmentFileLoader::read(dirname(__DIR__, 4) . '/config', Environment::TEST);
+		$values = EnvironmentFileLoader::read(dirname(__DIR__, 4), Environment::TEST);
 
 		foreach (['TEST_DATABASE_DSN', 'TEST_DATABASE_USER', 'TEST_DATABASE_PASSWORD', 'MEDIA_COOKIE_SECRET'] as $key) {
 			self::assertArrayHasKey($key, $values);
@@ -114,8 +125,8 @@ final class EnvironmentFileLoaderTest extends TestCase
 		self::assertStringStartsWith('test', $values['MEDIA_COOKIE_SECRET']);
 	}
 
-	private function write(string $name, string $content): void
+	private function write(string $path, string $content): void
 	{
-		FileSystem::write($this->dir . '/' . $name, $content);
+		FileSystem::write($this->dir . '/' . $path, $content);
 	}
 }

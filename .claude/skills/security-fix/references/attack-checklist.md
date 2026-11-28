@@ -185,7 +185,7 @@ Read `workflow/_active/zabezpecenie-prihlasovania/ANALYZA_A_WORKFLOW.md` first; 
 - **Session settings** in `config/*.neon`: cookie flags, expiration, save path.
 - **`.htaccess`**: directory listing off, no script execution in upload and document folders, dot-files and `.env` denied, what `Require` each protected folder states.
 - **Entry scripts in `www/`** other than `index.php`; leftover tools, dumps, backups, `phpinfo`.
-- **Secrets**: only in `config/.env` (git-ignored); none in PHP constants, `.neon` files, JavaScript or committed test files beyond the fake ones in `.env.test`.
+- **Secrets**: only in `env/.env` (git-ignored); none in PHP constants, `.neon` files, JavaScript or committed test files beyond the fake ones in `.env.test`.
 - **Dependencies**: `composer audit`.
 - **Folders that must not be reachable**: `temp/`, `log/`, `private/`, `config/`, `vendor/`, `.git/`.
 

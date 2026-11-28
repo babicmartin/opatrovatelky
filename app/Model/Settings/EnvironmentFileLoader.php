@@ -8,34 +8,40 @@ use Dotenv\Dotenv;
 use RuntimeException;
 
 /**
- * Číta súbory config/.env* podľa prostredia.
+ * Číta súbory .env podľa prostredia.
  *
  * Priorita od najvyššej:
  *   1. skutočná premenná prostredia (proces, server, CI),
- *   2. súbor stroja mimo Gitu: `.env`, v testoch `.env.test.local`,
- *   3. spoločné hodnoty v Gite: `.env.<prostredie>`.
+ *   2. súbor stroja mimo Gitu: `env/.env`, v testoch `config/.env.test.local`,
+ *   3. spoločné hodnoty v Gite: `config/.env.<prostredie>`.
  *
- * Testy nikdy nečítajú `.env`, takže sa nedostanú k skutočným heslám.
+ * Súbor stroja leží mimo `config/`, aby ho nahratie priečinka `config/` na server neprepísalo.
+ * Starý `config/.env` sa už nečíta.
+ *
+ * Testy nikdy nečítajú `env/.env`, takže sa nedostanú k skutočným heslám.
  */
 final class EnvironmentFileLoader
 {
+	/** Súbor stroja s heslami, relatívne ku koreňu projektu. */
+	public const string MachineFile = 'env/.env';
+
 	/**
-	 * Súbory od najnižšej priority po najvyššiu.
+	 * Súbory od najnižšej priority po najvyššiu, cesty relatívne ku koreňu projektu.
 	 *
-	 * @return list<array{name: string, required: bool}>
+	 * @return list<array{path: string, required: bool}>
 	 */
 	public static function getFiles(Environment $environment): array
 	{
 		if ($environment === Environment::TEST) {
 			return [
-				['name' => '.env.test', 'required' => true],
-				['name' => '.env.test.local', 'required' => false],
+				['path' => 'config/.env.test', 'required' => true],
+				['path' => 'config/.env.test.local', 'required' => false],
 			];
 		}
 
 		return [
-			['name' => '.env.' . $environment->value, 'required' => false],
-			['name' => '.env', 'required' => true],
+			['path' => 'config/.env.' . $environment->value, 'required' => false],
+			['path' => self::MachineFile, 'required' => true],
 		];
 	}
 
@@ -44,18 +50,18 @@ final class EnvironmentFileLoader
 	 *
 	 * @return array<string, string>
 	 */
-	public static function read(string $configDir, Environment $environment): array
+	public static function read(string $rootDir, Environment $environment): array
 	{
 		$values = [];
 
 		foreach (self::getFiles($environment) as $file) {
-			$path = rtrim($configDir, '/\\') . '/' . $file['name'];
+			$path = rtrim($rootDir, '/\\') . '/' . $file['path'];
 
 			if (!is_file($path)) {
 				if ($file['required']) {
 					throw new RuntimeException(sprintf(
-						'Chýba súbor config/%s pre prostredie "%s". Vzor je v config/.env.example.',
-						$file['name'],
+						'Chýba súbor %s pre prostredie "%s". Vzor je v config/.env.example.',
+						$file['path'],
 						$environment->value,
 					));
 				}
@@ -79,13 +85,13 @@ final class EnvironmentFileLoader
 	 * @return array<string, string>
 	 */
 	public static function resolve(
-		string $configDir,
+		string $rootDir,
 		Environment $environment,
 		array $optionalKeys,
 		Closure $processValue,
 	): array
 	{
-		$values = self::read($configDir, $environment) + array_fill_keys($optionalKeys, '');
+		$values = self::read($rootDir, $environment) + array_fill_keys($optionalKeys, '');
 
 		foreach ($values as $key => $value) {
 			$values[$key] = $processValue($key) ?? $value;

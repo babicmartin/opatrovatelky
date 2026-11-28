@@ -62,6 +62,28 @@ final readonly class MissingRegistryDayCounter
 	}
 
 	/**
+	 * Minutes of the time from–to per person, for the records whose day lies inside the period.
+	 * Only a one-day record carries a time; a record without it adds nothing. Overlapping records are added up.
+	 *
+	 * @param list<MissingRegistryRecord> $records
+	 * @return array<int, int> user id => minutes
+	 */
+	public function countMinutesByUser(array $records, DateTimeImmutable $from, DateTimeImmutable $to): array
+	{
+		$minutes = [];
+		foreach ($records as $record) {
+			$recordMinutes = $record->getMinutes();
+			if ($recordMinutes === 0 || $this->getDaysInPeriod($record, $from, $to) === []) {
+				continue;
+			}
+
+			$minutes[$record->userId] = ($minutes[$record->userId] ?? 0) + $recordMinutes;
+		}
+
+		return $minutes;
+	}
+
+	/**
 	 * @return array{calendarDays: int, workingDays: int, weekendDays: int, holidays: array<string, string>}
 	 *         `holidays` holds only the days of rest that fall on Monday to Friday, date => name
 	 */

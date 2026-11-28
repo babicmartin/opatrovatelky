@@ -7,6 +7,7 @@ use App\Model\Enum\MissingRegistry\MissingType;
 use App\Model\Service\MissingRegistry\MissingRegistryDayCounter;
 use App\Model\Utils\Date\DateService;
 use App\Model\Utils\Date\HolidayService;
+use App\Model\Utils\Time\TimeService;
 use DateTimeImmutable;
 use Tests\Support\PHPUnit\TestCase;
 
@@ -106,6 +107,22 @@ final class MissingRegistryDayCounterTest extends TestCase
 		self::assertTrue($this->counter->isCountedRecordDay($duty, $saturday));
 	}
 
+	public function testMinutesAddUpTheTimeOfOneDayRecordsInThePeriod(): void
+	{
+		$records = [
+			// 8:00–11:30 and 13:15–14:00 on the same day: 3 h 30 min + 45 min.
+			$this->timedRecord(self::Karol, '2026-11-10', '08:00', '11:30', MissingType::LEKAR),
+			$this->timedRecord(self::Karol, '2026-11-10', '13:15', '14:00', MissingType::LEKAR),
+			$this->timedRecord(self::Karol, '2026-12-01', '09:00', '10:00', MissingType::OCR),
+			// Without a time the record adds no hours, whatever its length.
+			$this->record(self::Sona, '2026-11-02', '2026-11-06', MissingType::DOVOLENKA),
+		];
+
+		self::assertSame([self::Karol => 255], $this->minutes($records, '2026-11-01', '2026-11-30'));
+		self::assertSame([self::Karol => 315], $this->minutes($records, '2026-01-01', '2026-12-31'));
+		self::assertSame([], $this->minutes($records, '2026-10-01', '2026-10-31'));
+	}
+
 	public function testRangeOfNovember2026(): void
 	{
 		// 1 November is a Sunday and 17 November is a working day since 2025.
@@ -135,6 +152,31 @@ final class MissingRegistryDayCounterTest extends TestCase
 	private function totals(array $records, string $from = '2026-01-01', string $to = '2026-12-31'): array
 	{
 		return $this->counter->countByUserAndType($records, new DateTimeImmutable($from), new DateTimeImmutable($to));
+	}
+
+	/**
+	 * @param list<MissingRegistryRecord> $records
+	 * @return array<int, int>
+	 */
+	private function minutes(array $records, string $from, string $to): array
+	{
+		return $this->counter->countMinutesByUser($records, new DateTimeImmutable($from), new DateTimeImmutable($to));
+	}
+
+	private function timedRecord(int $userId, string $day, string $timeFrom, string $timeTo, MissingType $type): MissingRegistryRecord
+	{
+		$timeService = new TimeService();
+
+		return new MissingRegistryRecord(
+			++$this->lastId,
+			$userId,
+			new DateTimeImmutable($day),
+			new DateTimeImmutable($day),
+			[$type],
+			'',
+			$timeService->tryCreateTimeOfDay($timeFrom),
+			$timeService->tryCreateTimeOfDay($timeTo),
+		);
 	}
 
 	private function record(int $userId, string $from, ?string $to, MissingType ...$types): MissingRegistryRecord

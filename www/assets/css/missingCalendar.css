@@ -115,8 +115,16 @@ button.mc-entry:hover { filter: brightness(1.1); }
 .mc-entry.is-uncounted::before { background: var(--mc-bg, #6c757d); opacity: .35; }
 .mc-entry.is-uncounted::after { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .3) 0 3px, transparent 3px 10px); }
 .mc-entry.is-filtered { display: none; }
-.mc-entry-label, .mc-entry-note { position: relative; z-index: 1; display: block; }
+.mc-entry-label, .mc-entry-time, .mc-entry-note { position: relative; z-index: 1; display: block; }
 .mc-entry-note { overflow: hidden; font-weight: 400; opacity: .92; text-overflow: ellipsis; white-space: nowrap; }
+.mc-entry-time { font-weight: 400; font-variant-numeric: tabular-nums; opacity: .92; }
+/* Doklad od lekára: drobná značka za typom, čitateľná aj na farbe typu */
+.mc-entry-doc {
+	display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-left: 4px;
+	border-radius: 50%; background: #fff; font-size: 10px; font-weight: 700; line-height: 1; vertical-align: 1px;
+}
+.mc-entry-doc.is-delivered { color: #198754; }
+.mc-entry-doc.is-missing { color: #b3261e; }
 
 .mc-add {
 	position: absolute; top: 6px; right: 6px; width: 23px; height: 23px; padding: 0;
@@ -130,6 +138,7 @@ button.mc-entry:hover { filter: brightness(1.1); }
 
 /* Súhrn dní */
 .mc-month-total { display: block; color: var(--mc-muted); }
+.mc-hours-col { border-left: 1px solid var(--mc-border); font-variant-numeric: tabular-nums; }
 .mc-summary-note { margin: 0; padding: 12px 16px; color: var(--mc-muted); font-size: 13px; }
 
 /* Dialóg */
@@ -142,6 +151,8 @@ button.mc-entry:hover { filter: brightness(1.1); }
 .mc-type-option input { margin: 0; accent-color: var(--mc-color); }
 .mc-type-option:has(input:checked) { background: var(--mc-color); color: #fff; }
 .mc-type-option:has(input:focus-visible) { outline: 2px solid var(--mc-brand); outline-offset: 2px; }
+.mc-time .form-text { margin-top: 0; }
+.mc-doctor-note { margin-top: 4px; }
 .mc-preview { min-height: 21px; margin-bottom: 14px; color: #333; font-size: 13px; }
 .mc-preview strong { color: var(--mc-brand); }
 

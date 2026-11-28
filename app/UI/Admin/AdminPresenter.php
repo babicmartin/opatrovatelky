@@ -190,7 +190,6 @@ abstract class AdminPresenter extends Presenter
 			'Admin:Babysitter' => ['babysitter.hhs', 'babysitter.main', 'babysitter.address', 'babysitter.education', 'babysitter.profile', 'babysitter.pdf', 'babysitter.workProfile', 'documents.babysitter'],
 			'Admin:Country' => ['country.update'],
 			'Admin:Family' => ['family.shortInfo', 'family.info', 'family.address', 'documents.family'],
-			'Admin:MissingRegistry' => ['missingRegistry.row'],
 			'Admin:Partner' => ['partner.update', 'documents.partner'],
 			'Admin:Proposal' => ['proposal.update'],
 			'Admin:Todo' => ['todo.update'],

@@ -3,7 +3,6 @@
 namespace Tests\Smoke;
 
 use App\Model\Enum\UserRole\UserRole;
-use App\Model\Latte\LatteDefaultVariables;
 use App\Model\Table\FamilyProposalTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
 use App\Model\Table\TodoClientTableMap;
@@ -32,7 +31,7 @@ final class AdminCrudPresenterSmokeTest extends DatabaseTestCase
 		yield 'Proposal' => ['Admin:Proposal'];
 		yield 'UserManagement' => ['Admin:UserManagement'];
 		yield 'Translation' => ['Admin:Translation'];
-		yield 'MissingRegistry' => ['Admin:MissingRegistry'];
+		// Admin:MissingRegistry has no default page any more (it redirects); MissingCalendarSmokeTest renders the calendar for every role.
 	}
 
 	#[DataProvider('adminPresenters')]
@@ -62,7 +61,6 @@ final class AdminCrudPresenterSmokeTest extends DatabaseTestCase
 		yield 'Stats' => ['Admin:Stats', UserRole::DEALER_JUNIOR];
 		yield 'Todo' => ['Admin:Todo', UserRole::DEALER_JUNIOR];
 		yield 'Proposal' => ['Admin:Proposal', UserRole::DEALER_JUNIOR];
-		yield 'MissingRegistry' => ['Admin:MissingRegistry', UserRole::DEALER_JUNIOR];
 		yield 'Partner' => ['Admin:Partner', UserRole::DEALER];
 		yield 'Agency' => ['Admin:Agency', UserRole::DEALER];
 		yield 'Settings' => ['Admin:Settings', UserRole::CEO];
@@ -114,15 +112,6 @@ final class AdminCrudPresenterSmokeTest extends DatabaseTestCase
 		} catch (BadRequestException $exception) {
 			self::assertSame(403, $exception->getCode());
 		}
-	}
-
-	public function testMissingRegistryLoadsAutosaveOnceWithCurrentVersion(): void
-	{
-		$this->loginAs(UserRole::ADMIN);
-		$html = $this->renderPresenter('Admin:MissingRegistry');
-		preg_match_all('~<script\b[^>]*\bsrc="([^"]*/js/autosaveForm\.js(?:\?[^"]*)?)"~', $html, $matches);
-		$version = $this->getContainer()->getByType(LatteDefaultVariables::class)->getJsVersion();
-		self::assertSame(['/js/autosaveForm.js?v=' . $version], $matches[1]);
 	}
 
 	public function testFamilyUpdateRendersForAdmin(): void

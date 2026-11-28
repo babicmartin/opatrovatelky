@@ -8,7 +8,6 @@ use App\Model\Table\ChangeLogTableMap;
 use App\Model\Table\CountryTableMap;
 use App\Model\Table\FamilyProposalTableMap;
 use App\Model\Table\FamilyTableMap;
-use App\Model\Table\MissingRegistryTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
 use App\Model\Table\PartnerTableMap;
 use App\Model\Table\TodoClientTableMap;
@@ -141,18 +140,6 @@ final class AdminCreateSignalRegressionTest extends DatabaseTestCase
 			'auditTable' => UserTableMap::TABLE_NAME,
 			'metadata' => ['action' => 'created'],
 			'assertion' => 'user-management',
-		]];
-		yield 'missing-registry' => [[
-			'presenter' => 'Admin:MissingRegistry',
-			'button' => 'Pridať novú evidenciu',
-			'confirm' => 'Naozaj chcete vytvoriť novú evidenciu neprítomnosti?',
-			'legacySignal' => 'missingRegistryList-create',
-			'table' => MissingRegistryTableMap::TABLE_NAME,
-			'auditContext' => 'missingRegistry.row',
-			'auditTable' => MissingRegistryTableMap::TABLE_NAME,
-			'metadata' => ['action' => 'created'],
-			'assertion' => 'missing-registry',
-			'legacyCreateNeedle' => 'do=missingRegistryList-create',
 		]];
 	}
 
@@ -422,9 +409,6 @@ final class AdminCreateSignalRegressionTest extends DatabaseTestCase
 			case 'user-management':
 				self::assertSame(UserRole::DEALER_JUNIOR->getPermissionId(), (int) $row->{UserTableMap::COL_PERMISSION});
 				break;
-			case 'missing-registry':
-				self::assertSame(0, (int) $row->{MissingRegistryTableMap::COL_DELETED});
-				break;
 			default:
 				self::assertNotSame(0, (int) $row->id);
 		}
@@ -434,9 +418,6 @@ final class AdminCreateSignalRegressionTest extends DatabaseTestCase
 		}
 		if ($assertion === 'babysitter' || $assertion === 'worker') {
 			self::assertSame(1, (int) $row->{OpatrovatelkaTableMap::COL_ACTIVE});
-		}
-		if ($assertion === 'missing-registry') {
-			self::assertSame(1, (int) $row->{MissingRegistryTableMap::COL_ACTIVE});
 		}
 		if ($assertion === 'user-management') {
 			self::assertSame(1, (int) $row->{UserTableMap::COL_ACTIVE});

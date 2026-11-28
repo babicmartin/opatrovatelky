@@ -64,6 +64,7 @@ final readonly class MissingCalendarBuilder
 				$this->holidayService->getHolidayName($date),
 				$date->format('Y-m-d') === $today->format('Y-m-d'),
 				$this->createEntries($yearRecords, $userIds, $date, $monthDto->getFirstDay()),
+				!$this->policy->isDateOpen($date),
 			);
 		}
 
@@ -81,6 +82,8 @@ final readonly class MissingCalendarBuilder
 			$this->findAbsentNames($users, $today),
 			$this->dayCounter->countByUserAndType($yearRecords, $monthDto->getFirstDay(), $monthDto->getLastDay()),
 			$this->dayCounter->countByUserAndType($yearRecords, $yearFrom, $yearTo),
+			$this->dayCounter->countMinutesByUser($yearRecords, $monthDto->getFirstDay(), $monthDto->getLastDay()),
+			$this->dayCounter->countMinutesByUser($yearRecords, $yearFrom, $yearTo),
 		);
 	}
 
@@ -125,13 +128,15 @@ final readonly class MissingCalendarBuilder
 			}
 
 			$isFirstDay = $record->dateFrom?->format('Y-m-d') === $key;
+			$isEditable = $this->policy->canEdit($record);
 			$entries[$record->userId][] = new MissingCalendarEntry(
 				$record,
 				$isFirstDay,
 				$record->getLastDay()?->format('Y-m-d') === $key,
 				$isFirstDay || $key === $firstDayOfMonth->format('Y-m-d'),
 				$this->dayCounter->isCountedRecordDay($record, $date),
-				$this->policy->canEdit($record),
+				$isEditable,
+				!$isEditable && $this->policy->isOwnUserId($record->userId),
 			);
 		}
 

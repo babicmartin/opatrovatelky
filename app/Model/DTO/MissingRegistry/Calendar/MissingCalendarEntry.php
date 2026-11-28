@@ -7,6 +7,7 @@ use App\Model\DTO\MissingRegistry\MissingRegistryRecord;
 /**
  * One day of a registry record inside a calendar cell. Every day carries the name of the type;
  * the note is shown once, on the first day of the record that the month shows ($showNotice).
+ * `isLocked`: a record of the current user that only who manages all records may change now.
  */
 final readonly class MissingCalendarEntry
 {
@@ -19,6 +20,7 @@ final readonly class MissingCalendarEntry
 		public bool $showNotice,
 		public bool $isCounted,
 		public bool $isEditable,
+		public bool $isLocked = false,
 	) {
 	}
 

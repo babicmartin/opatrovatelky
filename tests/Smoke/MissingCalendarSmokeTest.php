@@ -3,6 +3,7 @@
 namespace Tests\Smoke;
 
 use App\Model\Enum\UserRole\UserRole;
+use App\Model\Service\MissingRegistry\MissingRegistryAccessPolicy;
 use App\Model\Table\MissingRegistryTableMap;
 use App\Model\Table\UserTableMap;
 use Dom\HTMLDocument;
@@ -10,6 +11,7 @@ use Nette\Application\BadRequestException;
 use Nette\Application\IPresenterFactory;
 use Nette\Application\Request as ApplicationRequest;
 use Nette\Application\Responses\JsonResponse;
+use Nette\Application\Responses\RedirectResponse;
 use Nette\Application\UI\Presenter;
 use Nette\Http\Request as HttpRequest;
 use Nette\Http\UrlScript;
@@ -27,6 +29,8 @@ final class MissingCalendarSmokeTest extends DatabaseTestCase
 
 	private const string Presenter = 'Admin:MissingRegistry';
 	private const array November = ['action' => 'calendar', 'year' => 2026, 'month' => 11];
+	/** Far enough ahead that no day is closed yet (MissingRegistryAccessPolicy::LOCK_DAYS). */
+	private const array FutureNovember = ['action' => 'calendar', 'year' => 2099, 'month' => 11];
 
 	/**
 	 * @return iterable<string, array{UserRole}>
@@ -85,9 +89,9 @@ final class MissingCalendarSmokeTest extends DatabaseTestCase
 	{
 		$actorId = $this->loginAs(UserRole::DEALER_JUNIOR);
 		$colleagueId = $this->createColleague();
-		$this->insertRecord($actorId, '2026-11-10', '2026-11-10', MissingRegistryTableMap::COL_TYPE_LEKAR, '');
+		$this->insertRecord($actorId, '2099-11-10', '2099-11-10', MissingRegistryTableMap::COL_TYPE_LEKAR, '');
 
-		$dom = HTMLDocument::createFromString($this->renderPresenter(self::Presenter, self::November), LIBXML_NOERROR, 'UTF-8');
+		$dom = HTMLDocument::createFromString($this->renderPresenter(self::Presenter, self::FutureNovember), LIBXML_NOERROR, 'UTF-8');
 
 		self::assertCount(30, $dom->querySelectorAll('.mc-cell[data-user-id="' . $actorId . '"] .js-mc-add'));
 		self::assertCount(0, $dom->querySelectorAll('.mc-cell[data-user-id="' . $colleagueId . '"] .js-mc-add'));
@@ -159,16 +163,76 @@ final class MissingCalendarSmokeTest extends DatabaseTestCase
 		self::assertStringNotContainsString('<html', $snippet);
 	}
 
-	public function testListAndCalendarLinkToEachOtherAndTheToolbarOpensTheCalendar(): void
+	public function testOldListIsGoneAndTheToolbarOpensTheCalendar(): void
 	{
 		$this->loginAs(UserRole::DEALER_JUNIOR);
 
-		$list = HTMLDocument::createFromString($this->renderPresenter(self::Presenter), LIBXML_NOERROR, 'UTF-8');
+		$list = $this->runPresenter(self::Presenter);
 		$calendar = HTMLDocument::createFromString($this->renderPresenter(self::Presenter, self::November), LIBXML_NOERROR, 'UTF-8');
 
-		self::assertSame('/missing-registry/calendar', $list->querySelector('.admin-toolbar-icon[aria-label="Evidencia neprítomnosti"]')?->getAttribute('href'));
-		self::assertNotNull($list->querySelector('a.btn[href="/missing-registry/calendar"]'));
-		self::assertNotNull($calendar->querySelector('a.btn[href="/missing-registry"]'));
+		self::assertInstanceOf(RedirectResponse::class, $list);
+		self::assertSame('/missing-registry/calendar', parse_url($list->getUrl(), PHP_URL_PATH));
+		self::assertSame('/missing-registry/calendar', $calendar->querySelector('.admin-toolbar-icon[aria-label="Evidencia neprítomnosti"]')?->getAttribute('href'));
+		self::assertNull($calendar->querySelector('a[href="/missing-registry"]'));
+		self::assertStringNotContainsString('Evidencia neprítomnosti – zoznam', (string) $calendar->body?->textContent);
+	}
+
+	public function testCalendarShowsTheTimeTheHoursAndTheDoctorsPaper(): void
+	{
+		$this->loginAs(UserRole::DEALER_JUNIOR);
+		$colleagueId = $this->createColleague();
+		$this->insertRecord($colleagueId, '2099-11-10', '2099-11-10', MissingRegistryTableMap::COL_TYPE_LEKAR, '', [
+			MissingRegistryTableMap::COL_TIME_FROM => '08:00:00',
+			MissingRegistryTableMap::COL_TIME_TO => '11:30:00',
+			MissingRegistryTableMap::COL_DOCTOR_NOTE_DELIVERED => 1,
+		]);
+		$this->insertRecord($colleagueId, '2099-11-12', '2099-11-13', MissingRegistryTableMap::COL_TYPE_PN, '');
+		$this->insertRecord($colleagueId, '2099-11-16', '2099-11-17', MissingRegistryTableMap::COL_TYPE_DOVOLENKA, '');
+
+		$dom = HTMLDocument::createFromString($this->renderPresenter(self::Presenter, self::FutureNovember), LIBXML_NOERROR, 'UTF-8');
+
+		self::assertSame('8:00–11:30', trim((string) $dom->querySelector('.mc-entry-time')?->textContent));
+		self::assertCount(1, $dom->querySelectorAll('.mc-entry-time'));
+		// The paper is marked once per record and only for PN, OČR and Lekár.
+		self::assertCount(1, $dom->querySelectorAll('.mc-entry-doc.is-delivered'));
+		self::assertCount(1, $dom->querySelectorAll('.mc-entry-doc.is-missing'));
+		self::assertStringContainsString('doklad od lekára chýba', (string) $dom->querySelector('.mc-entry[data-from="2099-11-12"]')?->getAttribute('title'));
+
+		self::assertStringContainsString('Hodiny', (string) $dom->querySelector('.mc-summary thead')?->textContent);
+		$hours = null;
+		foreach ($dom->querySelectorAll('.mc-summary tbody tr') as $row) {
+			if (str_contains((string) $row->textContent, 'Jana Kolegyňa')) {
+				$hours = (string) $row->querySelector('td.mc-hours-col')?->textContent;
+			}
+		}
+		self::assertNotNull($hours);
+		self::assertMatchesRegularExpression('/^3,50\s+november: 3,50$/u', trim($hours));
+	}
+
+	public function testUserCannotAddOnClosedDaysAndSeesTheOwnClosedRecord(): void
+	{
+		$actorId = $this->loginAs(UserRole::DEALER_JUNIOR);
+		$lockedBefore = $this->getContainer()->getByType(MissingRegistryAccessPolicy::class)->getLockedBefore();
+		$closedDay = $lockedBefore->modify('-1 day')->format('Y-m-d');
+		$this->insertRecord($actorId, $closedDay, $closedDay, MissingRegistryTableMap::COL_TYPE_DOVOLENKA, '');
+		$period = ['action' => 'calendar', 'year' => (int) $lockedBefore->format('Y'), 'month' => (int) $lockedBefore->format('n')];
+
+		$dom = HTMLDocument::createFromString($this->renderPresenter(self::Presenter, $period), LIBXML_NOERROR, 'UTF-8');
+
+		$cells = $dom->querySelectorAll('.mc-cell[data-user-id="' . $actorId . '"]');
+		self::assertGreaterThan(0, $cells->length);
+		foreach ($cells as $cell) {
+			$isOpen = (string) $cell->getAttribute('data-date') >= $lockedBefore->format('Y-m-d');
+			self::assertSame($isOpen, $cell->hasAttribute('data-can-add'), (string) $cell->getAttribute('data-date'));
+			self::assertSame($isOpen, $cell->querySelector('.js-mc-add') !== null, (string) $cell->getAttribute('data-date'));
+		}
+
+		if (str_starts_with($closedDay, $lockedBefore->format('Y-m'))) {
+			$entry = $dom->querySelector('.mc-entry[data-from="' . $closedDay . '"]');
+			self::assertNotNull($entry);
+			self::assertSame('div', strtolower($entry->tagName));
+			self::assertStringContainsString('uzavreté, upraviť môže iba CEO alebo admin', (string) $entry->getAttribute('title'));
+		}
 	}
 
 	private function createColleague(): int
@@ -181,9 +245,12 @@ final class MissingCalendarSmokeTest extends DatabaseTestCase
 		]);
 	}
 
-	private function insertRecord(int $userId, string $from, string $to, string $typeColumn, string $notice): int
+	/**
+	 * @param array<string, mixed> $overrides
+	 */
+	private function insertRecord(int $userId, string $from, string $to, string $typeColumn, string $notice, array $overrides = []): int
 	{
-		return TestDatabase::insert(MissingRegistryTableMap::TABLE_NAME, [
+		return TestDatabase::insert(MissingRegistryTableMap::TABLE_NAME, $overrides + [
 			MissingRegistryTableMap::COL_USER_ID => $userId,
 			MissingRegistryTableMap::COL_DATE_FROM => $from,
 			MissingRegistryTableMap::COL_DATE_TO => $to,

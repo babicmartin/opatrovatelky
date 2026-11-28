@@ -6,12 +6,23 @@ use App\Model\DTO\MissingRegistry\MissingRegistryInput;
 use App\Model\DTO\MissingRegistry\MissingRegistryRecord;
 use App\Model\Enum\MissingRegistry\MissingType;
 use App\Model\Table\MissingRegistryTableMap;
+use App\Model\Utils\Date\DateService;
+use App\Model\Utils\Time\TimeService;
 use DateTimeImmutable;
+use Nette\Database\Explorer;
 use Nette\Database\Table\ActiveRow;
 use Nette\Database\Table\Selection;
 
 class MissingRegistryRepository extends BaseRepository
 {
+	public function __construct(
+		Explorer $database,
+		DateService $dateService,
+		private readonly TimeService $timeService,
+	) {
+		parent::__construct($database, $dateService);
+	}
+
 	protected function getTableName(): string
 	{
 		return MissingRegistryTableMap::TABLE_NAME;
@@ -150,7 +161,10 @@ class MissingRegistryRepository extends BaseRepository
 			MissingRegistryTableMap::COL_USER_ID => $userId,
 			MissingRegistryTableMap::COL_DATE_FROM => $input->dateFrom?->format('Y-m-d'),
 			MissingRegistryTableMap::COL_DATE_TO => $input->dateTo?->format('Y-m-d'),
+			MissingRegistryTableMap::COL_TIME_FROM => $input->timeFrom?->format(),
+			MissingRegistryTableMap::COL_TIME_TO => $input->timeTo?->format(),
 			MissingRegistryTableMap::COL_NOTICE => $input->notice,
+			MissingRegistryTableMap::COL_DOCTOR_NOTE_DELIVERED => $input->doctorNoteDelivered === true ? 1 : 0,
 		];
 
 		foreach (MissingType::cases() as $type) {
@@ -181,6 +195,9 @@ class MissingRegistryRepository extends BaseRepository
 				static fn (MissingType $type): bool => (bool) $row->{$type->column()},
 			)),
 			(string) ($row->{MissingRegistryTableMap::COL_NOTICE} ?? ''),
+			$this->timeService->tryCreateTimeOfDay($row->{MissingRegistryTableMap::COL_TIME_FROM}),
+			$this->timeService->tryCreateTimeOfDay($row->{MissingRegistryTableMap::COL_TIME_TO}),
+			(bool) $row->{MissingRegistryTableMap::COL_DOCTOR_NOTE_DELIVERED},
 		);
 	}
 }

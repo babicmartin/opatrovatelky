@@ -21,6 +21,9 @@
 	var previewBox = root.querySelector('.js-mc-preview');
 	var title = root.querySelector('#mc-entry-title');
 	var userName = root.querySelector('.js-mc-user-name');
+	var timeRow = root.querySelector('.js-mc-time');
+	var doctorNoteRow = root.querySelector('.js-mc-doctor-note');
+	var doctorNoteTypes = (root.getAttribute('data-doctor-note-types') || '').split(',').filter(Boolean);
 	var toast = root.querySelector('.js-mc-toast');
 	var modal = new window.bootstrap.Modal(modalElement);
 	var hiddenTypes = {};
@@ -137,8 +140,37 @@
 		});
 	}
 
+	// The time from-to belongs only to a record of one day; for a range it is hidden and emptied.
+	function updateTimeRow() {
+		var from = form.elements.dateFrom.value;
+		var to = form.elements.dateTo.value;
+		var isOneDay = to === '' || to === from;
+
+		timeRow.classList.toggle('d-none', !isOneDay);
+		if (!isOneDay) {
+			form.elements.timeFrom.value = '';
+			form.elements.timeTo.value = '';
+		}
+	}
+
+	// The doctor's paper belongs only to PN, OČR and Lekár. Only CEO and admin get the checkbox at all;
+	// the server ignores it from anybody else.
+	function updateDoctorNoteRow() {
+		if (!doctorNoteRow) {
+			return;
+		}
+
+		var needsNote = Array.prototype.some.call(form.querySelectorAll('input[name="types[]"]'), function (input) {
+			return input.checked && doctorNoteTypes.indexOf(input.value) !== -1;
+		});
+		doctorNoteRow.classList.toggle('d-none', !needsNote);
+		if (!needsNote) {
+			form.elements.doctorNoteDelivered.checked = false;
+		}
+	}
+
 	/**
-	 * @param {{id: string, userId: string, userName: string, from: string, to: string, types: string[], notice: string}} record
+	 * @param {{id: string, userId: string, userName: string, from: string, to: string, timeFrom: string, timeTo: string, doctorNote: boolean, types: string[], notice: string}} record
 	 */
 	function openDialog(record) {
 		var isEdit = record.id !== '0';
@@ -146,6 +178,11 @@
 		form.elements.id.value = record.id;
 		form.elements.dateFrom.value = record.from;
 		form.elements.dateTo.value = record.to === record.from ? '' : record.to;
+		form.elements.timeFrom.value = record.timeFrom;
+		form.elements.timeTo.value = record.timeTo;
+		if (form.elements.doctorNoteDelivered) {
+			form.elements.doctorNoteDelivered.checked = record.doctorNote;
+		}
 		form.elements.notice.value = record.notice;
 		if (form.elements.userId) {
 			form.elements.userId.value = record.userId;
@@ -154,6 +191,8 @@
 			userName.textContent = record.userName;
 		}
 		setTypes(record.types);
+		updateTimeRow();
+		updateDoctorNoteRow();
 
 		title.textContent = title.getAttribute(isEdit ? 'data-title-edit' : 'data-title-create');
 		deleteButton.classList.toggle('d-none', !isEdit);
@@ -170,6 +209,9 @@
 			userName: cell.getAttribute('data-user-name'),
 			from: from,
 			to: to,
+			timeFrom: '',
+			timeTo: '',
+			doctorNote: false,
 			types: [],
 			notice: ''
 		});
@@ -255,6 +297,12 @@
 	['change', 'input'].forEach(function (eventName) {
 		form.elements.dateFrom.addEventListener(eventName, updatePreview);
 		form.elements.dateTo.addEventListener(eventName, updatePreview);
+		form.elements.dateFrom.addEventListener(eventName, updateTimeRow);
+		form.elements.dateTo.addEventListener(eventName, updateTimeRow);
+	});
+
+	form.querySelectorAll('input[name="types[]"]').forEach(function (input) {
+		input.addEventListener('change', updateDoctorNoteRow);
 	});
 
 	// Two clicks instead of a browser confirm(): the first one arms the button.
@@ -294,6 +342,9 @@
 				userName: entry.getAttribute('data-user-name'),
 				from: entry.getAttribute('data-from'),
 				to: entry.getAttribute('data-to'),
+				timeFrom: entry.getAttribute('data-time-from') || '',
+				timeTo: entry.getAttribute('data-time-to') || '',
+				doctorNote: entry.getAttribute('data-doctor-note') === '1',
 				types: (entry.getAttribute('data-types') || '').split(',').filter(Boolean),
 				notice: entry.getAttribute('data-notice') || ''
 			});
@@ -341,7 +392,8 @@
 			return;
 		}
 
-		var cell = event.target.closest('.mc-cell');
+		// Closed days have no data-can-add, so a drag does not reach into them.
+		var cell = event.target.closest('.mc-cell[data-can-add]');
 		if (cell && cell.getAttribute('data-user-id') === selection.userId) {
 			selection.end = cell;
 			markSelection();

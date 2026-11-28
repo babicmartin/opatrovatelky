@@ -23,6 +23,9 @@ use Nette\Application\UI\Multiplier;
 /**
  * Paged list of the absence registry. Everybody sees every row; a row is a form only for
  * the user who may change it (MissingRegistryAccessPolicy), the others see it as text.
+ *
+ * @deprecated Disconnected on 2026-11-28, the team calendar replaced it. Before it is wired again,
+ *             its row form must carry the time from–to and the doctor's paper, otherwise saving a row clears them.
  */
 class MissingRegistryListControl extends Control
 {

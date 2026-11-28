@@ -4,7 +4,6 @@ namespace Tests\Regression;
 
 use App\Model\Enum\UserRole\UserRole;
 use App\Model\Table\ChangeLogTableMap;
-use App\Model\Table\MissingRegistryTableMap;
 use App\Model\Table\TurnusTableMap;
 use Nette\Application\BadRequestException;
 use Nette\Application\Responses\RedirectResponse;
@@ -20,14 +19,16 @@ final class AdminDeleteFormRegressionTest extends DatabaseTestCase
 	use ConfirmedFormWorkflowTrait;
 
 	/**
-	 * Both pages are open to every signed-in role (DEALER_JUNIOR and up), so no role is denied here.
+	 * The page is open to every signed-in role (DEALER_JUNIOR and up), so no role is denied here.
 	 * The only actor without the permission is a guest: scenario 'signed out'.
+	 * The list of Admin:MissingRegistry was covered here too until it was disconnected on 2026-11-28;
+	 * the delete of the team calendar is covered by MissingRegistryAccessContractTest.
 	 *
 	 * @return iterable<string, array{string, string}>
 	 */
 	public static function deleteRequests(): iterable
 	{
-		foreach (['Admin:Turnus', 'Admin:MissingRegistry'] as $presenter) {
+		foreach (['Admin:Turnus'] as $presenter) {
 			foreach (['confirmed POST', 'legacy GET', 'form GET', 'cross-site POST', 'invalid token', 'signed out'] as $scenario) {
 				yield $presenter . ' / ' . $scenario => [$presenter, $scenario];
 			}
@@ -38,28 +39,14 @@ final class AdminDeleteFormRegressionTest extends DatabaseTestCase
 	public function testDeleteForm(string $presenter, string $scenario): void
 	{
 		$userId = $this->loginAs(UserRole::ADMIN);
-		if ($presenter === 'Admin:Turnus') {
-			$table = TurnusTableMap::TABLE_NAME;
-			$deleted = TurnusTableMap::COL_DELETED;
-			$context = 'turnus.update';
-			$controlId = TestDatabase::createTurnus();
-			$id = TestDatabase::createTurnus();
-			$params = ['action' => 'update', 'id' => $id];
-			$formId = 'frm-deleteTurnusForm';
-			$legacy = [Presenter::SignalKey => 'delete'];
-		} else {
-			$table = MissingRegistryTableMap::TABLE_NAME;
-			$deleted = MissingRegistryTableMap::COL_DELETED;
-			$context = 'missingRegistry.row';
-			$controlId = TestDatabase::insert($table, [MissingRegistryTableMap::COL_USER_ID => 0]);
-			$id = TestDatabase::insert($table, [
-				MissingRegistryTableMap::COL_USER_ID => 0,
-				MissingRegistryTableMap::COL_DATE_FROM => '2026-11-01',
-			]);
-			$params = ['action' => 'default'];
-			$formId = 'frm-missingRegistryList-deleteRegistryForm-' . $id;
-			$legacy = [Presenter::SignalKey => 'missingRegistryList-delete', 'missingRegistryList-id' => $id];
-		}
+		$table = TurnusTableMap::TABLE_NAME;
+		$deleted = TurnusTableMap::COL_DELETED;
+		$context = 'turnus.update';
+		$controlId = TestDatabase::createTurnus();
+		$id = TestDatabase::createTurnus();
+		$params = ['action' => 'update', 'id' => $id];
+		$formId = 'frm-deleteTurnusForm';
+		$legacy = [Presenter::SignalKey => 'delete'];
 
 		$rows = $this->getDatabase()->table($table);
 		$target = $rows->get($id);

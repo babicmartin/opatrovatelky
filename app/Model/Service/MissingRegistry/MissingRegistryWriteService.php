@@ -15,8 +15,9 @@ use DateTimeImmutable;
  * Every method checks the right of the logged-in user first and works with the record
  * it loaded itself, never with an identifier or an owner taken from the request as is.
  *
- * Field-by-field autosave writes through AutosaveFieldUpdateService; it must call
- * assertFieldChangeAllowed() before it does.
+ * Field-by-field autosave of the old list writes through AutosaveFieldUpdateService and must call
+ * assertFieldChangeAllowed() first. The list is disconnected since 2026-11-28 and its autosave context
+ * is not allowed on any presenter; it knows neither the time nor the doctor's paper.
  */
 final readonly class MissingRegistryWriteService
 {
@@ -77,7 +78,7 @@ final readonly class MissingRegistryWriteService
 		$this->assertCanView();
 
 		$userId = $this->resolveUserId($input, null, true);
-		$input = $this->normalize($input, true);
+		$input = $this->normalize($input, true, null);
 
 		$id = $this->repository->create($userId, $input);
 		$this->changeAuditLogger->logCreated(
@@ -100,13 +101,22 @@ final readonly class MissingRegistryWriteService
 	{
 		$record = $this->getEditable($id);
 		$userId = $this->resolveUserId($input, $record, $requireComplete);
-		$input = $this->normalize($input, $requireComplete);
+		$input = $this->normalize($input, $requireComplete, $record);
 
 		if (!$this->repository->updateRecord($record->id, $userId, $input)) {
 			throw MissingRegistryException::notFound();
 		}
 
-		$old = $this->describe($record->userId, new MissingRegistryInput($record->userId, $record->dateFrom, $record->dateTo, $record->types, $record->notice));
+		$old = $this->describe($record->userId, new MissingRegistryInput(
+			$record->userId,
+			$record->dateFrom,
+			$record->dateTo,
+			$record->types,
+			$record->notice,
+			$record->timeFrom,
+			$record->timeTo,
+			$record->doctorNoteDelivered,
+		));
 		$new = $this->describe($userId, $input);
 		if ($old !== $new) {
 			$this->changeAuditLogger->logUpdated(self::AUDIT_CONTEXT, MissingRegistryTableMap::TABLE_NAME, $record->id, $old, $new);
@@ -169,7 +179,10 @@ final readonly class MissingRegistryWriteService
 		return $userId;
 	}
 
-	private function normalize(MissingRegistryInput $input, bool $requireComplete): MissingRegistryInput
+	/**
+	 * $record: the stored record that is being changed, null for a new one.
+	 */
+	private function normalize(MissingRegistryInput $input, bool $requireComplete, ?MissingRegistryRecord $record): MissingRegistryInput
 	{
 		$dateFrom = $input->dateFrom;
 		$dateTo = $input->dateTo;
@@ -202,7 +215,57 @@ final readonly class MissingRegistryWriteService
 			}
 		}
 
-		return new MissingRegistryInput($input->userId, $dateFrom, $dateTo, $input->types, $notice);
+		if ($dateFrom !== null && !$this->policy->isDateOpen($dateFrom)) {
+			throw MissingRegistryException::invalid(
+				'Záznam so začiatkom pred ' . $this->policy->getLockedBefore()->format('j. n. Y') . ' môže zadať alebo zmeniť iba CEO alebo admin.',
+			);
+		}
+
+		$this->assertValidTime($input, $dateFrom, $dateTo);
+
+		return new MissingRegistryInput(
+			$input->userId,
+			$dateFrom,
+			$dateTo,
+			$input->types,
+			$notice,
+			$input->timeFrom,
+			$input->timeTo,
+			$this->resolveDoctorNote($input, $record),
+		);
+	}
+
+	/**
+	 * A time from–to is optional, both or neither, and only for a record of one day.
+	 */
+	private function assertValidTime(MissingRegistryInput $input, ?DateTimeImmutable $dateFrom, ?DateTimeImmutable $dateTo): void
+	{
+		if ($input->timeFrom === null && $input->timeTo === null) {
+			return;
+		}
+		if ($input->timeFrom === null || $input->timeTo === null) {
+			throw MissingRegistryException::invalid('Zadajte čas „Od“ aj „Do“, alebo nechajte oba prázdne.');
+		}
+		if ($dateFrom === null || ($dateTo !== null && $dateTo->format('Y-m-d') !== $dateFrom->format('Y-m-d'))) {
+			throw MissingRegistryException::invalid('Čas od–do sa dá zadať iba pri jednodňovom zázname.');
+		}
+		if ($input->timeFrom->minutesUntil($input->timeTo) <= 0) {
+			throw MissingRegistryException::invalid('Čas „Do“ musí byť neskôr ako čas „Od“.');
+		}
+	}
+
+	/**
+	 * Only who may confirm the doctor's paper changes it; for everybody else the stored value stays
+	 * (a new record starts without it). A record without PN, OČR or Lekár never carries it.
+	 */
+	private function resolveDoctorNote(MissingRegistryInput $input, ?MissingRegistryRecord $record): bool
+	{
+		$delivered = $this->policy->canManageDoctorNote()
+			? $input->doctorNoteDelivered ?? $record->doctorNoteDelivered ?? false
+			: $record->doctorNoteDelivered ?? false;
+
+		return $delivered
+			&& array_any($input->types, static fn (MissingType $type): bool => $type->requiresDoctorNote());
 	}
 
 	private function isSupportedYear(DateTimeImmutable $date): bool
@@ -217,10 +280,16 @@ final readonly class MissingRegistryWriteService
 		$dates = array_unique(array_filter([$input->dateFrom?->format('d.m.Y'), $input->dateTo?->format('d.m.Y')]));
 		$types = array_map(static fn (MissingType $type): string => $type->label(), $input->types);
 
+		$time = $input->timeFrom !== null && $input->timeTo !== null
+			? $input->timeFrom->format() . '–' . $input->timeTo->format()
+			: '';
+
 		return implode(' · ', array_filter([
 			'používateľ ' . $userId,
 			implode('–', $dates),
+			$time,
 			implode(' + ', $types),
+			$input->doctorNoteDelivered === true ? 'doklad od lekára odovzdaný' : '',
 			mb_substr($input->notice, 0, self::AUDIT_NOTICE_LENGTH),
 		], static fn (string $part): bool => $part !== ''));
 	}

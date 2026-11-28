@@ -22,7 +22,8 @@ use Psr\Clock\ClockInterface;
  * Records are added, changed and deleted in a dialog. The forms are sent with fetch and the
  * calendar is redrawn as a snippet; without JavaScript the same requests end with a redirect.
  * Every entry point checks the module right itself and writes only through MissingRegistryWriteService,
- * which decides whose records the current user may touch.
+ * which decides whose records the current user may touch, who confirms the doctor's paper
+ * and which records are already closed.
  */
 class MissingCalendarControl extends Control
 {
@@ -60,6 +61,11 @@ class MissingCalendarControl extends Control
 		$template->currentUserId = $this->policy->getCurrentUserId();
 		$template->workingDayTypes = $this->getTypeLabels(true);
 		$template->calendarDayTypes = $this->getTypeLabels(false);
+		$template->doctorNoteTypes = array_values(array_filter(
+			MissingType::cases(),
+			static fn (MissingType $type): bool => $type->requiresDoctorNote(),
+		));
+		$template->lockDays = MissingRegistryAccessPolicy::LOCK_DAYS;
 		$template->render();
 	}
 
@@ -95,8 +101,11 @@ class MissingCalendarControl extends Control
 	{
 		$this->assertCanView();
 
+		$canManageAll = $this->policy->canManageAll();
 		$form = $this->formFactory->createEntryForm(
-			$this->policy->canManageAll() ? $this->policy->getAssignableUsers() : null,
+			$canManageAll ? $this->policy->getAssignableUsers() : null,
+			$this->policy->canManageDoctorNote(),
+			$canManageAll ? null : $this->policy->getLockedBefore(),
 			$this->entryFormSucceeded(...),
 		);
 		$form->onError[] = $this->formFailed(...);

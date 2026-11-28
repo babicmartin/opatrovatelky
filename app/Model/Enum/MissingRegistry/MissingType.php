@@ -80,6 +80,17 @@ enum MissingType: string
 	}
 
 	/**
+	 * Absences that are proved by a paper from the doctor; the registry records whether it was handed in.
+	 */
+	public function requiresDoctorNote(): bool
+	{
+		return match ($this) {
+			self::PN, self::OCR, self::LEKAR => true,
+			self::SVIATOK, self::ZASTUP, self::SLUZBA, self::DOVOLENKA => false,
+		};
+	}
+
+	/**
 	 * @return array<string, string> value => label
 	 */
 	public static function options(): array

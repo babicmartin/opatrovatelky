@@ -43,6 +43,16 @@ final class MissingTypeTest extends TestCase
 		self::assertSame([MissingType::ZASTUP, MissingType::SLUZBA], $calendarDayTypes);
 	}
 
+	public function testOnlySickLeaveCareAndDoctorAskForADoctorsPaper(): void
+	{
+		$types = array_values(array_filter(
+			MissingType::cases(),
+			static fn (MissingType $type): bool => $type->requiresDoctorNote(),
+		));
+
+		self::assertSame([MissingType::PN, MissingType::OCR, MissingType::LEKAR], $types);
+	}
+
 	public function testEveryTypeHasItsOwnLabelAndColour(): void
 	{
 		$labels = [];

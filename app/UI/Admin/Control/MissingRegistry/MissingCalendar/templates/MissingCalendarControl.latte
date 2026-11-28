@@ -7,8 +7,12 @@
 {varType int $currentUserId}
 {varType string[] $workingDayTypes}
 {varType string[] $calendarDayTypes}
+{varType App\Model\Enum\MissingRegistry\MissingType[] $doctorNoteTypes}
+{varType int $lockDays}
 
-<div class="mc" data-missing-calendar data-preview-url="{link preview!, from: '__FROM__', to: '__TO__'}">
+<div class="mc" data-missing-calendar
+	data-preview-url="{link preview!, from: '__FROM__', to: '__TO__'}"
+	data-doctor-note-types="{implode(',', array_map(fn($type) => $type->value, $doctorNoteTypes))}">
 	{snippet content}
 		<div class="mc-head">
 		<div class="mc-head-nav">
@@ -60,6 +64,7 @@
 			<button n:foreach="$types as $type" type="button" class="mc-chip js-mc-filter" data-type="{$type->value}" aria-pressed="true" n:attr="style: '--mc-color:' . $type->color()">{$type->label()}</button>
 			<span class="mc-chip mc-chip--static" n:attr="style: '--mc-color:' . App\Model\DTO\MissingRegistry\Calendar\MissingCalendarEntry::UNCLASSIFIED_COLOR">Nezaradené</span>
 			<span class="mc-legend-note">Kliknutím typ skryjete. Vyblednutý deň sa do počtu dní nezapočítava.</span>
+			<span class="mc-legend-note">Záznam so začiatkom pred viac ako {$lockDays} dňami a záznam s odovzdaným dokladom od lekára mení iba CEO alebo admin.</span>
 		</div>
 
 		<div class="mc-sheet-wrap">
@@ -85,7 +90,7 @@
 							data-user-id="{$person->id}"
 							data-user-name="{$person->name}"
 							data-date="{$day->date->format('Y-m-d')}"
-							n:attr="data-can-add: $person->canManage ? '1'">
+							n:attr="data-can-add: $person->canManage && !$day->isLocked ? '1'">
 							{var $entries = $day->getEntries($person->id)}
 							<div n:if="$entries !== []" class="mc-entries">
 							{foreach $entries as $entry}
@@ -98,14 +103,24 @@
 									data-user-name="{$person->name}"
 									data-from="{$record->dateFrom?->format('Y-m-d')}"
 									data-to="{$record->getLastDay()?->format('Y-m-d')}"
+									data-time-from="{$record->timeFrom?->format()}"
+									data-time-to="{$record->timeTo?->format()}"
+									data-doctor-note="{$record->doctorNoteDelivered ? '1' : '0'}"
 									data-notice="{$record->notice}"
-									title="{$record->getTypeLabel()} · {$record->dateFrom?->format('j. n. Y')} – {$record->getLastDay()?->format('j. n. Y')}{if $record->notice !== ''} · {$record->notice}{/if}{if !$entry->isCounted} · tento deň sa nezapočítava{/if}">
-									<span class="mc-entry-label">{$record->getTypeLabel()}</span>
+									title="{$record->getTypeLabel()} · {$record->dateFrom?->format('j. n. Y')} – {$record->getLastDay()?->format('j. n. Y')}{if $record->hasTime()} · {$record->getTimeLabel()}{/if}{if $record->needsDoctorNote()} · {$record->doctorNoteDelivered ? 'doklad od lekára odovzdaný' : 'doklad od lekára chýba'}{/if}{if $record->notice !== ''} · {$record->notice}{/if}{if !$entry->isCounted} · tento deň sa nezapočítava{/if}{if $entry->isLocked} · uzavreté, upraviť môže iba CEO alebo admin{/if}">
+									<span class="mc-entry-label">
+										{$record->getTypeLabel()}
+										<span n:if="$entry->showNotice && $record->needsDoctorNote()"
+											n:class="'mc-entry-doc', $record->doctorNoteDelivered ? 'is-delivered' : 'is-missing'"
+											aria-hidden="true">{$record->doctorNoteDelivered ? '✓' : '!'}</span>
+										<span n:if="$entry->showNotice && $record->needsDoctorNote()" class="visually-hidden">{$record->doctorNoteDelivered ? 'Doklad od lekára odovzdaný' : 'Doklad od lekára chýba'}</span>
+									</span>
+									<span n:if="$entry->showNotice && $record->hasTime()" class="mc-entry-time">{$record->getTimeLabel()}</span>
 									<span n:if="$entry->showNotice && $record->notice !== ''" class="mc-entry-note">{$record->notice|truncate:40}</span>
 								</div>
 							{/foreach}
 							</div>
-							<button n:if="$person->canManage" type="button" class="mc-add js-mc-add" aria-label="Pridať neprítomnosť: {$person->name}, {$day->date->format('j. n. Y')}">+</button>
+							<button n:if="$person->canManage && !$day->isLocked" type="button" class="mc-add js-mc-add" aria-label="Pridať neprítomnosť: {$person->name}, {$day->date->format('j. n. Y')}">+</button>
 						</td>
 					</tr>
 				</tbody>
@@ -124,6 +139,7 @@
 							<th n:foreach="$types as $type" class="tcenter">
 								<span class="mc-chip mc-chip--static" n:attr="style: '--mc-color:' . $type->color()">{$type->label()}</span>
 							</th>
+							<th class="tcenter mc-hours-col">Hodiny</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -135,6 +151,12 @@
 								<strong n:class="$yearTotal === 0 ? 'pf-muted'">{$yearTotal}</strong>
 								<small n:if="$monthTotal > 0" class="mc-month-total">{$calendar->monthName|lower}: {$monthTotal}</small>
 							</td>
+							<td class="tcenter mc-hours-col">
+								{var $yearHours = $calendar->getYearHours($person->id)}
+								{var $monthHours = $calendar->getMonthHours($person->id)}
+								<strong n:class="$yearHours <= 0 ? 'pf-muted'">{$yearHours|number: 2, ',', ' '}</strong>
+								<small n:if="$monthHours > 0" class="mc-month-total">{$calendar->monthName|lower}: {$monthHours|number: 2, ',', ' '}</small>
+							</td>
 						</tr>
 					</tbody>
 				</table>
@@ -143,6 +165,7 @@
 				V pracovných dňoch (bez víkendov a dní pracovného pokoja) sa počíta: {implode(', ', $workingDayTypes)}.
 				V kalendárnych dňoch: {implode(', ', $calendarDayTypes)}.
 				Deň, ktorý pokrývajú dva záznamy rovnakého typu, sa počíta raz.
+				Hodiny sú súčet času od–do jednodňových záznamov bez ohľadu na typ.
 			</p>
 		</div>
 	{/snippet}
@@ -180,6 +203,18 @@
 							</div>
 						</div>
 
+						<div class="row mc-time js-mc-time">
+							<div class="col-6 mb-2">
+								{label timeFrom, class: 'form-label' /}
+								{input timeFrom}
+							</div>
+							<div class="col-6 mb-2">
+								{label timeTo, class: 'form-label' /}
+								{input timeTo}
+							</div>
+							<div class="col-12 mb-3 form-text mt-0">Nepovinné, iba pri jednodňovom zázname. Prázdne = celý deň.</div>
+						</div>
+
 						<div class="mc-preview js-mc-preview" aria-live="polite"></div>
 
 						<div class="mb-3">
@@ -194,6 +229,16 @@
 								{/foreach}
 							</div>
 						</div>
+
+						{ifset $form['doctorNoteDelivered']}
+							<div class="mb-3 mc-doctor-note js-mc-doctor-note">
+								<div class="form-check">
+									<input n:name="doctorNoteDelivered" class="form-check-input">
+									<label n:name="doctorNoteDelivered" class="form-check-label">Doklad od lekára odovzdaný</label>
+								</div>
+								<div class="form-text">Odovzdaný doklad záznam uzavrie: ďalej ho mení iba CEO alebo admin.</div>
+							</div>
+						{/ifset}
 
 						<div class="mb-0">
 							{label notice, class: 'form-label' /}

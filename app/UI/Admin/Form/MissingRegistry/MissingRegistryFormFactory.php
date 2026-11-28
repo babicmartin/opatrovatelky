@@ -12,6 +12,8 @@ use Nette\Utils\ArrayHash;
 
 /**
  * One row of the registry list, saved field by field through autosave.
+ *
+ * @deprecated The list is disconnected since 2026-11-28, see MissingRegistryListControl.
  */
 class MissingRegistryFormFactory
 {

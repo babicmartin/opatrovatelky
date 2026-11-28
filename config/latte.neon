@@ -1,7 +1,7 @@
 parameters:
     latteVariable:
-        cssVersion: 10
-        jsVersion: 3
+        cssVersion: 11
+        jsVersion: 4
 
 services:
     customLatteFilters:

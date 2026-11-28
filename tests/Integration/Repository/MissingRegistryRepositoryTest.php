@@ -8,6 +8,7 @@ use App\Model\Enum\MissingRegistry\MissingType;
 use App\Model\Repository\MissingRegistryRepository;
 use App\Model\Table\MissingRegistryTableMap;
 use App\Model\Table\UserTableMap;
+use App\Model\Utils\Time\TimeService;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\PHPUnit\DatabaseTestCase;
 
@@ -89,6 +90,44 @@ final class MissingRegistryRepositoryTest extends DatabaseTestCase
 		$record = $repository->findActive($id);
 		self::assertInstanceOf(MissingRegistryRecord::class, $record);
 		self::assertSame([MissingType::SLUZBA], $record->types);
+	}
+
+	public function testTimeAndDoctorsPaperAreStoredAndReadBack(): void
+	{
+		$repository = $this->repository();
+		$timeService = $this->getContainer()->getByType(TimeService::class);
+
+		$timedId = $repository->create(5, new MissingRegistryInput(
+			5,
+			new \DateTimeImmutable('2026-03-02'),
+			new \DateTimeImmutable('2026-03-02'),
+			[MissingType::LEKAR],
+			'Kontrola',
+			$timeService->tryCreateTimeOfDay('08:15'),
+			$timeService->tryCreateTimeOfDay('11:00'),
+			true,
+		));
+		$plainId = $repository->create(5, new MissingRegistryInput(5, new \DateTimeImmutable('2026-03-03'), null, [MissingType::PN], ''));
+
+		$row = $this->getDatabase()->table(MissingRegistryTableMap::TABLE_NAME)->get($timedId);
+		self::assertNotNull($row);
+		self::assertSame(1, (int) $row->{MissingRegistryTableMap::COL_DOCTOR_NOTE_DELIVERED});
+
+		$timed = $repository->findActive($timedId);
+		self::assertNotNull($timed);
+		self::assertSame('08:15', $timed->timeFrom?->format());
+		self::assertSame('11:00', $timed->timeTo?->format());
+		self::assertSame(165, $timed->getMinutes());
+		self::assertSame('8:15–11:00', $timed->getTimeLabel());
+		self::assertTrue($timed->doctorNoteDelivered);
+
+		$plain = $repository->findActive($plainId);
+		self::assertNotNull($plain);
+		self::assertNull($plain->timeFrom);
+		self::assertNull($plain->timeTo);
+		self::assertSame(0, $plain->getMinutes());
+		self::assertFalse($plain->doctorNoteDelivered);
+		self::assertTrue($plain->needsDoctorNote());
 	}
 
 	public function testFindLastEmptyRowCanBeLimitedToOneUser(): void

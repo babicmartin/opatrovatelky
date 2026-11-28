@@ -5,20 +5,30 @@ namespace App\Model\Service\MissingRegistry;
 use App\Model\DTO\MissingRegistry\MissingRegistryRecord;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Repository\UserRepository;
+use App\Model\Utils\Date\DateService;
+use DateTimeImmutable;
 use Nette\Security\User;
+use Psr\Clock\ClockInterface;
 
 /**
  * Who may touch which record of the absence registry.
  *
  * Everybody with the module sees the whole team. A record may be created, changed and deleted
- * by its owner; a role with Resource::MISSING_MANAGE_ALL manages the records of everybody.
- * The acting user is always the logged-in one, never a value from the request.
+ * by its owner while it is open; a role with Resource::MISSING_MANAGE_ALL (CEO, ADMIN) manages
+ * the records of everybody, confirms the doctor's paper and changes closed records.
+ *
+ * A record is closed for its owner when the doctor's paper was handed in, or when it starts
+ * more than LOCK_DAYS days before today. The acting user is always the logged-in one, never a value from the request.
  */
 final readonly class MissingRegistryAccessPolicy
 {
+	public const int LOCK_DAYS = 14;
+
 	public function __construct(
 		private User $user,
 		private UserRepository $userRepository,
+		private DateService $dateService,
+		private ClockInterface $clock,
 	) {
 	}
 
@@ -32,6 +42,14 @@ final readonly class MissingRegistryAccessPolicy
 		return $this->canView() && $this->user->isAllowed(Resource::MISSING_MANAGE_ALL->value);
 	}
 
+	/**
+	 * Only who manages all records confirms that the doctor's paper was handed in.
+	 */
+	public function canManageDoctorNote(): bool
+	{
+		return $this->canManageAll();
+	}
+
 	public function getCurrentUserId(): int
 	{
 		$id = $this->user->isLoggedIn() ? $this->user->getId() : null;
@@ -41,7 +59,34 @@ final readonly class MissingRegistryAccessPolicy
 
 	public function canEdit(MissingRegistryRecord $record): bool
 	{
-		return $this->canManageAll() || $this->isOwnUserId($record->userId);
+		return $this->canManageAll() || ($this->isOwnUserId($record->userId) && !$this->isLocked($record));
+	}
+
+	/**
+	 * Is the record closed for an owner without the manage-all right?
+	 */
+	public function isLocked(MissingRegistryRecord $record): bool
+	{
+		return $record->doctorNoteDelivered
+			|| ($record->dateFrom !== null && !$this->isAfterLock($record->dateFrom));
+	}
+
+	/**
+	 * First day that is still open; the days before it are closed for everybody but who manages all records.
+	 */
+	public function getLockedBefore(): DateTimeImmutable
+	{
+		$today = $this->dateService->createDateTimeImmutable($this->clock->now()->format('Y-m-d'));
+
+		return $this->dateService->subtractDays($today, self::LOCK_DAYS);
+	}
+
+	/**
+	 * May the current user start a record on this day?
+	 */
+	public function isDateOpen(DateTimeImmutable $date): bool
+	{
+		return $this->canManageAll() || $this->isAfterLock($date);
 	}
 
 	/**
@@ -96,8 +141,16 @@ final readonly class MissingRegistryAccessPolicy
 		return $users;
 	}
 
-	private function isOwnUserId(int $userId): bool
+	public function isOwnUserId(int $userId): bool
 	{
 		return $userId > 0 && $this->canView() && $userId === $this->getCurrentUserId();
+	}
+
+	/**
+	 * Compared as calendar days, so the time zone of the clock does not matter.
+	 */
+	private function isAfterLock(DateTimeImmutable $date): bool
+	{
+		return $date->format('Y-m-d') >= $this->getLockedBefore()->format('Y-m-d');
 	}
 }

@@ -3,9 +3,11 @@
 namespace Tests\Api;
 
 use App\Model\Enum\UserRole\UserRole;
+use App\Model\Service\MissingRegistry\MissingRegistryAccessPolicy;
 use App\Model\Table\ChangeLogTableMap;
 use App\Model\Table\MissingRegistryTableMap;
 use App\Model\Table\UserTableMap;
+use DateTimeImmutable;
 use Dom\HTMLDocument;
 use Nette\Application\BadRequestException;
 use Nette\Application\IPresenterFactory;
@@ -19,233 +21,266 @@ use Nette\Http\IResponse;
 use Nette\Http\Request as HttpRequest;
 use Nette\Http\UrlScript;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Clock\ClockInterface;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\PHPUnit\DatabaseTestCase;
 use Tests\Support\PHPUnit\PresenterWorkflowTrait;
 
 /**
- * Who may change which record of the absence registry, on every way in:
- * autosave, the row form and the delete form of the list, and the dialog of the team calendar.
+ * Who may change which record of the absence registry through the dialog of the team calendar,
+ * and that the old list (disconnected on 2026-11-28) is closed on every way in.
  *
- * Everybody with the module sees all records. A record is changed by its owner; only a role with
- * Resource::MISSING_MANAGE_ALL (CEO, ADMIN) changes the records of others or hands a record to somebody else.
+ * Everybody with the module sees all records. A record is changed by its owner while it is open;
+ * only a role with Resource::MISSING_MANAGE_ALL (CEO, ADMIN) changes the records of others, hands a record
+ * to somebody else, confirms the doctor's paper and changes a closed record (paper handed in, or a start
+ * more than MissingRegistryAccessPolicy::LOCK_DAYS days back).
  * The tests send what a signed-in user can send from the browser console.
+ *
+ * The shared test container runs on the real clock, so the dates are counted from today:
+ * openDay() lies in the month after next, where nothing is closed yet.
  */
 final class MissingRegistryAccessContractTest extends DatabaseTestCase
 {
 	use PresenterWorkflowTrait;
 
 	private const string Presenter = 'Admin:MissingRegistry';
-	private const array CalendarParams = ['action' => 'calendar', 'year' => 2026, 'month' => 11];
 
 	/**
-	 * Actor, whose record ('own', 'foreign', 'nobody', 'deleted own'), field, value ('other': id of another user,
-	 * 'admin': id of an administrator, otherwise the literal) and the expected HTTP status.
-	 *
-	 * @return iterable<string, array{UserRole, string, string, string, int}>
+	 * @return iterable<string, array{UserRole}>
 	 */
-	public static function refusedAutosaves(): iterable
+	public static function everyRole(): iterable
 	{
-		$junior = UserRole::DEALER_JUNIOR;
-
-		yield 'junior changes the note of a colleague' => [$junior, 'foreign', 'notice', 'hacked', 403];
-		yield 'junior ticks a type on a colleague\'s record' => [$junior, 'foreign', 'typeDovolenka', '1', 403];
-		yield 'junior takes over a colleague\'s record' => [$junior, 'foreign', 'userId', 'self', 403];
-		yield 'junior hands the own record to a colleague' => [$junior, 'own', 'userId', 'other', 403];
-		yield 'junior changes a record of nobody' => [$junior, 'nobody', 'notice', 'hacked', 403];
-		yield 'junior changes the own deleted record' => [$junior, 'deleted own', 'notice', 'hacked', 404];
-		yield 'manager changes the note of a colleague' => [UserRole::DEALER, 'foreign', 'notice', 'hacked', 403];
-		yield 'CEO hands a record to a user that does not exist' => [UserRole::CEO, 'foreign', 'userId', '999999', 403];
-		yield 'CEO hands a record to an administrator' => [UserRole::CEO, 'foreign', 'userId', 'admin', 403];
-		yield 'CEO sends a user id that is not a number' => [UserRole::CEO, 'foreign', 'userId', '4 OR 1=1', 403];
-		yield 'CEO changes a deleted record' => [UserRole::CEO, 'deleted own', 'notice', 'hacked', 404];
+		foreach (UserRole::cases() as $role) {
+			yield $role->value => [$role];
+		}
 	}
 
-	#[DataProvider('refusedAutosaves')]
-	public function testAutosaveRefusesWhatTheRoleMayNotChange(UserRole $role, string $owner, string $field, string $value, int $status): void
+	/**
+	 * The old list was disconnected on 2026-11-28: its address leads to the calendar,
+	 * its autosave context is refused and its forms do not exist, for every role.
+	 */
+	#[DataProvider('everyRole')]
+	public function testOldListIsClosedOnEveryWayIn(UserRole $role): void
 	{
 		$actorId = $this->loginAs($role);
-		$otherId = $this->createUser(UserRole::DEALER_JUNIOR, 'other');
-		$adminId = $this->createUser(UserRole::ADMIN, 'admin');
-		$recordId = match ($owner) {
-			'own' => $this->insertRecord($actorId),
-			'foreign' => $this->insertRecord($otherId),
-			'nobody' => $this->insertRecord(0),
-			'deleted own' => $this->insertRecord($actorId, [MissingRegistryTableMap::COL_DELETED => 1]),
-			default => self::fail('Unknown owner ' . $owner),
-		};
-		$value = match ($value) {
-			'self' => (string) $actorId,
-			'other' => (string) $otherId,
-			'admin' => (string) $adminId,
-			default => $value,
-		};
+		$recordId = $this->insertRecord($actorId);
 		$before = $this->readRecord($recordId);
 
-		[$code, $payload] = $this->autosave($recordId, $field, $value);
+		$list = $this->send('GET', ['action' => 'default'], ajax: false);
+		self::assertInstanceOf(RedirectResponse::class, $list);
+		self::assertSame('/missing-registry/calendar', parse_url($list->getUrl(), PHP_URL_PATH));
 
-		self::assertSame($status, $code);
+		[$code, $payload] = $this->autosave($recordId, 'notice', 'hacked');
+		self::assertSame(403, $code);
 		self::assertFalse($payload['success'] ?? null);
-		self::assertSame($before, $this->readRecord($recordId));
-		self::assertSame(0, $this->countChangeLog());
-	}
-
-	public function testOwnerAutosavesTheOwnRecord(): void
-	{
-		$actorId = $this->loginAs(UserRole::DEALER_JUNIOR);
-		$recordId = $this->insertRecord($actorId);
-
-		[$code, $payload] = $this->autosave($recordId, 'notice', 'Zmenená poznámka');
-
-		self::assertSame(200, $code);
-		self::assertSame(['success' => true], $payload);
-		self::assertSame('Zmenená poznámka', $this->readRecord($recordId)[MissingRegistryTableMap::COL_NOTICE]);
-		self::assertSame(1, $this->countChangeLog());
-	}
-
-	public function testRoleThatManagesAllHandsARecordToAnotherPerson(): void
-	{
-		$this->loginAs(UserRole::CEO);
-		$firstId = $this->createUser(UserRole::DEALER_JUNIOR, 'first');
-		$secondId = $this->createUser(UserRole::DEALER, 'second');
-		$recordId = $this->insertRecord($firstId);
-
-		[$code, $payload] = $this->autosave($recordId, 'userId', (string) $secondId);
-
-		self::assertSame(200, $code);
-		self::assertSame(['success' => true], $payload);
-		self::assertSame($secondId, $this->readRecord($recordId)[MissingRegistryTableMap::COL_USER_ID]);
-	}
-
-	public function testRowFormWritesToItsOwnRecordWhateverTheHiddenIdSays(): void
-	{
-		$actorId = $this->loginAs(UserRole::DEALER_JUNIOR);
-		$otherId = $this->createUser(UserRole::DEALER_JUNIOR, 'other');
-		$ownId = $this->insertRecord($actorId);
-		$foreignId = $this->insertRecord($otherId);
-		$foreignBefore = $this->readRecord($foreignId);
-		$form = $this->readForm($this->renderPresenter(self::Presenter), 'frm-missingRegistryList-registryForm-' . $ownId);
-
-		$response = $this->send('POST', ['action' => 'default'], $form + [
-			'id' => (string) $foreignId,
-			'userId' => (string) $otherId,
-			'dateFrom' => '03.11.2026',
-			'dateTo' => '04.11.2026',
-			'typePn' => 'on',
-			'notice' => 'Zmena cez formulár',
-			'save' => 'Uložiť',
-		], ajax: false);
-
-		self::assertInstanceOf(RedirectResponse::class, $response);
-		self::assertSame($foreignBefore, $this->readRecord($foreignId));
-		$own = $this->readRecord($ownId);
-		self::assertSame($actorId, $own[MissingRegistryTableMap::COL_USER_ID]);
-		self::assertSame('2026-11-03', $own[MissingRegistryTableMap::COL_DATE_FROM]);
-		self::assertSame('2026-11-04', $own[MissingRegistryTableMap::COL_DATE_TO]);
-		self::assertSame(1, $own[MissingRegistryTableMap::COL_TYPE_PN]);
-		self::assertSame(0, $own[MissingRegistryTableMap::COL_TYPE_DOVOLENKA]);
-		self::assertSame('Zmena cez formulár', $own[MissingRegistryTableMap::COL_NOTICE]);
-	}
-
-	/**
-	 * @return iterable<string, array{string}>
-	 */
-	public static function listFormsOfAForeignRecord(): iterable
-	{
-		yield 'row form' => ['registryForm'];
-		yield 'delete form' => ['deleteRegistryForm'];
-	}
-
-	#[DataProvider('listFormsOfAForeignRecord')]
-	public function testListFormOfAForeignRecordIsRefused(string $formName): void
-	{
-		$actorId = $this->loginAs(UserRole::DEALER_JUNIOR);
-		$otherId = $this->createUser(UserRole::DEALER_JUNIOR, 'other');
-		$ownId = $this->insertRecord($actorId);
-		$foreignId = $this->insertRecord($otherId);
-		$foreignBefore = $this->readRecord($foreignId);
-		// A valid token of the user's own form, sent to the form of somebody else's record.
-		$form = $this->readForm($this->renderPresenter(self::Presenter), 'frm-missingRegistryList-' . $formName . '-' . $ownId);
-		$form['_do'] = 'missingRegistryList-' . $formName . '-' . $foreignId . '-submit';
 
 		try {
-			$this->send('POST', ['action' => 'default'], $form + ['notice' => 'hacked', 'delete' => 'Odstrániť', 'save' => 'Uložiť'], ajax: false);
-			self::fail('The form of a foreign record must be refused.');
+			$this->send('POST', $this->calendarParams() + [Presenter::SignalKey => 'missingRegistryList-registryForm-' . $recordId . '-submit'], [
+				'id' => (string) $recordId,
+				'notice' => 'hacked',
+				'save' => 'Uložiť',
+			], ajax: false);
+			self::fail('The form of the old list must not exist.');
 		} catch (BadRequestException $exception) {
 			self::assertSame(403, $exception->getCode());
 		}
 
-		self::assertSame($foreignBefore, $this->readRecord($foreignId));
-		self::assertSame(0, $this->readRecord($ownId)[MissingRegistryTableMap::COL_DELETED]);
+		self::assertSame($before, $this->readRecord($recordId));
 		self::assertSame(0, $this->countChangeLog());
 	}
 
-	public function testOwnerDeletesTheOwnRecordInTheList(): void
+	public function testOnlyAManagerHasTheDoctorsPaperCheckbox(): void
 	{
-		$actorId = $this->loginAs(UserRole::DEALER_JUNIOR);
-		$ownId = $this->insertRecord($actorId);
-		$form = $this->readForm($this->renderPresenter(self::Presenter), 'frm-missingRegistryList-deleteRegistryForm-' . $ownId);
+		$this->loginAs(UserRole::DEALER_JUNIOR);
+		$junior = HTMLDocument::createFromString($this->renderPresenter(self::Presenter, $this->calendarParams()), LIBXML_NOERROR, 'UTF-8');
+		$this->logout();
+		$this->loginAs(UserRole::CEO);
+		$ceo = HTMLDocument::createFromString($this->renderPresenter(self::Presenter, $this->calendarParams()), LIBXML_NOERROR, 'UTF-8');
 
-		$response = $this->send('POST', ['action' => 'default'], $form + ['delete' => 'Odstrániť'], ajax: false);
-
-		self::assertInstanceOf(RedirectResponse::class, $response);
-		self::assertSame(1, $this->readRecord($ownId)[MissingRegistryTableMap::COL_DELETED]);
-		self::assertSame(1, $this->countChangeLog());
+		self::assertNull($junior->querySelector('#frm-missingCalendar-entryForm [name="doctorNoteDelivered"]'));
+		self::assertNotNull($ceo->querySelector('#frm-missingCalendar-entryForm [name="doctorNoteDelivered"]'));
+		// The browser is told where the closed period ends; the server decides anyway.
+		self::assertSame($this->daysAgo(MissingRegistryAccessPolicy::LOCK_DAYS), $junior->querySelector('#frm-missingCalendar-entryForm [name="dateFrom"]')?->getAttribute('min'));
+		self::assertNull($ceo->querySelector('#frm-missingCalendar-entryForm [name="dateFrom"]')?->getAttribute('min'));
 	}
 
-	public function testListShowsForeignRecordsWithoutAFormAndWithoutTheOwnerSelect(): void
+	public function testUserWithoutTheRightCannotConfirmTheDoctorsPaper(): void
 	{
 		$actorId = $this->loginAs(UserRole::DEALER_JUNIOR);
-		$otherId = $this->createUser(UserRole::DEALER_JUNIOR, 'other');
-		$ownId = $this->insertRecord($actorId);
-		$foreignId = $this->insertRecord($otherId, [MissingRegistryTableMap::COL_NOTICE => 'Poznámka kolegu']);
+		$ownId = $this->insertRecord($actorId, [MissingRegistryTableMap::COL_TYPE_DOVOLENKA => 0, MissingRegistryTableMap::COL_TYPE_PN => 1]);
+		$html = $this->renderPresenter(self::Presenter, $this->calendarParams());
 
-		$dom = HTMLDocument::createFromString($this->renderPresenter(self::Presenter), LIBXML_NOERROR, 'UTF-8');
+		$created = $this->payload($this->send('POST', $this->calendarParams(), $this->readForm($html, 'frm-missingCalendar-entryForm') + [
+			'id' => '0',
+			'dateFrom' => $this->openDay(2),
+			'types' => ['pn'],
+			'notice' => '',
+			'doctorNoteDelivered' => '1',
+			'save' => '1',
+		]));
+		$updated = $this->payload($this->send('POST', $this->calendarParams(), $this->readForm($html, 'frm-missingCalendar-entryForm') + [
+			'id' => (string) $ownId,
+			'dateFrom' => $this->openDay(16),
+			'dateTo' => $this->openDay(18),
+			'types' => ['pn'],
+			'notice' => '',
+			'doctorNoteDelivered' => '1',
+			'save' => '1',
+		]));
 
-		$ownForm = $dom->getElementById('frm-missingRegistryList-registryForm-' . $ownId);
-		self::assertNotNull($ownForm);
-		self::assertNull($ownForm->querySelector('[name="userId"]'));
-		self::assertNotNull($dom->getElementById('frm-missingRegistryList-deleteRegistryForm-' . $ownId));
-		self::assertNull($dom->getElementById('frm-missingRegistryList-registryForm-' . $foreignId));
-		self::assertNull($dom->getElementById('frm-missingRegistryList-deleteRegistryForm-' . $foreignId));
-		self::assertStringContainsString('Poznámka kolegu', (string) $dom->querySelector('.missing-registry-readonly')?->textContent);
-		// Each type is labelled once next to its checkbox.
-		self::assertSame(1, substr_count((string) $ownForm->textContent, 'Dovolenka'));
-		self::assertSame(1, substr_count((string) $ownForm->textContent, 'PN'));
+		self::assertTrue($created['success'] ?? null);
+		self::assertTrue($updated['success'] ?? null);
+		foreach ($this->getDatabase()->table(MissingRegistryTableMap::TABLE_NAME) as $row) {
+			self::assertSame(0, (int) $row->{MissingRegistryTableMap::COL_DOCTOR_NOTE_DELIVERED});
+		}
 	}
 
 	/**
-	 * @return iterable<string, array{UserRole, bool}>
+	 * @return iterable<string, array{string, array<string, mixed>}>
 	 */
-	public static function newRowOwners(): iterable
+	public static function closedOwnRecords(): iterable
 	{
-		yield 'junior gets the own row' => [UserRole::DEALER_JUNIOR, true];
-		yield 'CEO gets a row of nobody and chooses the person' => [UserRole::CEO, false];
+		yield 'paper handed in, update' => ['entryForm', [MissingRegistryTableMap::COL_DOCTOR_NOTE_DELIVERED => 1]];
+		yield 'paper handed in, delete' => ['deleteForm', [MissingRegistryTableMap::COL_DOCTOR_NOTE_DELIVERED => 1]];
+		yield 'older than the lock, update' => ['entryForm', ['daysAgo' => MissingRegistryAccessPolicy::LOCK_DAYS + 1]];
+		yield 'older than the lock, delete' => ['deleteForm', ['daysAgo' => MissingRegistryAccessPolicy::LOCK_DAYS + 1]];
 	}
 
-	#[DataProvider('newRowOwners')]
-	public function testNewRowOfTheListBelongsToTheUserWhoMayNotChooseThePerson(UserRole $role, bool $ownsTheRow): void
+	/**
+	 * @param array<string, mixed> $overrides
+	 */
+	#[DataProvider('closedOwnRecords')]
+	public function testClosedRecordIsRefusedToItsOwner(string $formName, array $overrides): void
 	{
-		$actorId = $this->loginAs($role);
-		$form = $this->readForm($this->renderPresenter(self::Presenter), 'frm-missingRegistryList-createMissingRegistryForm');
+		$actorId = $this->loginAs(UserRole::DEALER_JUNIOR);
+		if (isset($overrides['daysAgo'])) {
+			$day = $this->daysAgo((int) $overrides['daysAgo']);
+			$overrides = [MissingRegistryTableMap::COL_DATE_FROM => $day, MissingRegistryTableMap::COL_DATE_TO => $day];
+		}
+		$recordId = $this->insertRecord($actorId, $overrides + [MissingRegistryTableMap::COL_TYPE_DOVOLENKA => 0, MissingRegistryTableMap::COL_TYPE_PN => 1]);
+		$before = $this->readRecord($recordId);
+		$form = $this->readForm($this->renderPresenter(self::Presenter, $this->calendarParams()), 'frm-missingCalendar-' . $formName);
 
-		$response = $this->send('POST', ['action' => 'default'], $form + ['create' => 'Pridať novú evidenciu'], ajax: false);
+		try {
+			$this->send('POST', $this->calendarParams(), $form + [
+				'id' => (string) $recordId,
+				'dateFrom' => $this->openDay(2),
+				'types' => ['pn'],
+				'notice' => 'hacked',
+				'save' => '1',
+				'delete' => '1',
+			]);
+			self::fail('The closed record must be refused.');
+		} catch (BadRequestException $exception) {
+			self::assertSame(403, $exception->getCode());
+		}
 
-		self::assertInstanceOf(RedirectResponse::class, $response);
-		self::assertSame($ownsTheRow ? $actorId : 0, $this->readRecord($this->singleRecordId())[MissingRegistryTableMap::COL_USER_ID]);
+		self::assertSame($before, $this->readRecord($recordId));
+		self::assertSame(0, $this->countChangeLog());
+	}
+
+	/**
+	 * @return iterable<string, array{int, bool}>
+	 */
+	public static function startDays(): iterable
+	{
+		yield 'last open day' => [MissingRegistryAccessPolicy::LOCK_DAYS, true];
+		yield 'first closed day' => [MissingRegistryAccessPolicy::LOCK_DAYS + 1, false];
+	}
+
+	#[DataProvider('startDays')]
+	public function testUserStartsARecordOnlyInsideTheOpenPeriod(int $daysAgo, bool $allowed): void
+	{
+		$actorId = $this->loginAs(UserRole::DEALER_JUNIOR);
+		$openId = $this->insertRecord($actorId);
+		$openBefore = $this->readRecord($openId);
+		$html = $this->renderPresenter(self::Presenter, $this->calendarParams());
+		$values = ['dateFrom' => $this->daysAgo($daysAgo), 'dateTo' => '', 'types' => ['dovolenka'], 'notice' => '', 'save' => '1'];
+
+		$created = $this->payload($this->send('POST', $this->calendarParams(), $this->readForm($html, 'frm-missingCalendar-entryForm') + ['id' => '0'] + $values));
+		$moved = $this->payload($this->send('POST', $this->calendarParams(), $this->readForm($html, 'frm-missingCalendar-entryForm') + ['id' => (string) $openId] + $values));
+
+		self::assertSame($allowed, $created['success'] ?? null);
+		self::assertSame($allowed, $moved['success'] ?? null);
+		self::assertSame($allowed ? 2 : 1, $this->getDatabase()->table(MissingRegistryTableMap::TABLE_NAME)->count('*'));
+		if ($allowed) {
+			self::assertSame($this->daysAgo($daysAgo), $this->readRecord($openId)[MissingRegistryTableMap::COL_DATE_FROM]);
+			return;
+		}
+
+		self::assertStringContainsString('iba CEO alebo admin', implode(' | ', $created['errors'] ?? []));
+		self::assertStringContainsString('iba CEO alebo admin', implode(' | ', $moved['errors'] ?? []));
+		self::assertSame($openBefore, $this->readRecord($openId));
+		self::assertSame(0, $this->countChangeLog());
+	}
+
+	public function testManagerChangesAClosedRecordAndConfirmsThePaperOnlyWhereItBelongs(): void
+	{
+		$this->loginAs(UserRole::CEO);
+		$otherId = $this->createUser(UserRole::DEALER_JUNIOR, 'other');
+		$day = $this->daysAgo(MissingRegistryAccessPolicy::LOCK_DAYS + 10);
+		$recordId = $this->insertRecord($otherId, [
+			MissingRegistryTableMap::COL_DATE_FROM => $day,
+			MissingRegistryTableMap::COL_DATE_TO => $day,
+			MissingRegistryTableMap::COL_TYPE_DOVOLENKA => 0,
+			MissingRegistryTableMap::COL_TYPE_PN => 1,
+		]);
+		$html = $this->renderPresenter(self::Presenter, $this->calendarParams());
+		$values = ['id' => (string) $recordId, 'userId' => (string) $otherId, 'dateFrom' => $day, 'dateTo' => '', 'notice' => '', 'doctorNoteDelivered' => '1', 'save' => '1'];
+
+		$confirmed = $this->payload($this->send('POST', $this->calendarParams(), $this->readForm($html, 'frm-missingCalendar-entryForm') + ['types' => ['pn']] + $values));
+
+		self::assertTrue($confirmed['success'] ?? null);
+		self::assertSame(1, $this->readRecord($recordId)[MissingRegistryTableMap::COL_DOCTOR_NOTE_DELIVERED]);
+		self::assertSame(1, $this->countChangeLog());
+		$log = $this->getDatabase()->table(ChangeLogTableMap::TABLE_NAME)->fetch();
+		self::assertStringNotContainsString('doklad od lekára odovzdaný', (string) $log?->{ChangeLogTableMap::COL_OLD_VALUE_LABEL});
+		self::assertStringContainsString('doklad od lekára odovzdaný', (string) $log?->{ChangeLogTableMap::COL_NEW_VALUE_LABEL});
+
+		$vacation = $this->payload($this->send('POST', $this->calendarParams(), $this->readForm($html, 'frm-missingCalendar-entryForm') + ['types' => ['dovolenka']] + $values));
+
+		self::assertTrue($vacation['success'] ?? null);
+		self::assertSame(0, $this->readRecord($recordId)[MissingRegistryTableMap::COL_DOCTOR_NOTE_DELIVERED]);
+		self::assertSame(1, $this->readRecord($recordId)[MissingRegistryTableMap::COL_TYPE_DOVOLENKA]);
+	}
+
+	public function testOneDayRecordStoresTheTimeAndTheCalendarShowsIt(): void
+	{
+		$actorId = $this->loginAs(UserRole::DEALER_JUNIOR);
+		$form = $this->readForm($this->renderPresenter(self::Presenter, $this->calendarParams()), 'frm-missingCalendar-entryForm');
+
+		$payload = $this->payload($this->send('POST', $this->calendarParams(), $form + [
+			'id' => '0',
+			'dateFrom' => $this->openDay(3),
+			'dateTo' => $this->openDay(3),
+			'timeFrom' => '08:00',
+			'timeTo' => '11:30',
+			'types' => ['lekar'],
+			'notice' => '',
+			'save' => '1',
+		]));
+
+		self::assertTrue($payload['success'] ?? null);
+		$snippet = $payload['snippets']['snippet-missingCalendar-content'] ?? '';
+		self::assertStringContainsString('8:00–11:30', $snippet);
+		self::assertStringContainsString('3,50', $snippet);
+		$row = $this->readRecord($this->singleRecordId());
+		self::assertSame($actorId, $row[MissingRegistryTableMap::COL_USER_ID]);
+		self::assertSame('08:00', $row[MissingRegistryTableMap::COL_TIME_FROM]);
+		self::assertSame('11:30', $row[MissingRegistryTableMap::COL_TIME_TO]);
 	}
 
 	public function testCalendarStoresANewRecordForTheUserWhateverPersonIsSent(): void
 	{
 		$actorId = $this->loginAs(UserRole::DEALER_JUNIOR);
 		$otherId = $this->createUser(UserRole::DEALER_JUNIOR, 'other');
-		$form = $this->readForm($this->renderPresenter(self::Presenter, self::CalendarParams), 'frm-missingCalendar-entryForm');
+		$form = $this->readForm($this->renderPresenter(self::Presenter, $this->calendarParams()), 'frm-missingCalendar-entryForm');
 
-		$response = $this->send('POST', self::CalendarParams, $form + [
+		$response = $this->send('POST', $this->calendarParams(), $form + [
 			'id' => '0',
 			'userId' => (string) $otherId,
-			'dateFrom' => '2026-11-02',
-			'dateTo' => '2026-11-06',
+			'dateFrom' => $this->openDay(2),
+			'dateTo' => $this->openDay(6),
 			'types' => ['dovolenka'],
 			'notice' => 'Dovolenka z kalendára',
 			'save' => '1',
@@ -256,8 +291,8 @@ final class MissingRegistryAccessContractTest extends DatabaseTestCase
 		self::assertStringContainsString('Dovolenka z kalendára', $payload['snippets']['snippet-missingCalendar-content'] ?? '');
 		$row = $this->readRecord($this->singleRecordId());
 		self::assertSame($actorId, $row[MissingRegistryTableMap::COL_USER_ID]);
-		self::assertSame('2026-11-02', $row[MissingRegistryTableMap::COL_DATE_FROM]);
-		self::assertSame('2026-11-06', $row[MissingRegistryTableMap::COL_DATE_TO]);
+		self::assertSame($this->openDay(2), $row[MissingRegistryTableMap::COL_DATE_FROM]);
+		self::assertSame($this->openDay(6), $row[MissingRegistryTableMap::COL_DATE_TO]);
 		self::assertSame(1, $row[MissingRegistryTableMap::COL_TYPE_DOVOLENKA]);
 		self::assertSame(1, $this->countChangeLog());
 	}
@@ -266,13 +301,13 @@ final class MissingRegistryAccessContractTest extends DatabaseTestCase
 	{
 		$this->loginAs(UserRole::CEO);
 		$otherId = $this->createUser(UserRole::DEALER_JUNIOR, 'other');
-		$html = $this->renderPresenter(self::Presenter, self::CalendarParams);
+		$html = $this->renderPresenter(self::Presenter, $this->calendarParams());
 		$form = $this->readForm($html, 'frm-missingCalendar-entryForm');
 
-		$response = $this->send('POST', self::CalendarParams, $form + [
+		$response = $this->send('POST', $this->calendarParams(), $form + [
 			'id' => '0',
 			'userId' => (string) $otherId,
-			'dateFrom' => '2026-11-07',
+			'dateFrom' => $this->openDay(7),
 			'dateTo' => '',
 			'types' => ['sluzba', 'zastup'],
 			'notice' => '',
@@ -282,7 +317,7 @@ final class MissingRegistryAccessContractTest extends DatabaseTestCase
 		self::assertTrue($this->payload($response)['success'] ?? null);
 		$row = $this->readRecord($this->singleRecordId());
 		self::assertSame($otherId, $row[MissingRegistryTableMap::COL_USER_ID]);
-		self::assertSame('2026-11-07', $row[MissingRegistryTableMap::COL_DATE_TO]);
+		self::assertSame($this->openDay(7), $row[MissingRegistryTableMap::COL_DATE_TO]);
 		self::assertSame(1, $row[MissingRegistryTableMap::COL_TYPE_SLUZBA]);
 		self::assertSame(1, $row[MissingRegistryTableMap::COL_TYPE_ZASTUP]);
 	}
@@ -321,9 +356,9 @@ final class MissingRegistryAccessContractTest extends DatabaseTestCase
 			'admin' => (string) $adminId,
 			default => $values['userId'],
 		};
-		$form = $this->readForm($this->renderPresenter(self::Presenter, self::CalendarParams), 'frm-missingCalendar-entryForm');
+		$form = $this->readForm($this->renderPresenter(self::Presenter, $this->calendarParams()), 'frm-missingCalendar-entryForm');
 
-		$payload = $this->payload($this->send('POST', self::CalendarParams, $form + $values + ['save' => '1']));
+		$payload = $this->payload($this->send('POST', $this->calendarParams(), $form + $values + ['save' => '1']));
 
 		self::assertFalse($payload['success'] ?? null);
 		self::assertStringContainsString($error, implode(' | ', $payload['errors'] ?? []));
@@ -356,13 +391,13 @@ final class MissingRegistryAccessContractTest extends DatabaseTestCase
 			default => self::fail('Unknown owner ' . $owner),
 		};
 		$before = $owner === 'missing' ? null : $this->readRecord($recordId);
-		$form = $this->readForm($this->renderPresenter(self::Presenter, self::CalendarParams), 'frm-missingCalendar-' . $formName);
+		$form = $this->readForm($this->renderPresenter(self::Presenter, $this->calendarParams()), 'frm-missingCalendar-' . $formName);
 
 		try {
-			$this->send('POST', self::CalendarParams, $form + [
+			$this->send('POST', $this->calendarParams(), $form + [
 				'id' => (string) $recordId,
-				'dateFrom' => '2026-11-02',
-				'dateTo' => '2026-11-03',
+				'dateFrom' => $this->openDay(2),
+				'dateTo' => $this->openDay(3),
 				'types' => ['pn'],
 				'notice' => 'hacked',
 				'save' => '1',
@@ -383,12 +418,12 @@ final class MissingRegistryAccessContractTest extends DatabaseTestCase
 	{
 		$actorId = $this->loginAs(UserRole::DEALER_JUNIOR);
 		$recordId = $this->insertRecord($actorId);
-		$html = $this->renderPresenter(self::Presenter, self::CalendarParams);
+		$html = $this->renderPresenter(self::Presenter, $this->calendarParams());
 
-		$updated = $this->payload($this->send('POST', self::CalendarParams, $this->readForm($html, 'frm-missingCalendar-entryForm') + [
+		$updated = $this->payload($this->send('POST', $this->calendarParams(), $this->readForm($html, 'frm-missingCalendar-entryForm') + [
 			'id' => (string) $recordId,
-			'dateFrom' => '2026-11-09',
-			'dateTo' => '2026-11-10',
+			'dateFrom' => $this->openDay(9),
+			'dateTo' => $this->openDay(10),
 			'types' => ['lekar'],
 			'notice' => 'Kontrola',
 			'save' => '1',
@@ -396,12 +431,12 @@ final class MissingRegistryAccessContractTest extends DatabaseTestCase
 
 		self::assertTrue($updated['success'] ?? null);
 		$row = $this->readRecord($recordId);
-		self::assertSame('2026-11-09', $row[MissingRegistryTableMap::COL_DATE_FROM]);
+		self::assertSame($this->openDay(9), $row[MissingRegistryTableMap::COL_DATE_FROM]);
 		self::assertSame(1, $row[MissingRegistryTableMap::COL_TYPE_LEKAR]);
 		self::assertSame(0, $row[MissingRegistryTableMap::COL_TYPE_DOVOLENKA]);
 		self::assertSame('Kontrola', $row[MissingRegistryTableMap::COL_NOTICE]);
 
-		$deleted = $this->payload($this->send('POST', self::CalendarParams, $this->readForm($html, 'frm-missingCalendar-deleteForm') + [
+		$deleted = $this->payload($this->send('POST', $this->calendarParams(), $this->readForm($html, 'frm-missingCalendar-deleteForm') + [
 			'id' => (string) $recordId,
 			'delete' => '1',
 		]));
@@ -424,15 +459,15 @@ final class MissingRegistryAccessContractTest extends DatabaseTestCase
 	public function testCalendarFormIgnoresARequestThatDidNotComeFromItsOwnPage(bool $sameSite, string $token): void
 	{
 		$this->loginAs(UserRole::DEALER_JUNIOR);
-		$form = $this->readForm($this->renderPresenter(self::Presenter, self::CalendarParams), 'frm-missingCalendar-entryForm');
+		$form = $this->readForm($this->renderPresenter(self::Presenter, $this->calendarParams()), 'frm-missingCalendar-entryForm');
 		if ($token === 'invalid') {
 			$form['_token_'] = 'invalid-token';
 		}
 
 		try {
-			$this->send('POST', self::CalendarParams, $form + [
+			$this->send('POST', $this->calendarParams(), $form + [
 				'id' => '0',
-				'dateFrom' => '2026-11-02',
+				'dateFrom' => $this->openDay(2),
 				'types' => ['pn'],
 				'notice' => '',
 				'save' => '1',
@@ -448,16 +483,16 @@ final class MissingRegistryAccessContractTest extends DatabaseTestCase
 	{
 		$actorId = $this->loginAs(UserRole::DEALER_JUNIOR);
 		$recordId = $this->insertRecord($actorId);
-		$html = $this->renderPresenter(self::Presenter, self::CalendarParams);
+		$html = $this->renderPresenter(self::Presenter, $this->calendarParams());
 		$entryForm = $this->readForm($html, 'frm-missingCalendar-entryForm');
 		$deleteForm = $this->readForm($html, 'frm-missingCalendar-deleteForm');
 		$before = $this->readRecord($recordId);
 		$this->logout();
 
 		$requests = [
-			'calendar save' => [self::CalendarParams, $entryForm + ['id' => (string) $recordId, 'dateFrom' => '2026-11-02', 'types' => ['pn'], 'notice' => 'hacked', 'save' => '1']],
-			'calendar delete' => [self::CalendarParams, $deleteForm + ['id' => (string) $recordId, 'delete' => '1']],
-			'day preview' => [self::CalendarParams + [Presenter::SignalKey => 'missingCalendar-preview', 'missingCalendar-from' => '2026-11-02'], []],
+			'calendar save' => [$this->calendarParams(), $entryForm + ['id' => (string) $recordId, 'dateFrom' => $this->openDay(2), 'types' => ['pn'], 'notice' => 'hacked', 'save' => '1']],
+			'calendar delete' => [$this->calendarParams(), $deleteForm + ['id' => (string) $recordId, 'delete' => '1']],
+			'day preview' => [$this->calendarParams() + [Presenter::SignalKey => 'missingCalendar-preview', 'missingCalendar-from' => $this->openDay(2)], []],
 			'autosave' => [['action' => 'default', Presenter::SignalKey => 'autosavePartial'], [
 				'id' => (string) $recordId,
 				'__autosave_context' => 'missingRegistry.row',
@@ -481,12 +516,12 @@ final class MissingRegistryAccessContractTest extends DatabaseTestCase
 	{
 		$this->loginAs(UserRole::DEALER_JUNIOR);
 
-		$counted = $this->payload($this->send('GET', self::CalendarParams + [
+		$counted = $this->payload($this->send('GET', $this->calendarParams() + [
 			Presenter::SignalKey => 'missingCalendar-preview',
 			'missingCalendar-from' => '2026-04-03',
 			'missingCalendar-to' => '2026-04-07',
 		]));
-		$reversed = $this->payload($this->send('GET', self::CalendarParams + [
+		$reversed = $this->payload($this->send('GET', $this->calendarParams() + [
 			Presenter::SignalKey => 'missingCalendar-preview',
 			'missingCalendar-from' => '2026-04-07',
 			'missingCalendar-to' => '2026-04-03',
@@ -508,7 +543,7 @@ final class MissingRegistryAccessContractTest extends DatabaseTestCase
 	 */
 	private function autosave(int $recordId, string $field, string $value): array
 	{
-		$response = $this->send('POST', ['action' => 'default', Presenter::SignalKey => 'autosavePartial'], [
+		$response = $this->send('POST', $this->calendarParams() + [Presenter::SignalKey => 'autosavePartial'], [
 			'id' => (string) $recordId,
 			'__autosave_context' => 'missingRegistry.row',
 			'__autosave_field' => $field,
@@ -596,8 +631,8 @@ final class MissingRegistryAccessContractTest extends DatabaseTestCase
 	{
 		return TestDatabase::insert(MissingRegistryTableMap::TABLE_NAME, $overrides + [
 			MissingRegistryTableMap::COL_USER_ID => $userId,
-			MissingRegistryTableMap::COL_DATE_FROM => '2026-11-16',
-			MissingRegistryTableMap::COL_DATE_TO => '2026-11-18',
+			MissingRegistryTableMap::COL_DATE_FROM => $this->openDay(16),
+			MissingRegistryTableMap::COL_DATE_TO => $this->openDay(18),
 			MissingRegistryTableMap::COL_TYPE_DOVOLENKA => 1,
 			MissingRegistryTableMap::COL_NOTICE => 'Pôvodná poznámka',
 			MissingRegistryTableMap::COL_ACTIVE => 1,
@@ -615,10 +650,54 @@ final class MissingRegistryAccessContractTest extends DatabaseTestCase
 
 		$values = [];
 		foreach ($row->toArray() as $column => $value) {
-			$values[$column] = $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : $value;
+			$values[$column] = match (true) {
+				$value instanceof \DateTimeInterface => $value->format('Y-m-d'),
+				$value instanceof \DateInterval => $value->format('%H:%I'),
+				default => $value,
+			};
 		}
 
 		return $values;
+	}
+
+	/**
+	 * Year and month of openDay().
+	 *
+	 * @return array{action: string, year: int, month: int}
+	 */
+	private function calendarParams(): array
+	{
+		$month = $this->openMonth();
+
+		return ['action' => 'calendar', 'year' => (int) $month->format('Y'), 'month' => (int) $month->format('n')];
+	}
+
+	/**
+	 * A day of the month after next: open for everybody and inside one calendar page.
+	 */
+	private function openDay(int $day): string
+	{
+		$month = $this->openMonth();
+
+		return $month->setDate((int) $month->format('Y'), (int) $month->format('n'), $day)->format('Y-m-d');
+	}
+
+	private function openMonth(): DateTimeImmutable
+	{
+		return $this->today()->modify('first day of +2 months');
+	}
+
+	private function daysAgo(int $days): string
+	{
+		return $this->today()->modify('-' . $days . ' days')->format('Y-m-d');
+	}
+
+	/**
+	 * Today as the application sees it (its clock has its own time zone).
+	 */
+	private function today(): DateTimeImmutable
+	{
+		return new DateTimeImmutable($this->getContainer()->getByType(ClockInterface::class)->now()->format('Y-m-d'));
 	}
 
 	/**

@@ -133,6 +133,7 @@ An existing hole found outside the scope of the task is reported to the user wit
   - **L** — a subclass does not change the contract of its parent.
   - **I** — small purpose-built interfaces, not one large one.
   - **D** — dependencies through the constructor/DI; no `new` of services and no static calls inside logic.
+- **Data layer** (`app/Model/Repository`, `app/Model/Query`, `app/Model/DTO`): follow [docs/conventions/repository.md](docs/conventions/repository.md).
 - **Overcomplicated services** (long methods, many dependencies, branching by type) are refactored: split them and use a fitting pattern (Strategy, Factory, DTO/Value Object, Template Method).
 - **Scope:** code the task touches is refactored right away. A larger refactoring outside the task is reported with a proposal and done only on request.
 - A refactoring must not change behaviour or weaken permission checks; run PHPStan level 8 and the tests after it.

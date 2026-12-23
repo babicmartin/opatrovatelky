@@ -1,4 +1,4 @@
-{varType list<array{id:int,title:string,count:int,updateUrl:string}> $partnerItems}
+{varType App\Model\DTO\Stats\PartnerFamilyCount[] $partnerItems}
 
 <div class="offcanvas offcanvas-end" tabindex="-1" id="partnerStatsOffcanvas" aria-labelledby="partnerStatsOffcanvasLabel">
 	<div class="offcanvas-header">
@@ -25,11 +25,11 @@
 									<tr>
 										<td style="max-width:200px;word-break: break-all;">
 											<div style="width:200px;word-break: break-all; display:block; overflow:hidden;">
-												<a href="{$item['updateUrl']}" class="titleLink" style="word-break: break-all;max-width:200px;">{$item['title']}</a>
+												<a href="{plink :Admin:Partner:update, id: $item->id}" class="titleLink" style="word-break: break-all;max-width:200px;">{$item->name}</a>
 											</div>
 										</td>
 										<td class="tcenter">
-											<a href="{$item['updateUrl']}" class="filterLink">{$item['count']}</a>
+											<a href="{plink :Admin:Partner:update, id: $item->id}" class="filterLink">{$item->count}</a>
 										</td>
 									</tr>
 								{/foreach}

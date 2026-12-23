@@ -103,6 +103,26 @@ final class LoginRateLimiterRegressionTest extends DatabaseTestCase
 		$limiter->getBlockedUntil('user@example.com', self::OfficeAddress);
 	}
 
+	public function testEmailLongerThanTheColumnIsStillCounted(): void
+	{
+		$limiter = $this->createLimiter();
+		$email = str_repeat('č', 300) . '@example.com';
+
+		for ($i = 0; $i < 10; $i++) {
+			$limiter->recordFailure($email, self::OfficeAddress, 'authentication_failed');
+		}
+
+		self::assertSame(10, $this->getDatabase()->table(SecurityLoginAttemptTableMap::TABLE_NAME)->count('*'));
+		self::assertNotNull($limiter->getBlockedUntil($email, self::OtherAddress));
+	}
+
+	public function testAttemptThatCannotBeStoredIsReported(): void
+	{
+		$this->expectException(LoginRateLimitUnavailableException::class);
+
+		$this->createLimiter()->recordFailure('user@example.com', str_repeat('1', 60), 'authentication_failed');
+	}
+
 	private function createLimiter(): LoginRateLimiter
 	{
 		return new LoginRateLimiter(

@@ -2,7 +2,10 @@
 
 namespace Tests\E2E;
 
+use App\Model\Repository\BabysitterVideoRepository;
+use App\Model\Table\TurnusTableMap;
 use App\Model\Table\UserTableMap;
+use Dom\HTMLDocument;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\Http\TestWebClient;
@@ -10,7 +13,7 @@ use Tests\Support\PHPUnit\DatabaseTestCase;
 
 /**
  * The colour of a user is printed into the pages of colleagues (documents, lists, the calendar).
- * Both ways of saving the own profile must store a colour and nothing else.
+ * The profile must store a colour and nothing else, and a list must not print what is not a colour.
  */
 final class UserColourHttpTest extends DatabaseTestCase
 {
@@ -65,23 +68,58 @@ final class UserColourHttpTest extends DatabaseTestCase
 	}
 
 
-	#[DataProvider('colours')]
-	public function testWholeProfileFormStoresOnlyAColour(string $colour, bool $accepted): void
+	/** @return array<string, array{string}> */
+	public static function lists(): array
 	{
-		$response = $this->web->submitForm($this->profilePage(), 'frm-userProfileUpdateForm', [
-			'name' => 'Test',
-			'secondName' => 'User',
-			'acronym' => 'TU',
-			'email' => 'test.user@example.test',
-			'color' => $colour,
-		]);
+		return [
+			'users' => ['/user-management'],
+			'turnuses' => ['/turnus'],
+			'videos' => ['/babysitter/update/%d?tab=video'],
+		];
+	}
 
-		// A refused value shows the form again with its error; an accepted one redirects.
-		self::assertSame($accepted ? 303 : 200, $response->getStatusCode());
-		self::assertSame($accepted ? $colour : self::Original, $this->storedColour());
-		if (!$accepted) {
-			self::assertStringContainsString('Farba musí byť v tvare', (string) $response->getBody());
+
+	#[DataProvider('lists')]
+	public function testListPrintsOnlyAColour(string $page): void
+	{
+		// Stored before the profile checked the value; it fits the ten characters of the column.
+		$tamperingUserId = TestDatabase::createUser([
+			UserTableMap::COL_EMAIL => 'tampering.user@example.test',
+			UserTableMap::COL_ACRONYM => 'XX',
+			UserTableMap::COL_COLOR => 'red;zoom:9',
+		]);
+		$babysitterId = TestDatabase::createBabysitter();
+		foreach ([$this->userId, $tamperingUserId] as $userId) {
+			TestDatabase::createTurnus([
+				TurnusTableMap::COL_USER_ID => $userId,
+				TurnusTableMap::COL_DATE_FROM => date('Y-m-d', strtotime('-1 week')),
+				TurnusTableMap::COL_DATE_TO => date('Y-m-d', strtotime('+1 week')),
+			]);
+			$this->getContainer()->getByType(BabysitterVideoRepository::class)->insertVideo([
+				'babysitterId' => $babysitterId,
+				'originalName' => 'video.mp4',
+				'storedName' => 'video-' . $userId . '.mp4',
+				'extension' => 'mp4',
+				'mimeType' => 'video/mp4',
+				'sizeBytes' => 1,
+				'durationSeconds' => 1,
+				'checksumSha256' => hash('sha256', (string) $userId),
+				'uploadedByUserId' => $userId,
+			]);
 		}
+
+		$response = $this->web->get(sprintf($page, $babysitterId));
+		self::assertSame(200, $response->getStatusCode());
+		$html = (string) $response->getBody();
+
+		self::assertStringNotContainsString('zoom:9', $html);
+		$badges = [];
+		foreach (HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8')->querySelectorAll('span.badge') as $badge) {
+			$badges[trim((string) $badge->textContent)] = $badge->getAttribute('style');
+		}
+		self::assertSame('background-color:' . self::Original, str_replace(' ', '', $badges['TU'] ?? ''));
+		self::assertArrayHasKey('XX', $badges);
+		self::assertNull($badges['XX']);
 	}
 
 

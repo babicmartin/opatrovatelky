@@ -3,9 +3,7 @@
 namespace App\UI\Admin\UserManagement;
 
 use App\Model\DataProvider\Directory\StorageDirProvider;
-use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserAccessUpdateForm;
 use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserPasswordUpdateForm;
-use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserProfileUpdateForm;
 use App\Model\Repository\UserRepository;
 use App\Model\Security\AccountPasswordService;
 use App\Model\Security\Authorization\UserAccessPolicy;
@@ -14,6 +12,7 @@ use App\Model\Service\Image\ImageReplacement;
 use App\Model\Service\Image\ImageReplacementService;
 use App\Model\Service\Image\InvalidImageException;
 use App\Model\Table\UserTableMap;
+use App\Model\Utils\Validator\ColorValidator;
 use App\UI\Admin\AdminPresenter;
 use App\UI\Admin\Form\UserManagement\UserProfileUpdate\UserProfileUpdateFormFactory;
 use Nette\Application\UI\Form;
@@ -39,6 +38,7 @@ final class UserManagementPresenter extends AdminPresenter
 		private readonly ImageReplacementService $imageReplacementService,
 		private readonly ChangeAuditLogger $changeAuditLogger,
 		private readonly UserAccessPolicy $policy,
+		private readonly ColorValidator $colorValidator,
 	) {
 		parent::__construct();
 	}
@@ -58,7 +58,10 @@ final class UserManagementPresenter extends AdminPresenter
 			$this->error('Prístup zamietnutý', 403);
 		}
 
-		$users = $this->userRepository->findManagementRows();
+		$users = array_map(
+			fn (array $row): array => ['color' => $this->colorValidator->colorOrEmpty($row['color'])] + $row,
+			$this->userRepository->findManagementRows(),
+		);
 		$this->template->users = $users;
 		$this->template->editableUserIds = array_values(array_map(
 			fn (array $row): int => $row['id'],
@@ -97,7 +100,6 @@ final class UserManagementPresenter extends AdminPresenter
 	{
 		return $this->userProfileUpdateFormFactory->createProfileForm(
 			$this->createUserTemplateData($this->getCurrentUserRow()),
-			$this->userProfileUpdateFormSucceeded(...),
 		);
 	}
 
@@ -127,7 +129,6 @@ final class UserManagementPresenter extends AdminPresenter
 			$this->createUserTemplateData($user),
 			$this->userRepository->findPermissionOptions($this->policy->canManageAdmins()),
 			$this->userRepository->findActiveOptions(),
-			$this->userAccessUpdateFormSucceeded(...),
 		);
 	}
 
@@ -155,25 +156,6 @@ final class UserManagementPresenter extends AdminPresenter
 		);
 	}
 
-	private function userProfileUpdateFormSucceeded(UserProfileUpdateForm $form): void
-	{
-		$userId = $this->getEditableUserId();
-		$user = $this->getCurrentUserRow();
-		if (!$this->policy->canEditProfile($userId, (int) $user->{UserTableMap::COL_PERMISSION})) {
-			$this->error('Prístup zamietnutý', 403);
-		}
-
-		$this->tryHandleAutosavePartialRequest($userId);
-		$this->userRepository->updateProfile($userId, $form);
-
-		if ($this->isAjax()) {
-			$this->sendJson(['success' => true]);
-		}
-
-		$this->flashMessage('Profil bol uložený.', 'success');
-		$this->redirect('this');
-	}
-
 	private function createUserFormSucceeded(Form $form): void
 	{
 		if (!$this->policy->canManageUsers()) {
@@ -183,29 +165,6 @@ final class UserManagementPresenter extends AdminPresenter
 		$id = $this->userRepository->createEmptyUser($this->passwords->hash(Random::generate(24)));
 		$this->changeAuditLogger->logCreated('user.profile', UserTableMap::TABLE_NAME, $id, 'Používateľ');
 		$this->redirect('update', $id);
-	}
-
-	private function userAccessUpdateFormSucceeded(UserAccessUpdateForm $form): void
-	{
-		$userId = $this->getEditableUserId();
-		$user = $this->getCurrentUserRow();
-		if (!$this->policy->canEditAccess((int) $user->{UserTableMap::COL_PERMISSION})) {
-			$this->error('Prístup zamietnutý', 403);
-		}
-
-		if (!$this->policy->canAssignPermission($form->getPermission())) {
-			$this->error('Prístup zamietnutý', 403);
-		}
-
-		$this->tryHandleAutosavePartialRequest($userId);
-		$this->userRepository->updateAccess($userId, $form->getPermission(), $form->getActive());
-
-		if ($this->isAjax()) {
-			$this->sendJson(['success' => true]);
-		}
-
-		$this->flashMessage('Práva boli uložené.', 'success');
-		$this->redirect('this');
 	}
 
 	private function userPasswordUpdateFormSucceeded(Form $form, UserPasswordUpdateForm $values): void
@@ -305,7 +264,8 @@ final class UserManagementPresenter extends AdminPresenter
 			$request = $this->getHttpRequest();
 			if ($request->getPost('__autosave_field') === 'permission') {
 				$value = $request->getPost('__autosave_value');
-				if (!is_string($value) || !isset($this->userRepository->findPermissionOptions($this->policy->canManageAdmins())[$value])) {
+				// AutosaveFieldUpdateService then refuses a number that is no role.
+				if (!is_string($value) || !ctype_digit($value) || !$this->policy->canAssignPermission((int) $value)) {
 					$this->sendAutosavePartialError(403, 'Prístup zamietnutý.');
 				}
 			}

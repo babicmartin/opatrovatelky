@@ -10,7 +10,7 @@ use Tests\Support\PHPUnit\DatabaseTestCase;
 
 final class PartnerRepositoryTest extends DatabaseTestCase
 {
-	public function testPartnerRepositoryCreatesFiltersAndCountsActiveFamilies(): void
+	public function testPartnerRepositoryCreatesAndFilters(): void
 	{
 		$repository = $this->getContainer()->getByType(PartnerRepository::class);
 		$partnerId = $repository->createEmptyPartner();
@@ -45,7 +45,6 @@ final class PartnerRepositoryTest extends DatabaseTestCase
 		$updateRow = $repository->findUpdateRow($partnerId);
 		$rows = $repository->findPartnerRows(2, 1);
 		$families = $repository->findFamiliesForPartner($partnerId);
-		$countRows = $repository->getActiveFamilyCountsForOffcanvas();
 
 		self::assertNotNull($updateRow);
 		self::assertSame('Agent 5 partner', $updateRow['name']);
@@ -60,13 +59,5 @@ final class PartnerRepositoryTest extends DatabaseTestCase
 		self::assertCount(2, $families);
 		self::assertSame($familyId, $families[0]['id']);
 		self::assertSame('Partner', $families[0]['surname']);
-
-		$partnerCountRow = array_values(array_filter(
-			$countRows,
-			static fn (array $row): bool => $row['id'] === $partnerId,
-		))[0] ?? null;
-		self::assertNotNull($partnerCountRow);
-		self::assertSame('Agent 5 partner', $partnerCountRow['title']);
-		self::assertSame(1, $partnerCountRow['count']);
 	}
 }

@@ -62,7 +62,7 @@
 					</td>
 					<td class="tcenter text-nowrap">{$video['uploadedAtLabel']}</td>
 					<td class="tcenter">
-						<span n:if="$video['userAcronym'] !== ''" class="badge" style="background-color:{$video['userColor']|noescape}" title="{$video['userName']}">{$video['userAcronym']}</span>
+						<span n:if="$video['userAcronym'] !== ''" class="badge" style={['background-color' => $video['userColor']]} title="{$video['userName']}">{$video['userAcronym']}</span>
 						<span n:if="$video['userAcronym'] === ''">{$video['userName']}</span>
 					</td>
 					<td class="tcenter text-nowrap">{$video['durationLabel']}</td>

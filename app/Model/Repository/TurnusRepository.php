@@ -2,6 +2,7 @@
 
 namespace App\Model\Repository;
 
+use App\Model\Enum\Turnus\TurnusStatus;
 use App\Model\Table\AgencyTableMap;
 use App\Model\Table\CountryTableMap;
 use App\Model\Table\FamilyTableMap;
@@ -22,8 +23,6 @@ use Nette\Database\Table\ActiveRow;
 
 class TurnusRepository extends BaseRepository
 {
-	private const int FINISHED_STATUS_ID = 10;
-	private const int CANCELLED_STATUS_ID = 30;
 	private const array UNPAID_INVOICE_STATUSES = [0, 1, 2, 4, 6];
 	private const array UNPAID_INVOICE_EXCLUDED_TURNUS_STATUSES = [0, 30];
 	private const array UNPAID_INVOICE_EXCLUDED_BABYSITTERS = [21, 22, 23, 107, 111, 358];
@@ -581,7 +580,7 @@ class TurnusRepository extends BaseRepository
 					. " AND $t." . TurnusTableMap::COL_STATUS . ' = ?'
 					. " AND $t." . TurnusTableMap::COL_DATE_TO . ' <= ?'
 					. $extraWhere,
-					[0, self::FINISHED_STATUS_ID, $today, ...$extraParams],
+					[0, TurnusStatus::FINISHED, $today, ...$extraParams],
 				];
 			}
 
@@ -601,7 +600,7 @@ class TurnusRepository extends BaseRepository
 				. " AND ($t." . TurnusTableMap::COL_DATE_TO . ' >= ?'
 				. " OR $t." . TurnusTableMap::COL_DATE_TO . ' IS NULL)'
 				. $extraWhere,
-				[0, self::FINISHED_STATUS_ID, self::CANCELLED_STATUS_ID, $today, ...$extraParams],
+				[0, TurnusStatus::FINISHED, TurnusStatus::STORNO, $today, ...$extraParams],
 			];
 		}
 
@@ -620,7 +619,7 @@ class TurnusRepository extends BaseRepository
 				. " AND $t." . TurnusTableMap::COL_STATUS . ' = ?'
 				. " AND $t." . TurnusTableMap::COL_DATE_TO . ' <= ?'
 				. $extraWhere,
-				[0, self::FINISHED_STATUS_ID, $today, ...$extraParams],
+				[0, TurnusStatus::FINISHED, $today, ...$extraParams],
 			];
 		}
 
@@ -629,7 +628,7 @@ class TurnusRepository extends BaseRepository
 			. " AND $t." . TurnusTableMap::COL_STATUS . ' <> ?'
 			. " AND $t." . TurnusTableMap::COL_STATUS . ' <> ?'
 			. $extraWhere,
-			[0, self::FINISHED_STATUS_ID, self::CANCELLED_STATUS_ID, ...$extraParams],
+			[0, TurnusStatus::FINISHED, TurnusStatus::STORNO, ...$extraParams],
 		];
 	}
 

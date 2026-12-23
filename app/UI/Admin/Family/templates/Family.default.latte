@@ -9,7 +9,7 @@
 {varType array $statuses}
 {varType array $partners}
 {varType string[] $cities}
-{varType array $managerCounts}
+{varType App\Model\DTO\Stats\ManagerCount[] $managerCounts}
 {varType bool $canManageFamilies}
 
 {block pageTitle}Správa rodín{/block}
@@ -23,10 +23,10 @@
 		<h2>Správa rodín</h2>
 		<div class="mt-2 mb-4 row">
 			{foreach $managerCounts as $manager}
-				{var $count = $manager['count']}
+				{var $count = $manager->count}
 				{var $familyCountWordShape = $count === 1 ? 'rodina' : ($count > 1 && $count < 5 ? 'rodiny' : 'rodín')}
 				<div class="col-auto mb-2">
-					<a href="{link this, user: $manager['id'], status: 1}" class="btn btn-success">{$manager['name']} {$manager['secondName']} - {$count} {$familyCountWordShape}</a>
+					<a href="{link this, user: $manager->id, status: 1}" class="btn btn-success">{$manager->name} {$manager->secondName} - {$count} {$familyCountWordShape}</a>
 				</div>
 			{/foreach}
 		</div>

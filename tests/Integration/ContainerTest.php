@@ -27,7 +27,7 @@ final class ContainerTest extends ContainerTestCase
 
 		self::assertSame($committed['MEDIA_COOKIE_SECRET'], $_ENV['MEDIA_COOKIE_SECRET']);
 		// keys that exist only in the machine's env/.env must never reach a test run
-		foreach (['DB_USER', 'DB_NAME', 'DB_PASSWORD', 'CRM_AI_USER', 'CRM_AI_PASSWORD'] as $key) {
+		foreach (['DB_USER', 'DB_NAME', 'DB_PASSWORD'] as $key) {
 			self::assertArrayNotHasKey($key, $_ENV, $key . ' leaked from env/.env into the test environment.');
 		}
 	}

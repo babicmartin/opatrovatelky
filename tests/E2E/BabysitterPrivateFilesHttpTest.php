@@ -12,6 +12,8 @@ use App\Model\Table\FileTableMap;
 use App\Model\Table\UserTableMap;
 use Dom\HTMLDocument;
 use GuzzleHttp\Psr7\Message;
+use GuzzleHttp\Psr7\Utils;
+use Nette\Utils\FileSystem;
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ResponseInterface;
@@ -139,6 +141,42 @@ final class BabysitterPrivateFilesHttpTest extends DatabaseTestCase
 			self::assertSame($secondBefore, $this->readFileState($this->second));
 			self::assertSame($auditCount, $this->getDatabase()->table(ChangeLogTableMap::TABLE_NAME)->count('*'));
 		}
+	}
+
+
+	public function testVideoUploadToAPageWithoutABabysitterIsRefused(): void
+	{
+		$container = $this->getContainer();
+		$storage = $container->getByType(StorageDirProvider::class)->getPrivateVideos();
+		$orphanDirectory = $container->getByType(DirectoryProvider::class)->getRootDir() . '/' . $storage . '/babysitters/0';
+		self::assertDirectoryDoesNotExist($orphanDirectory);
+		$videos = $this->getDatabase()->table(BabysitterVideoTableMap::TABLE_NAME)->count('*');
+		$changes = $this->getDatabase()->table(ChangeLogTableMap::TABLE_NAME)->count('*');
+
+		// The list page loads no babysitter, yet the component of the card answers there too.
+		$list = $this->web->get('/babysitter');
+		self::assertSame(200, $list->getStatusCode());
+		$token = HTMLDocument::createFromString((string) $list->getBody(), LIBXML_NOERROR, 'UTF-8')
+			->querySelector('input[name="_token_"]')
+			?->getAttribute('value');
+		self::assertIsString($token);
+
+		try {
+			$response = $this->web->postUpload(
+				'/babysitter',
+				['_do' => 'babysitterVideos-uploadForm-submit', '_token_' => $token, 'upload' => ''],
+				'video',
+				'orphan.mp4',
+				Utils::streamFor(Utils::tryFopen(__DIR__ . '/../Support/fixtures/sample-video.mp4', 'rb')),
+			);
+
+			self::assertSame(404, $response->getStatusCode());
+			self::assertDirectoryDoesNotExist($orphanDirectory);
+		} finally {
+			FileSystem::delete($orphanDirectory);
+		}
+		self::assertSame($videos, $this->getDatabase()->table(BabysitterVideoTableMap::TABLE_NAME)->count('*'));
+		self::assertSame($changes, $this->getDatabase()->table(ChangeLogTableMap::TABLE_NAME)->count('*'));
 	}
 
 

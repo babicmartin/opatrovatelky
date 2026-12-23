@@ -13,4 +13,12 @@ class ColorValidator
 	{
 		return preg_match(self::PATTERN, $value) === 1;
 	}
+
+	/**
+	 * A colour for a style attribute. Anything else, such as a second CSS declaration, is dropped.
+	 */
+	public function colorOrEmpty(string $value): string
+	{
+		return $this->isColor($value) ? $value : '';
+	}
 }

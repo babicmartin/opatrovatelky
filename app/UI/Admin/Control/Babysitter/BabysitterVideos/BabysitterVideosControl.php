@@ -11,6 +11,7 @@ use App\Model\Repository\ChangeLogRepository;
 use App\Model\Service\Video\VideoMetadataReader;
 use App\Model\Table\BabysitterVideoTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
+use App\Model\Utils\Validator\ColorValidator;
 use App\UI\Admin\Form\ConfirmedDeleteFormFactory;
 use App\UI\Admin\Response\InlineVideoResponse;
 use Nette\Application\Responses\FileResponse;
@@ -50,6 +51,7 @@ class BabysitterVideosControl extends Control
 		private readonly IRequest $httpRequest,
 		private readonly ChangeLogRepository $changeLogRepository,
 		private readonly ConfirmedDeleteFormFactory $confirmedDeleteFormFactory,
+		private readonly ColorValidator $colorValidator,
 	) {
 	}
 
@@ -66,7 +68,10 @@ class BabysitterVideosControl extends Control
 
 		$template = $this->getTemplate();
 		$template->setFile(__DIR__ . '/templates/BabysitterVideosControl.latte');
-		$template->videos = $this->videoRepository->findForBabysitter($this->babysitterId);
+		$template->videos = array_map(
+			fn (array $video): array => ['userColor' => $this->colorValidator->colorOrEmpty((string) $video['userColor'])] + $video,
+			$this->videoRepository->findForBabysitter($this->babysitterId),
+		);
 		$template->canDeleteVideos = $this->canDeleteVideos();
 		$template->maxFileSize = $this->getEffectiveMaxFileSize();
 		$template->maxFileSizeLabel = $this->formatBytes($this->getEffectiveMaxFileSize());
@@ -328,6 +333,11 @@ class BabysitterVideosControl extends Control
 	{
 		if (!$this->user->isAllowed(Resource::BABYSITTER->value)) {
 			$this->getPresenter()->error('Prístup zamietnutý', 403);
+		}
+
+		// Attached to a page that loaded no babysitter: there is nothing to list, play or upload to.
+		if ($this->babysitterId <= 0) {
+			$this->getPresenter()->error('Záznam neexistuje.', 404);
 		}
 	}
 

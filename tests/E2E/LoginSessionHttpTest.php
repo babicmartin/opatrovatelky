@@ -85,6 +85,33 @@ final class LoginSessionHttpTest extends DatabaseTestCase
 	}
 
 
+	/**
+	 * The database compares e-mails without U+0301. Such a spelling used to find the account, while its failed
+	 * attempts did not fit the column and were never counted, so passwords could be guessed without a limit.
+	 */
+	public function testInvisibleCharactersInTheEmailNeitherFindTheAccountNorHideTheAttempts(): void
+	{
+		$this->assertLoginRejected($this->web->login(self::Email . "\u{0301}", self::Password));
+
+		$long = self::Email . str_repeat("\u{0301}", 200);
+		for ($attempt = 1; $attempt <= 9; $attempt++) {
+			$this->assertLoginRejected($this->web->login($long, 'incorrect-password'));
+		}
+		$this->assertLoginRejected($this->web->login($long, self::Password));
+		$this->assertLoginRequired();
+
+		$attempts = $this->getDatabase()->table(SecurityLoginAttemptTableMap::TABLE_NAME);
+		self::assertSame(10, (clone $attempts)->where(SecurityLoginAttemptTableMap::COL_SUCCESS, 0)->count('*'));
+		self::assertSame(0, (clone $attempts)->where(SecurityLoginAttemptTableMap::COL_SUCCESS, 1)->count('*'));
+		self::assertSame(
+			[...array_fill(0, 10, 'login_failed'), 'login_blocked'],
+			array_values($this->getDatabase()->table(SecurityAuditLogTableMap::TABLE_NAME)
+				->order(SecurityAuditLogTableMap::COL_ID)
+				->fetchPairs(SecurityAuditLogTableMap::COL_ID, SecurityAuditLogTableMap::COL_EVENT_TYPE)),
+		);
+	}
+
+
 	public function testFailuresOfAnotherAccountOnTheSameAddressDoNotBlockThisAccount(): void
 	{
 		$colleague = 'colleague@example.test';

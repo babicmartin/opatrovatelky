@@ -3,7 +3,6 @@
 namespace Tests\Integration\Repository;
 
 use App\Model\Entity\UserEntity;
-use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserProfileUpdateForm;
 use App\Model\Repository\UserRepository;
 use App\Model\Table\UserTableMap;
 use Tests\Support\Database\TestDatabase;
@@ -11,10 +10,18 @@ use Tests\Support\PHPUnit\DatabaseTestCase;
 
 final class UserRepositoryTest extends DatabaseTestCase
 {
-	public function testUserRepositoryUpdatesProfileAccessPasswordImageAndBuildsOptions(): void
+	public function testUserRepositoryUpdatesPasswordImageAndBuildsOptions(): void
 	{
 		$repository = $this->getContainer()->getByType(UserRepository::class);
 		$userId = $repository->createEmptyUser('initial-hash');
+		$this->getDatabase()->table(UserTableMap::TABLE_NAME)->wherePrimary($userId)->update([
+			UserTableMap::COL_NAME => 'Agent',
+			UserTableMap::COL_SECOND_NAME => 'Five',
+			UserTableMap::COL_ACRONYM => 'A5',
+			UserTableMap::COL_EMAIL => 'agent.five@example.test',
+			UserTableMap::COL_PERMISSION => 5,
+			UserTableMap::COL_ACTIVE => 2,
+		]);
 		$adminId = TestDatabase::createUser([
 			UserTableMap::COL_NAME => 'Admin',
 			UserTableMap::COL_SECOND_NAME => 'Excluded',
@@ -22,16 +29,8 @@ final class UserRepositoryTest extends DatabaseTestCase
 			UserTableMap::COL_PERMISSION => 10,
 		]);
 
-		$repository->updateProfile($userId, new UserProfileUpdateForm(
-			'Agent',
-			'Five',
-			'A5',
-			'agent.five@example.test',
-			'#445566',
-		));
 		$repository->changePasswordHash($userId, 'updated-hash');
 		$repository->updateImage($userId, 'avatar.png');
-		$repository->updateAccess($userId, 5, 2);
 
 		$userRow = $repository->findById($userId);
 		$userEntity = $repository->findById($userId, true);

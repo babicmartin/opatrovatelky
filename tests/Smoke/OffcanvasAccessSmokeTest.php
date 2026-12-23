@@ -3,6 +3,7 @@
 namespace Tests\Smoke;
 
 use App\Model\Enum\Acl\Resource;
+use App\Model\Enum\Family\FamilyType;
 use App\Model\Enum\UserRole\UserRole;
 use App\Model\Security\Authorization\AuthorizatorFactory;
 use App\Model\Table\FamilyTableMap;
@@ -23,10 +24,6 @@ final class OffcanvasAccessSmokeTest extends DatabaseTestCase
 {
 	use PresenterWorkflowTrait;
 
-	/** Values of FamilyRepository::TYPE_FAMILY and TYPE_PROJECT, which are private. */
-	private const int TypeFamily = 1;
-	private const int TypeProject = 2;
-
 	private const array Panels = [
 		'familyStatsOffcanvas' => 'Offcanvasrodina',
 		'partnerStatsOffcanvas' => 'Offcanvaspartner',
@@ -41,11 +38,11 @@ final class OffcanvasAccessSmokeTest extends DatabaseTestCase
 
 		TestDatabase::createFamily([
 			FamilyTableMap::COL_SURNAME => 'Offcanvasrodina',
-			FamilyTableMap::COL_TYPE => self::TypeFamily,
+			FamilyTableMap::COL_TYPE => FamilyType::FAMILY->value,
 		]);
 		TestDatabase::createFamily([
 			FamilyTableMap::COL_SURNAME => 'Offcanvasprojekt',
-			FamilyTableMap::COL_TYPE => self::TypeProject,
+			FamilyTableMap::COL_TYPE => FamilyType::PROJECT->value,
 		]);
 		TestDatabase::createPartner([PartnerTableMap::COL_NAME => 'Offcanvaspartner']);
 	}

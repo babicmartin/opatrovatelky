@@ -38,7 +38,7 @@
 						<img src="{$basePath}/{$row['image'] !== '' ? $userImagesPath . '/' . $row['image'] : $emptyUserImagePath}" alt="" style="max-height:34px; max-width:34px;" class="rounded-circle">
 					</td>
 					<td>{trim($row['name'] . ' ' . $row['secondName'])}</td>
-					<td><span class="badge" style="background-color:{$row['color']|noescape}">{$row['acronym']}</span></td>
+					<td><span class="badge" style={['background-color' => $row['color']]}>{$row['acronym']}</span></td>
 					<td>{$row['email']}</td>
 					<td class="tcenter">
 						<div n:if="$row['active'] === 1" style="width:16px; height:16px; background:green; border-radius:8px;">&nbsp;</div>

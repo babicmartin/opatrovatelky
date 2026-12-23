@@ -2,13 +2,14 @@
 
 namespace App\UI\Admin\Control\Stats\StatsOverview;
 
-use App\Model\Repository\StatsRepository;
+use App\Model\Enum\Stats\StatsSubject;
+use App\Model\Query\Stats\StatsQuery;
 use Nette\Application\UI\Control;
 
 class StatsOverviewControl extends Control
 {
 	public function __construct(
-		private readonly StatsRepository $statsRepository,
+		private readonly StatsQuery $statsQuery,
 	) {
 	}
 
@@ -16,27 +17,22 @@ class StatsOverviewControl extends Control
 	{
 		$template = $this->getTemplate();
 		$template->setFile(__DIR__ . '/templates/StatsOverviewControl.latte');
-		$template->sections = $this->withUrls($this->statsRepository->getOverview());
+		$template->sections = [
+			$this->createSection('Opatrovateľky', ':Admin:Babysitter:default', StatsSubject::BABYSITTER),
+			$this->createSection('Rodiny', ':Admin:Family:default', StatsSubject::FAMILY),
+			$this->createSection('Partneri', ':Admin:Partner:default', StatsSubject::PARTNER),
+			$this->createSection('Agentúry', ':Admin:Agency:default', StatsSubject::AGENCY),
+		];
 		$template->render();
 	}
 
-	/**
-	 * @param list<array<string, mixed>> $sections
-	 * @return list<array<string, mixed>>
-	 */
-	private function withUrls(array $sections): array
+	private function createSection(string $title, string $destination, StatsSubject $subject): StatsSection
 	{
-		foreach ($sections as &$section) {
-			foreach (['statusItems', 'countryItems'] as $itemGroup) {
-				foreach ($section[$itemGroup] as &$item) {
-					$destination = $item['link']['destination'];
-					$item['url'] = $destination !== null
-						? $this->getPresenter()->link($destination, $item['link']['parameters'])
-						: null;
-				}
-			}
-		}
-
-		return $sections;
+		return new StatsSection(
+			$title,
+			$destination,
+			$this->statsQuery->countByStatus($subject),
+			$this->statsQuery->countByCountry($subject),
+		);
 	}
 }

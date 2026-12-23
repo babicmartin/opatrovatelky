@@ -29,12 +29,8 @@ final class AdminAuthenticator implements Authenticator, IdentityHandler
 
 	public function authenticate(string $username, #[\SensitiveParameter] string $password): IIdentity
 	{
-		$user = $this->database->table(UserTableMap::TABLE_NAME)
-			->select('*')
-			->where(UserTableMap::COL_EMAIL, $username)
-			->fetch();
-
-		if (!$user) {
+		$user = $this->findByEmail($username);
+		if ($user === null) {
 			throw new AuthenticationException('Užívateľ neexistuje.');
 		}
 
@@ -97,6 +93,25 @@ final class AdminAuthenticator implements Authenticator, IdentityHandler
 		}
 
 		return $this->createIdentity($user);
+	}
+
+	/**
+	 * The database compares e-mails without invisible characters, so many spellings would find one account
+	 * and each of them would get its own count of failed logins. Only the e-mail of the account itself finds it.
+	 */
+	private function findByEmail(string $email): ?ActiveRow
+	{
+		$candidates = $this->database->table(UserTableMap::TABLE_NAME)
+			->select('*')
+			->where(UserTableMap::COL_EMAIL, $email);
+
+		foreach ($candidates as $user) {
+			if (mb_strtolower(trim((string) $user->{UserTableMap::COL_EMAIL})) === mb_strtolower(trim($email))) {
+				return $user;
+			}
+		}
+
+		return null;
 	}
 
 	private function isUserActive(ActiveRow $user): bool

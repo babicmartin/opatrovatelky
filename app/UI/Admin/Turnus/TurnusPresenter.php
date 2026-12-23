@@ -3,6 +3,7 @@
 namespace App\UI\Admin\Turnus;
 
 use App\Model\Enum\Acl\Resource;
+use App\Model\Enum\Turnus\TurnusStatus;
 use App\Model\Repository\TurnusRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
 use App\Model\Table\TurnusTableMap;
@@ -20,7 +21,6 @@ class TurnusPresenter extends AdminPresenter
 	use TurnusListPresenterTrait;
 
 	private const int FIRST_MONTH_YEAR = 2023;
-	private const int CANCELLED_STATUS_ID = 30;
 	private const array MONTHS = [
 		1 => 'Január',
 		2 => 'Február',
@@ -70,7 +70,7 @@ class TurnusPresenter extends AdminPresenter
 		$this->template->country = $countryId;
 		$this->template->agency = $agencyId;
 		$this->template->order = $order;
-		$this->template->listMode = $statusId === self::CANCELLED_STATUS_ID ? 'cancelled' : ($finish === 1 ? 'finished' : 'current');
+		$this->template->listMode = $statusId === TurnusStatus::STORNO ? 'cancelled' : ($finish === 1 ? 'finished' : 'current');
 		$this->template->statuses = $this->turnusRepository->findStatusOptions();
 		$this->template->countries = $this->turnusRepository->findCountryFilterOptions($finish, $statusId, $order, $agencyId);
 		$this->template->agencies = $this->turnusRepository->findAgencyFilterOptions($finish, $statusId, $order, $countryId);

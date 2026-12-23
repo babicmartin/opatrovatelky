@@ -4,7 +4,6 @@ namespace App\Model\Repository;
 
 use App\Model\Entity\UserEntity;
 use App\Model\Enum\UserRole\UserRole;
-use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserProfileUpdateForm;
 use App\Model\Factory\BaseFactory;
 use App\Model\Factory\UserFactory;
 use App\Model\Table\ActiveTableMap;
@@ -109,19 +108,6 @@ class UserRepository extends BaseRepository
 		return trim((string) $row->{UserTableMap::COL_NAME} . ' ' . (string) $row->{UserTableMap::COL_SECOND_NAME});
 	}
 
-	public function updateProfile(int $userId, UserProfileUpdateForm $form): int
-	{
-		return $this->findAll()
-			->where(UserTableMap::COL_ID, $userId)
-			->update([
-				UserTableMap::COL_NAME => $form->getName(),
-				UserTableMap::COL_SECOND_NAME => $form->getSecondName(),
-				UserTableMap::COL_ACRONYM => $form->getAcronym(),
-				UserTableMap::COL_EMAIL => $form->getEmail(),
-				UserTableMap::COL_COLOR => $form->getColor(),
-			]);
-	}
-
 	public function lockPasswordState(int $userId): ?Row
 	{
 		return $this->database->fetch(
@@ -197,16 +183,6 @@ class UserRepository extends BaseRepository
 			],
 			$rows,
 		);
-	}
-
-	public function updateAccess(int $userId, int $permission, int $active): int
-	{
-		return $this->findAll()
-			->where(UserTableMap::COL_ID, $userId)
-			->update([
-				UserTableMap::COL_PERMISSION => $permission,
-				UserTableMap::COL_ACTIVE => $active,
-			]);
 	}
 
 	/**

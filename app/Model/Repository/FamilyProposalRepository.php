@@ -2,6 +2,7 @@
 
 namespace App\Model\Repository;
 
+use App\Model\Enum\Babysitter\PersonType;
 use App\Model\Table\FamilyProposalTableMap;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
@@ -12,8 +13,6 @@ use Nette\Database\Row;
 
 class FamilyProposalRepository extends BaseRepository
 {
-	private const int TYPE_BABYSITTER = 1;
-
 	protected function getTableName(): string
 	{
 		return FamilyProposalTableMap::TABLE_NAME;
@@ -181,7 +180,7 @@ class FamilyProposalRepository extends BaseRepository
 		$options = [0 => '---'];
 		$rows = $this->database->table(OpatrovatelkaTableMap::TABLE_NAME)
 			->where(OpatrovatelkaTableMap::COL_ACTIVE, 1)
-			->where(OpatrovatelkaTableMap::COL_TYPE, self::TYPE_BABYSITTER)
+			->where(OpatrovatelkaTableMap::COL_TYPE, PersonType::BABYSITTER->value)
 			->where(OpatrovatelkaTableMap::COL_POHLAVIE . ' > ?', 0)
 			->where(OpatrovatelkaTableMap::COL_COUNTRY . ' > ?', 0)
 			->order(OpatrovatelkaTableMap::COL_SURNAME . ' ASC, ' . OpatrovatelkaTableMap::COL_NAME . ' ASC');

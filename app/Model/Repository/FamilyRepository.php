@@ -2,6 +2,7 @@
 
 namespace App\Model\Repository;
 
+use App\Model\Enum\Family\FamilyType;
 use App\Model\Table\CountryTableMap;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\PartnerTableMap;
@@ -19,8 +20,6 @@ use Nette\Database\Table\ActiveRow;
 
 class FamilyRepository extends BaseRepository
 {
-	private const int TYPE_FAMILY = 1;
-	private const int TYPE_PROJECT = 2;
 	private const array UNPAID_INVOICE_STATUSES = [0, 1, 2, 4, 6];
 	private const array UNPAID_INVOICE_EXCLUDED_TURNUS_STATUSES = [0, 30];
 	private const array UNPAID_INVOICE_EXCLUDED_BABYSITTERS = [21, 22, 23, 107, 111, 358];
@@ -34,7 +33,7 @@ class FamilyRepository extends BaseRepository
 	public function createEmptyFamily(): int
 	{
 		$row = $this->insert([
-			FamilyTableMap::COL_TYPE => self::TYPE_FAMILY,
+			FamilyTableMap::COL_TYPE => FamilyType::FAMILY->value,
 		]);
 
 		if (!$row instanceof \Nette\Database\Table\ActiveRow) {
@@ -47,7 +46,7 @@ class FamilyRepository extends BaseRepository
 	public function createEmptyProject(): int
 	{
 		$row = $this->insert([
-			FamilyTableMap::COL_TYPE => self::TYPE_PROJECT,
+			FamilyTableMap::COL_TYPE => FamilyType::PROJECT->value,
 		]);
 
 		if (!$row instanceof \Nette\Database\Table\ActiveRow) {
@@ -97,7 +96,7 @@ class FamilyRepository extends BaseRepository
 			'orderStatus' => (int) ($row->{FamilyTableMap::COL_ORDER_STATUS} ?? 0),
 			'contractStatus' => (int) ($row->{FamilyTableMap::COL_CONTRACT_STATUS} ?? 0),
 			'patientPhone' => (string) ($row->{FamilyTableMap::COL_PATIENT_PHONE} ?? ''),
-			'type' => (int) ($row->{FamilyTableMap::COL_TYPE} ?? self::TYPE_FAMILY),
+			'type' => (int) ($row->{FamilyTableMap::COL_TYPE} ?? FamilyType::FAMILY->value),
 			'companyName' => (string) ($row->{FamilyTableMap::COL_COMPANY_NAME} ?? ''),
 			'employer' => (string) ($row->{FamilyTableMap::COL_EMPLOYER} ?? ''),
 			'accommodationAddress' => (string) ($row->{FamilyTableMap::COL_ACCOMMODATION_ADDRESS} ?? ''),
@@ -190,7 +189,7 @@ class FamilyRepository extends BaseRepository
 	): array
 	{
 		return $this->findRowsByType(
-			self::TYPE_FAMILY,
+			FamilyType::FAMILY,
 			$page,
 			$itemsPerPage,
 			$countryId,
@@ -221,7 +220,7 @@ class FamilyRepository extends BaseRepository
 	): array
 	{
 		return $this->findRowsByType(
-			self::TYPE_PROJECT,
+			FamilyType::PROJECT,
 			$page,
 			$itemsPerPage,
 			$countryId,
@@ -239,7 +238,7 @@ class FamilyRepository extends BaseRepository
 	 * @return list<array{id:int,clientNumber:string,name:string,surname:string,countryId:int,countryImage:string,personEmail:string,partnerId:int,partnerName:string,userId:int,userAcronym:string,userColor:string,statusId:int,statusLabel:string,statusColor:string}>
 	 */
 	private function findRowsByType(
-		int $type,
+		FamilyType $type,
 		int $page,
 		int $itemsPerPage,
 		?int $countryId,
@@ -262,7 +261,7 @@ class FamilyRepository extends BaseRepository
 			"$f." . FamilyTableMap::COL_TYPE . ' = ?',
 			"$f." . FamilyTableMap::COL_DELETED . ' = ?',
 		];
-		$params = [$type, 0];
+		$params = [$type->value, 0];
 
 		if ($countryId !== null) {
 			$where[] = "$f." . FamilyTableMap::COL_STATE . ' = ?';
@@ -560,7 +559,7 @@ class FamilyRepository extends BaseRepository
 	 */
 	public function findCityOptions(): array
 	{
-		return $this->findCityOptionsByType(self::TYPE_FAMILY);
+		return $this->findCityOptionsByType(FamilyType::FAMILY);
 	}
 
 	/**
@@ -568,17 +567,17 @@ class FamilyRepository extends BaseRepository
 	 */
 	public function findCityOptionsForProjects(): array
 	{
-		return $this->findCityOptionsByType(self::TYPE_PROJECT);
+		return $this->findCityOptionsByType(FamilyType::PROJECT);
 	}
 
 	/**
 	 * @return list<string>
 	 */
-	private function findCityOptionsByType(int $type): array
+	private function findCityOptionsByType(FamilyType $type): array
 	{
 		$rows = $this->database->table(FamilyTableMap::TABLE_NAME)
 			->select('DISTINCT(' . FamilyTableMap::COL_CITY . ') AS city')
-			->where(FamilyTableMap::COL_TYPE, $type)
+			->where(FamilyTableMap::COL_TYPE, $type->value)
 			->order(FamilyTableMap::COL_CITY . ' ASC')
 			->fetchAll();
 
@@ -586,244 +585,6 @@ class FamilyRepository extends BaseRepository
 			array_map(static fn ($row): string => (string) ($row->city ?? ''), array_values($rows)),
 			static fn (string $city): bool => $city !== '',
 		));
-	}
-
-	/**
-	 * @return list<array{id:int,name:string,secondName:string,count:int}>
-	 */
-	public function findManagerCounts(): array
-	{
-		return $this->findManagerCountsByType(self::TYPE_FAMILY);
-	}
-
-	/**
-	 * @return list<array{id:int,name:string,secondName:string,count:int}>
-	 */
-	public function findProjectManagerCounts(): array
-	{
-		return $this->findManagerCountsByType(self::TYPE_PROJECT);
-	}
-
-	/**
-	 * @return list<array{id:int,name:string,secondName:string,count:int}>
-	 */
-	private function findManagerCountsByType(int $type): array
-	{
-		$rows = $this->database->table(UserTableMap::TABLE_NAME)
-			->where(UserTableMap::COL_PERMISSION . ' < ?', 10)
-			->order(UserTableMap::COL_NAME . ' ASC')
-			->fetchAll();
-
-		return array_map(
-			fn ($row): array => [
-				'id' => (int) $row->{UserTableMap::COL_ID},
-				'name' => (string) ($row->{UserTableMap::COL_NAME} ?? ''),
-				'secondName' => (string) ($row->{UserTableMap::COL_SECOND_NAME} ?? ''),
-				'count' => $this->countManagedActiveByType((int) $row->{UserTableMap::COL_ID}, $type),
-			],
-			array_values($rows),
-		);
-	}
-
-	/**
-	 * @return list<array{id:int,name:string,surname:string,statusLabel:string,statusColor:string}>
-	 */
-	public function findLastForOffcanvas(int $limit): array
-	{
-		$f = FamilyTableMap::TABLE_NAME;
-		$sf = StatusFamilyTableMap::TABLE_NAME;
-
-		/** @var literal-string $sql */
-		$sql = "
-			SELECT
-				$f." . FamilyTableMap::COL_ID . " AS id,
-				$f." . FamilyTableMap::COL_NAME . " AS name,
-				$f." . FamilyTableMap::COL_SURNAME . " AS surname,
-				$sf." . StatusFamilyTableMap::COL_STATUS . " AS status_label,
-				$sf." . StatusFamilyTableMap::COL_COLOR . " AS status_color
-			FROM $f
-			LEFT JOIN $sf ON $sf." . StatusFamilyTableMap::COL_ID . " = $f." . FamilyTableMap::COL_STATUS . "
-			WHERE $f." . FamilyTableMap::COL_TYPE . " = ?
-				AND $f." . FamilyTableMap::COL_DELETED . " = 0
-			ORDER BY $f." . FamilyTableMap::COL_ID . " DESC
-			LIMIT ?
-		";
-
-		$rows = $this->database->query($sql, self::TYPE_FAMILY, $limit)->fetchAll();
-
-		return array_map(
-			static fn (Row $row): array => [
-				'id' => (int) $row->id,
-				'name' => (string) ($row->name ?? ''),
-				'surname' => (string) ($row->surname ?? ''),
-				'statusLabel' => (string) ($row->status_label ?? ''),
-				'statusColor' => (string) ($row->status_color ?? ''),
-			],
-			$rows,
-		);
-	}
-
-	/**
-	 * @return list<array{id:int,title:string,color:string,count:int}>
-	 */
-	public function getStatusCountsForOffcanvas(): array
-	{
-		$rows = array_values(
-			$this->database->table(StatusFamilyTableMap::TABLE_NAME)
-				->order(StatusFamilyTableMap::COL_ID . ' ASC')
-				->fetchAll(),
-		);
-
-		$items = array_map(
-			fn ($row): array => [
-				'id' => (int) $row->id,
-				'title' => (string) ($row->status ?? ''),
-				'color' => (string) ($row->color ?? ''),
-				'count' => $this->countFamiliesBy(FamilyTableMap::COL_STATUS, (int) $row->id),
-			],
-			$rows,
-		);
-
-		return array_values(array_filter($items, static fn (array $item): bool => $item['count'] > 0));
-	}
-
-	/**
-	 * @return list<array{id:int,title:string,image:string,count:int}>
-	 */
-	public function getCountryCountsForOffcanvas(): array
-	{
-		$rows = array_values(
-			$this->database->table(CountryTableMap::TABLE_NAME)
-				->order(CountryTableMap::COL_ID . ' ASC')
-				->fetchAll(),
-		);
-
-		$items = array_map(
-			fn ($row): array => [
-				'id' => (int) $row->id,
-				'title' => (string) ($row->name ?? ''),
-				'image' => (string) ($row->image ?? ''),
-				'count' => $this->countFamiliesBy(FamilyTableMap::COL_STATE, (int) $row->id),
-			],
-			$rows,
-		);
-
-		return array_values(array_filter($items, static fn (array $item): bool => $item['count'] > 0));
-	}
-
-	/**
-	 * @return list<array{id:int,name:string,surname:string,statusId:int,statusLabel:string,statusColor:string}>
-	 */
-	public function findLastProjectsForOffcanvas(int $limit): array
-	{
-		$f = FamilyTableMap::TABLE_NAME;
-		$sf = StatusFamilyTableMap::TABLE_NAME;
-
-		/** @var literal-string $sql */
-		$sql = "
-			SELECT
-				$f." . FamilyTableMap::COL_ID . " AS id,
-				$f." . FamilyTableMap::COL_NAME . " AS name,
-				$f." . FamilyTableMap::COL_SURNAME . " AS surname,
-				$f." . FamilyTableMap::COL_STATUS . " AS status_id,
-				$sf." . StatusFamilyTableMap::COL_STATUS . " AS status_label,
-				$sf." . StatusFamilyTableMap::COL_COLOR . " AS status_color
-			FROM $f
-			LEFT JOIN $sf ON $sf." . StatusFamilyTableMap::COL_ID . " = $f." . FamilyTableMap::COL_STATUS . "
-			WHERE $f." . FamilyTableMap::COL_TYPE . " = ?
-				AND $f." . FamilyTableMap::COL_DELETED . " = 0
-			ORDER BY $f." . FamilyTableMap::COL_ID . " DESC
-			LIMIT ?
-		";
-
-		$rows = $this->database->query($sql, self::TYPE_PROJECT, $limit)->fetchAll();
-
-		return array_map(
-			static fn (Row $row): array => [
-				'id' => (int) $row->id,
-				'name' => (string) ($row->name ?? ''),
-				'surname' => (string) ($row->surname ?? ''),
-				'statusId' => (int) ($row->status_id ?? 0),
-				'statusLabel' => (string) ($row->status_label ?? ''),
-				'statusColor' => (string) ($row->status_color ?? ''),
-			],
-			$rows,
-		);
-	}
-
-	/**
-	 * @return list<array{id:int,title:string,color:string,count:int}>
-	 */
-	public function getProjectStatusCountsForOffcanvas(): array
-	{
-		$rows = array_values(
-			$this->database->table(StatusFamilyTableMap::TABLE_NAME)
-				->order(StatusFamilyTableMap::COL_ID . ' ASC')
-				->fetchAll(),
-		);
-
-		$items = array_map(
-			fn ($row): array => [
-				'id' => (int) $row->id,
-				'title' => (string) ($row->status ?? ''),
-				'color' => (string) ($row->color ?? ''),
-				'count' => $this->countProjectsBy(FamilyTableMap::COL_STATUS, (int) $row->id),
-			],
-			$rows,
-		);
-
-		return array_values(array_filter($items, static fn (array $item): bool => $item['count'] > 0));
-	}
-
-	/**
-	 * @return list<array{id:int,title:string,image:string,count:int}>
-	 */
-	public function getProjectCountryCountsForOffcanvas(): array
-	{
-		$rows = array_values(
-			$this->database->table(CountryTableMap::TABLE_NAME)
-				->order(CountryTableMap::COL_ID . ' ASC')
-				->fetchAll(),
-		);
-
-		$items = array_map(
-			fn ($row): array => [
-				'id' => (int) $row->id,
-				'title' => (string) ($row->name ?? ''),
-				'image' => (string) ($row->image ?? ''),
-				'count' => $this->countProjectsBy(FamilyTableMap::COL_STATE, (int) $row->id),
-			],
-			$rows,
-		);
-
-		return array_values(array_filter($items, static fn (array $item): bool => $item['count'] > 0));
-	}
-
-	private function countFamiliesBy(string $column, int $value): int
-	{
-		return $this->database->table(FamilyTableMap::TABLE_NAME)
-			->where($column, $value)
-			->where(FamilyTableMap::COL_TYPE, self::TYPE_FAMILY)
-			->where(FamilyTableMap::COL_DELETED, 0)
-			->count('*');
-	}
-
-	private function countProjectsBy(string $column, int $value): int
-	{
-		return $this->database->table(FamilyTableMap::TABLE_NAME)
-			->where($column, $value)
-			->where(FamilyTableMap::COL_TYPE, self::TYPE_PROJECT)
-			->where(FamilyTableMap::COL_DELETED, 0)
-			->count('*');
-	}
-
-	private function countManagedActiveByType(int $userId, int $type): int
-	{
-		return $this->database->table(FamilyTableMap::TABLE_NAME)
-			->where(FamilyTableMap::COL_USER_ID, $userId)
-			->where(FamilyTableMap::COL_STATUS, 1)
-			->where(FamilyTableMap::COL_TYPE, $type)
-			->count('*');
 	}
 
 	/**

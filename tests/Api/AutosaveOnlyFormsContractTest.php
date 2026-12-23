@@ -29,7 +29,7 @@ use Tests\Support\PHPUnit\DatabaseTestCase;
 use Tests\Support\PHPUnit\PresenterWorkflowTrait;
 
 /**
- * Forms saved only field by field (SEC-009): every visible control is saved and logged by its own
+ * Forms saved only field by field (SEC-009, SEC-021): every visible control is saved and logged by its own
  * autosave request, and a whole form sent by hand writes nothing, whatever ID it names.
  */
 final class AutosaveOnlyFormsContractTest extends DatabaseTestCase
@@ -37,6 +37,7 @@ final class AutosaveOnlyFormsContractTest extends DatabaseTestCase
 	use PresenterWorkflowTrait;
 
 	private const string NewDate = '05.03.2027';
+	private const string NewColour = '#00aa55';
 
 	/** Lookup tables that TestDatabase seeds with a single row. */
 	private const array OneRowLookups = [
@@ -81,6 +82,8 @@ final class AutosaveOnlyFormsContractTest extends DatabaseTestCase
 		yield 'project short info' => ['Admin:Family', ['tab' => 'main'], 'familyShortInfoForm', FamilyTableMap::TABLE_NAME, $project];
 		yield 'project address' => ['Admin:Family', ['tab' => 'info'], 'familyAddressForm', FamilyTableMap::TABLE_NAME, $project];
 		yield 'project description' => ['Admin:Family', ['tab' => 'main'], 'familyProjectInfoForm', FamilyTableMap::TABLE_NAME, $project];
+		yield 'user profile' => ['Admin:UserManagement', [], 'userProfileUpdateForm', UserTableMap::TABLE_NAME, []];
+		yield 'user access' => ['Admin:UserManagement', [], 'userAccessUpdateForm', UserTableMap::TABLE_NAME, []];
 	}
 
 	/**
@@ -211,6 +214,10 @@ final class AutosaveOnlyFormsContractTest extends DatabaseTestCase
 				TranslateTableMap::COL_SLOVAK => 'Dobrý deň',
 				TranslateTableMap::COL_GERMAN => 'Guten Tag',
 			]),
+			UserTableMap::TABLE_NAME => TestDatabase::createUser($columns + [
+				UserTableMap::COL_EMAIL => 'account.' . uniqid() . '@example.test',
+				UserTableMap::COL_PERMISSION => UserRole::DEALER->getPermissionId(),
+			]),
 			default => self::fail('Unknown table ' . $table),
 		};
 	}
@@ -262,7 +269,11 @@ final class AutosaveOnlyFormsContractTest extends DatabaseTestCase
 			self::fail('No other option in ' . $control->getAttribute('name'));
 		}
 
-		return $control->classList->contains('datepicker') ? self::NewDate : '7';
+		return match (true) {
+			$control->classList->contains('datepicker') => self::NewDate,
+			$control->getAttribute('name') === 'color' => self::NewColour,
+			default => '7',
+		};
 	}
 
 	/**

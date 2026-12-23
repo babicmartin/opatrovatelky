@@ -3,14 +3,14 @@
 namespace App\UI\Admin\Control\Layout\Toolbar\PartnerOffcanvas;
 
 use App\Model\Enum\Acl\Resource;
-use App\Model\Repository\PartnerRepository;
+use App\Model\Query\Partner\PartnerCountQuery;
 use Nette\Application\UI\Control;
 use Nette\Security\User;
 
 class PartnerOffcanvasControl extends Control
 {
 	public function __construct(
-		private readonly PartnerRepository $partnerRepository,
+		private readonly PartnerCountQuery $partnerCountQuery,
 		private readonly User $user,
 	) {
 	}
@@ -22,18 +22,9 @@ class PartnerOffcanvasControl extends Control
 			return;
 		}
 
-		$presenter = $this->getPresenter();
-
-		$partnerItems = array_map(
-			fn (array $row): array => $row + [
-				'updateUrl' => $presenter->link(':Admin:Partner:update', ['id' => $row['id']]),
-			],
-			$this->partnerRepository->getActiveFamilyCountsForOffcanvas(),
-		);
-
 		$template = $this->getTemplate();
 		$template->setFile(__DIR__ . '/templates/PartnerOffcanvasControl.latte');
-		$template->partnerItems = $partnerItems;
+		$template->partnerItems = $this->partnerCountQuery->countActiveFamilies();
 		$template->render();
 	}
 }

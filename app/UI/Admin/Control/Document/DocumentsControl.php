@@ -294,7 +294,7 @@ abstract class DocumentsControl extends Control
 	private function getDocuments(): array
 	{
 		return $this->documents ??= array_map(function (array $document): array {
-			$document['userColor'] = $this->colorValidator->isColor((string) $document['userColor']) ? (string) $document['userColor'] : '';
+			$document['userColor'] = $this->colorValidator->colorOrEmpty((string) $document['userColor']);
 
 			return $document;
 		}, $this->fileRepository->findDocuments($this->dir, $this->ownerId));

@@ -19,6 +19,9 @@ final class LoginRateLimiter
 	private const string WINDOW_MODIFIER = '-15 minutes';
 	private const string BLOCK_MODIFIER = '+10 minutes';
 
+	/** Width of security_login_attempts.email; a longer value would not be stored, so the attempt would not count. */
+	private const int MAX_EMAIL_LENGTH = 190;
+
 	public function __construct(
 		private readonly SecurityLoginAttemptRepository $loginAttemptRepository,
 		private readonly LoggerInterface $logger,
@@ -50,11 +53,17 @@ final class LoginRateLimiter
 		return max($accountBlockedUntil, $ipBlockedUntil);
 	}
 
+	/**
+	 * @throws LoginRateLimitUnavailableException when the attempt cannot be stored
+	 */
 	public function recordSuccess(string $email, string $ipAddress): void
 	{
 		$this->recordAttempt($email, $ipAddress, true, null);
 	}
 
+	/**
+	 * @throws LoginRateLimitUnavailableException when the attempt cannot be stored
+	 */
 	public function recordFailure(string $email, string $ipAddress, string $failureReason): void
 	{
 		$this->recordAttempt($email, $ipAddress, false, $failureReason);
@@ -62,7 +71,7 @@ final class LoginRateLimiter
 
 	public function normalizeEmail(string $email): string
 	{
-		return strtolower(trim($email));
+		return mb_substr(strtolower(trim($email)), 0, self::MAX_EMAIL_LENGTH);
 	}
 
 	/**
@@ -100,6 +109,7 @@ final class LoginRateLimiter
 			);
 		} catch (\Throwable $exception) {
 			$this->logger->error('Login attempt logging failed: ' . $exception->getMessage());
+			throw new LoginRateLimitUnavailableException('Login attempt could not be stored.', 0, $exception);
 		}
 	}
 }

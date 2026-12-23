@@ -13,15 +13,18 @@ use App\Model\Table\SecurityAuditLogTableMap;
 use App\Model\Table\UserTableMap;
 use App\Model\Utils\Date\DateService;
 use App\UI\Login\Control\Login\LoginFormFactory;
+use Nette\Database\Explorer;
 use Nette\Http\IRequest;
+use Nette\Http\Request;
 use Nette\Http\Session;
+use Nette\Http\UrlScript;
 use Nette\Security\User;
 use Psr\Log\NullLogger;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\PHPUnit\DatabaseTestCase;
 
 /**
- * When the login attempts cannot be read, the login form must refuse the login
+ * When the login attempts cannot be read or stored, the login form must refuse the login
  * and leave an audit event, even for the correct password.
  */
 final class LoginFormRateLimitOutageTest extends DatabaseTestCase
@@ -38,6 +41,24 @@ final class LoginFormRateLimitOutageTest extends DatabaseTestCase
 
 	public function testCorrectPasswordIsRefusedAndAuditedWhileAttemptsAreUnreadable(): void
 	{
+		// Only the attempts table is unreachable; users and the audit log work as usual.
+		$this->assertCorrectPasswordIsRefusedAndAudited(
+			TestDatabase::explorerWithoutTables(),
+			$this->getContainer()->getByType(IRequest::class),
+		);
+	}
+
+	public function testCorrectPasswordIsRefusedAndAuditedWhenTheAttemptCannotBeStored(): void
+	{
+		// The attempts can be read, but an address longer than its column cannot be written.
+		$this->assertCorrectPasswordIsRefusedAndAudited(
+			$this->getDatabase(),
+			new Request(new UrlScript('https://opatrovatelky.local/'), remoteAddress: str_repeat('1', 60)),
+		);
+	}
+
+	private function assertCorrectPasswordIsRefusedAndAudited(Explorer $attemptsDatabase, IRequest $request): void
+	{
 		TestDatabase::createUser([
 			UserTableMap::COL_EMAIL => self::Email,
 			UserTableMap::COL_PASSWORD => password_hash(self::Password, PASSWORD_BCRYPT, ['cost' => 4]),
@@ -50,11 +71,10 @@ final class LoginFormRateLimitOutageTest extends DatabaseTestCase
 			new NullLogger(),
 			$container->getByType(BaseFormFactory::class),
 			$container->getByType(Session::class),
-			$container->getByType(IRequest::class),
-			// Only the attempts table is unreachable; users and the audit log work as usual.
+			$request,
 			new LoginRateLimiter(
 				new SecurityLoginAttemptRepository(
-					TestDatabase::explorerWithoutTables(),
+					$attemptsDatabase,
 					$container->getByType(DateService::class),
 				),
 				new NullLogger(),

@@ -6,6 +6,7 @@ use App\Model\Enum\Acl\Resource;
 use App\Model\Factory\PaginatorFactory;
 use App\Model\Repository\TurnusRepository;
 use App\Model\Utils\Paginator\Paginator;
+use App\Model\Utils\Validator\ColorValidator;
 use Nette\Application\UI\Control;
 use Nette\Security\User;
 
@@ -34,6 +35,7 @@ class TurnusListControl extends Control
 		private readonly TurnusRepository $turnusRepository,
 		private readonly PaginatorFactory $paginatorFactory,
 		private readonly User $user,
+		private readonly ColorValidator $colorValidator,
 	) {
 	}
 
@@ -89,7 +91,7 @@ class TurnusListControl extends Control
 		if ($this->rows === null) {
 			$pageCount = 1;
 			$resultCount = 0;
-			$this->rows = $this->turnusRepository->findTurnusRows(
+			$rows = $this->turnusRepository->findTurnusRows(
 				$this->page,
 				self::ITEMS_PER_PAGE,
 				$this->finish,
@@ -99,6 +101,10 @@ class TurnusListControl extends Control
 				$this->order,
 				$pageCount,
 				$resultCount,
+			);
+			$this->rows = array_map(
+				fn (array $row): array => ['userColor' => $this->colorValidator->colorOrEmpty((string) $row['userColor'])] + $row,
+				$rows,
 			);
 			$this->resultCount = max(0, $resultCount);
 		}

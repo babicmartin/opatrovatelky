@@ -4,6 +4,7 @@ search:
 		classes:
 			- *Facade
 			- *Factory
+			- *Query
 			- *Repository
 			- *TableMap
 		exclude:

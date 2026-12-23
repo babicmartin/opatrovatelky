@@ -9,7 +9,7 @@
 {varType array $statuses}
 {varType array $partners}
 {varType string[] $cities}
-{varType array $managerCounts}
+{varType App\Model\DTO\Stats\ManagerCount[] $managerCounts}
 {varType bool $canManageProjects}
 
 {block pageTitle}Správa projektov{/block}
@@ -23,10 +23,10 @@
 		<h2>Správa projektov</h2>
 		<div class="mt-2 mb-4 row">
 			{foreach $managerCounts as $manager}
-				{var $count = $manager['count']}
+				{var $count = $manager->count}
 				{var $projectCountWordShape = $count === 1 ? 'projekt' : ($count > 1 && $count < 5 ? 'projekty' : 'projektov')}
 				<div class="col-auto mb-2">
-					<a href="{link this, user: $manager['id'], status: 1}" class="btn btn-success">{$manager['name']} {$manager['secondName']} - {$count} {$projectCountWordShape}</a>
+					<a href="{link this, user: $manager->id, status: 1}" class="btn btn-success">{$manager->name} {$manager->secondName} - {$count} {$projectCountWordShape}</a>
 				</div>
 			{/foreach}
 		</div>

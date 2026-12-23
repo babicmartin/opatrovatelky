@@ -2,6 +2,7 @@
 
 namespace App\Model\Repository;
 
+use App\Model\Enum\Babysitter\PersonType;
 use App\Model\Table\AgencyTableMap;
 use App\Model\Table\BabysitterDiseaseTableMap;
 use App\Model\Table\BabysitterPositionPreferenceTableMap;
@@ -28,10 +29,6 @@ use Nette\Database\Row;
 
 class BabysitterRepository extends BaseRepository
 {
-	private const int TYPE_BABYSITTER = 1;
-
-	private const int TYPE_WORKER = 2;
-
 	protected function getTableName(): string
 	{
 		return OpatrovatelkaTableMap::TABLE_NAME;
@@ -40,7 +37,7 @@ class BabysitterRepository extends BaseRepository
 	public function createEmptyBabysitter(): int
 	{
 		$row = $this->insert([
-			OpatrovatelkaTableMap::COL_TYPE => self::TYPE_BABYSITTER,
+			OpatrovatelkaTableMap::COL_TYPE => PersonType::BABYSITTER->value,
 			OpatrovatelkaTableMap::COL_ACTIVE => 1,
 		]);
 
@@ -57,7 +54,7 @@ class BabysitterRepository extends BaseRepository
 	public function createEmptyWorker(): int
 	{
 		$row = $this->insert([
-			OpatrovatelkaTableMap::COL_TYPE => self::TYPE_WORKER,
+			OpatrovatelkaTableMap::COL_TYPE => PersonType::WORKER->value,
 			OpatrovatelkaTableMap::COL_ACTIVE => 1,
 		]);
 
@@ -97,7 +94,7 @@ class BabysitterRepository extends BaseRepository
 	{
 		return $this->database->table(OpatrovatelkaTableMap::TABLE_NAME)
 			->where(OpatrovatelkaTableMap::COL_ACTIVE, 1)
-			->where(OpatrovatelkaTableMap::COL_TYPE, self::TYPE_WORKER)
+			->where(OpatrovatelkaTableMap::COL_TYPE, PersonType::WORKER->value)
 			->where(OpatrovatelkaTableMap::COL_STATUS, 1)
 			->count('*');
 	}
@@ -171,7 +168,7 @@ class BabysitterRepository extends BaseRepository
 			'generalActivities' => (string) ($row->{OpatrovatelkaTableMap::COL_GENERAL_ACTIVITIES} ?? ''),
 			'ratingAgency' => (string) ($row->{OpatrovatelkaTableMap::COL_RATING_AGENCY} ?? ''),
 			'profilShowContact' => (int) ($row->{OpatrovatelkaTableMap::COL_PROFIL_SHOW_CONTACT} ?? 0),
-			'type' => (int) ($row->{OpatrovatelkaTableMap::COL_TYPE} ?? self::TYPE_BABYSITTER),
+			'type' => (int) ($row->{OpatrovatelkaTableMap::COL_TYPE} ?? PersonType::BABYSITTER->value),
 			'jobPositionInterest' => (string) ($row->{OpatrovatelkaTableMap::COL_JOB_POSITION_INTEREST} ?? ''),
 			'workShoes' => (int) ($row->{OpatrovatelkaTableMap::COL_WORK_SHOES} ?? 0),
 			'shoeSize' => (string) ($row->{OpatrovatelkaTableMap::COL_SHOE_SIZE} ?? ''),
@@ -203,7 +200,7 @@ class BabysitterRepository extends BaseRepository
 	): array
 	{
 		return $this->findRowsByType(
-			self::TYPE_BABYSITTER,
+			PersonType::BABYSITTER,
 			$page,
 			$itemsPerPage,
 			$countryId,
@@ -243,7 +240,7 @@ class BabysitterRepository extends BaseRepository
 	): array
 	{
 		return $this->findRowsByType(
-			self::TYPE_WORKER,
+			PersonType::WORKER,
 			$page,
 			$itemsPerPage,
 			$countryId,
@@ -267,7 +264,7 @@ class BabysitterRepository extends BaseRepository
 	 *     image:string}>
 	 */
 	private function findRowsByType(
-		int $type,
+		PersonType $type,
 		int $page,
 		int $itemsPerPage,
 		?int $countryId,
@@ -293,7 +290,7 @@ class BabysitterRepository extends BaseRepository
 			"$o." . OpatrovatelkaTableMap::COL_ACTIVE . ' = ?',
 			"$o." . OpatrovatelkaTableMap::COL_TYPE . ' = ?',
 		];
-		$params = [1, $type];
+		$params = [1, $type->value];
 
 		if ($countryId !== null) {
 			$where[] = "$o." . OpatrovatelkaTableMap::COL_COUNTRY . ' = ?';

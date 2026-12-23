@@ -1,6 +1,6 @@
-{varType list<array{id:int,name:string,surname:string,statusId:int,statusLabel:string,statusColor:string,updateUrl:string,statusUrl:string}> $lastProjects}
-{varType list<array{id:int,title:string,color:string,count:int,url:string}> $statusItems}
-{varType list<array{id:int,title:string,image:string,count:int,url:string}> $countryItems}
+{varType App\Model\DTO\Family\FamilyLastRow[] $lastProjects}
+{varType App\Model\DTO\Stats\StatusCount[] $statusItems}
+{varType App\Model\DTO\Stats\CountryCount[] $countryItems}
 
 <div class="offcanvas offcanvas-end" tabindex="-1" id="projectStatsOffcanvas" aria-labelledby="projectStatsOffcanvasLabel">
 	<div class="offcanvas-header">
@@ -25,11 +25,11 @@
 							<tbody>
 								{foreach $lastProjects as $project}
 									<tr>
-										<td><a href="{$project['updateUrl']}" class="titleLink">{$project['surname']} {$project['name']}</a></td>
+										<td><a href="{plink :Admin:Project:update, id: $project->id}" class="titleLink">{$project->surname} {$project->name}</a></td>
 										<td class="tcenter">
-											{if $project['statusLabel'] !== ''}
-												<a href="{$project['statusUrl']}" class="filterLink">
-													<span class="badge" style="background-color:{$project['statusColor']|noescape}">{$project['statusLabel']}</span>
+											{if $project->statusLabel !== ''}
+												<a href="{plink :Admin:Project:default, status: $project->statusId}" class="filterLink">
+													<span class="badge" style={['background-color' => $project->statusColor]}>{$project->statusLabel}</span>
 												</a>
 											{/if}
 										</td>
@@ -51,10 +51,10 @@
 				<div>
 					{foreach $statusItems as $item}
 						<div class="overflow space10">
-							<a href="{$item['url']}" class="filterLink">
-								<div style="background:{$item['color']|noescape}; width:10px; float:left; margin-right:10px;">&nbsp;</div>
-								<div style="float:left; margin-right:5px;">{$item['title']}</div>
-								<div style="float:right;">{$item['count']}</div>
+							<a href="{plink :Admin:Project:default, status: $item->id}" class="filterLink">
+								<div style={['background' => $item->color, 'width' => '10px', 'float' => 'left', 'margin-right' => '10px']}>&nbsp;</div>
+								<div style="float:left; margin-right:5px;">{$item->title}</div>
+								<div style="float:right;">{$item->count}</div>
 							</a>
 						</div>
 					{/foreach}
@@ -71,14 +71,14 @@
 				<div>
 					{foreach $countryItems as $item}
 						<div class="overflow space10">
-							<a href="{$item['url']}" class="filterLink">
+							<a href="{plink :Admin:Project:default, country: $item->id}" class="filterLink">
 								<div style="float:left; margin-right:5px; width:45px;">
-									{if $item['image'] !== ''}
-										<img src="{$basePath}/img/country/{$item['image']}" alt="" style="height:20px; width:auto;" class="rectangle">
+									{if $item->image !== ''}
+										<img src="{$basePath}/img/country/{$item->image}" alt="" style="height:20px; width:auto;" class="rectangle">
 									{/if}
 								</div>
-								<div style="float:left; margin-right:5px;">{$item['title']}</div>
-								<div style="float:right;">{$item['count']}</div>
+								<div style="float:left; margin-right:5px;">{$item->title}</div>
+								<div style="float:right;">{$item->count}</div>
 							</a>
 						</div>
 					{/foreach}

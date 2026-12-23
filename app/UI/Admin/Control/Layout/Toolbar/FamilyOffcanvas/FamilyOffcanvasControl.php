@@ -3,14 +3,19 @@
 namespace App\UI\Admin\Control\Layout\Toolbar\FamilyOffcanvas;
 
 use App\Model\Enum\Acl\Resource;
-use App\Model\Repository\FamilyRepository;
+use App\Model\Enum\Family\FamilyType;
+use App\Model\Query\Family\FamilyCountQuery;
+use App\Model\Query\Family\FamilyListQuery;
 use Nette\Application\UI\Control;
 use Nette\Security\User;
 
 class FamilyOffcanvasControl extends Control
 {
+	private const int LAST_FAMILIES = 5;
+
 	public function __construct(
-		private readonly FamilyRepository $familyRepository,
+		private readonly FamilyListQuery $familyListQuery,
+		private readonly FamilyCountQuery $familyCountQuery,
 		private readonly User $user,
 	) {
 	}
@@ -22,34 +27,11 @@ class FamilyOffcanvasControl extends Control
 			return;
 		}
 
-		$presenter = $this->getPresenter();
-
-		$lastFamilies = array_map(
-			fn (array $row): array => $row + [
-				'updateUrl' => $presenter->link(':Admin:Family:update', ['id' => $row['id']]),
-			],
-			$this->familyRepository->findLastForOffcanvas(5),
-		);
-
-		$statusItems = array_map(
-			fn (array $row): array => $row + [
-				'url' => $presenter->link(':Admin:Family:default', ['status' => $row['id']]),
-			],
-			$this->familyRepository->getStatusCountsForOffcanvas(),
-		);
-
-		$countryItems = array_map(
-			fn (array $row): array => $row + [
-				'url' => $presenter->link(':Admin:Family:default', ['country' => $row['id']]),
-			],
-			$this->familyRepository->getCountryCountsForOffcanvas(),
-		);
-
 		$template = $this->getTemplate();
 		$template->setFile(__DIR__ . '/templates/FamilyOffcanvasControl.latte');
-		$template->lastFamilies = $lastFamilies;
-		$template->statusItems = $statusItems;
-		$template->countryItems = $countryItems;
+		$template->lastFamilies = $this->familyListQuery->findLast(FamilyType::FAMILY, self::LAST_FAMILIES);
+		$template->statusItems = $this->familyCountQuery->countByStatus(FamilyType::FAMILY);
+		$template->countryItems = $this->familyCountQuery->countByCountry(FamilyType::FAMILY);
 		$template->render();
 	}
 }

@@ -4,13 +4,9 @@ namespace App\UI\Admin\Form\UserManagement\UserProfileUpdate;
 
 use App\Model\Enum\Acl\Resource;
 use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserPasswordUpdateForm;
-use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserAccessUpdateForm;
-use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserProfileUpdateForm;
 use App\Model\Form\Factory\BaseFormFactory;
-use App\Model\Utils\Validator\ColorValidator;
 use Nette\Application\ForbiddenRequestException;
 use Nette\Application\UI\Form;
-use Nette\Forms\Controls\TextInput;
 use Nette\Security\User;
 use Nette\Utils\ArrayHash;
 use Nette\Utils\Strings;
@@ -20,19 +16,17 @@ final class UserProfileUpdateFormFactory
 	public function __construct(
 		private readonly BaseFormFactory $baseFormFactory,
 		private readonly User $user,
-		private readonly ColorValidator $colorValidator,
 	) {
 	}
 
 	/**
+	 * Saved field by field, which also logs who changed what (SEC-021).
+	 *
 	 * @param array<string, mixed> $user
-	 * @param callable(UserProfileUpdateForm): void $onSuccess
 	 */
-	public function createProfileForm(array $user, callable $onSuccess): Form
+	public function createProfileForm(array $user): Form
 	{
-		$form = $this->baseFormFactory->create();
-		$form->getElementPrototype()->setAttribute('class', 'user-profile-update-form js-autosave-form');
-		$form->addHidden('id', (string) ($user['id'] ?? 0));
+		$form = $this->baseFormFactory->createAutosave('user-profile-update-form', (int) $user['id']);
 
 		$form->addText('name', 'Meno')
 			->setDefaultValue((string) $user['name'])
@@ -46,45 +40,27 @@ final class UserProfileUpdateFormFactory
 		$form->addEmail('email', 'Email')
 			->setDefaultValue((string) $user['email'])
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
-		// The colour is printed into the pages of colleagues, so only a colour is stored.
 		$form->addText('color', 'Farba pozadia skratky')
 			->setDefaultValue((string) $user['color'])
-			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control')
-			->addRule(
-				fn (TextInput $input): bool => $this->colorValidator->isColor((string) $input->getValue()),
-				'Farba musí byť v tvare #rrggbb alebo anglický názov farby, napríklad blue.',
-			);
-		$form->addSubmit('save', 'Uložiť')
-			->setHtmlAttribute('class', 'd-none');
-
-		$form->onSuccess[] = function (Form $form, ArrayHash $values) use ($onSuccess): void {
-			$onSuccess(new UserProfileUpdateForm(
-				(string) $values->name,
-				(string) $values->secondName,
-				(string) $values->acronym,
-				(string) $values->email,
-				(string) $values->color,
-			));
-		};
+			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 
 		return $form;
 	}
 
 	/**
+	 * Saved field by field, which also logs who changed what (SEC-021).
+	 *
 	 * @param array<string, mixed> $user
 	 * @param array<int, string> $permissionOptions
 	 * @param array<int, string> $activeOptions
-	 * @param callable(UserAccessUpdateForm): void $onSuccess
 	 */
-	public function createAccessForm(array $user, array $permissionOptions, array $activeOptions, callable $onSuccess): Form
+	public function createAccessForm(array $user, array $permissionOptions, array $activeOptions): Form
 	{
 		if (!$this->user->isAllowed(Resource::USER_MANAGEMENT->value)) {
 			throw new ForbiddenRequestException('Prístup zamietnutý.');
 		}
 
-		$form = $this->baseFormFactory->create();
-		$form->getElementPrototype()->setAttribute('class', 'user-access-update-form js-autosave-form');
-		$form->addHidden('id', (string) ($user['id'] ?? 0));
+		$form = $this->baseFormFactory->createAutosave('user-access-update-form', (int) $user['id']);
 
 		$form->addSelect('permission', 'Práva', $permissionOptions)
 			->setDefaultValue((int) $user['permission'])
@@ -92,20 +68,6 @@ final class UserProfileUpdateFormFactory
 		$form->addSelect('active', 'Status', $activeOptions)
 			->setDefaultValue((int) $user['active'])
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
-		$form->addSubmit('save', 'Uložiť')
-			->setHtmlAttribute('class', 'd-none');
-
-		$form->onSuccess[] = function (Form $form, ArrayHash $values) use ($onSuccess): void {
-			if (!$this->user->isAllowed(Resource::USER_MANAGEMENT->value)) {
-				$form->addError('Prístup zamietnutý.');
-				return;
-			}
-
-			$onSuccess(new UserAccessUpdateForm(
-				(int) $values->permission,
-				(int) $values->active,
-			));
-		};
 
 		return $form;
 	}

@@ -3,6 +3,8 @@
 namespace App\UI\Admin\Family;
 
 use App\Model\Enum\Acl\Resource;
+use App\Model\Enum\Family\FamilyType;
+use App\Model\Query\Family\FamilyCountQuery;
 use App\Model\Repository\FamilyRepository;
 use App\Model\Repository\FamilyProposalRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
@@ -35,6 +37,7 @@ class FamilyPresenter extends AdminPresenter
 
 	public function __construct(
 		private readonly FamilyRepository $familyRepository,
+		private readonly FamilyCountQuery $familyCountQuery,
 		private readonly FamilyProposalRepository $familyProposalRepository,
 		private readonly FamilyInfoFormFactory $familyInfoFormFactory,
 		private readonly FamilyProjectInfoFormFactory $familyProjectInfoFormFactory,
@@ -78,7 +81,7 @@ class FamilyPresenter extends AdminPresenter
 		$this->template->statuses = $this->familyRepository->findStatusOptions();
 		$this->template->partners = $this->familyRepository->findPartnerOptions();
 		$this->template->cities = $this->familyRepository->findCityOptions();
-		$this->template->managerCounts = $canManageFamilies ? $this->familyRepository->findManagerCounts() : [];
+		$this->template->managerCounts = $canManageFamilies ? $this->familyCountQuery->countByManager(FamilyType::FAMILY) : [];
 	}
 
 	public function actionUpdate(

@@ -53,7 +53,7 @@ class LoginFormFactory
 		$email = trim($formDTO->getEmail());
 		$ipAddress = $this->httpRequest->getRemoteAddress() ?? '';
 		try {
-			$blockedUntil = $this->loginRateLimiter->getBlockedUntil($email, $ipAddress);
+			$this->tryLogin($form, $email, $formDTO->getPassword(), $ipAddress);
 		} catch (LoginRateLimitUnavailableException $exception) {
 			// Without the attempt counts nothing limits password guessing, so the login is refused.
 			$form->addError('Prihlásenie sa nepodarilo');
@@ -61,9 +61,15 @@ class LoginFormFactory
 				'error' => ($exception->getPrevious() ?? $exception)::class,
 			]);
 			$this->logger->error('Login refused because the rate limit is unavailable: ' . $email);
-			return;
 		}
+	}
 
+	/**
+	 * @throws LoginRateLimitUnavailableException when the attempts cannot be read or this one cannot be stored
+	 */
+	private function tryLogin(Form $form, string $email, #[\SensitiveParameter] string $password, string $ipAddress): void
+	{
+		$blockedUntil = $this->loginRateLimiter->getBlockedUntil($email, $ipAddress);
 		if ($blockedUntil !== null) {
 			$form->addError('Prihlásenie sa nepodarilo');
 			$this->securityAuditLogger->log('login_blocked', null, $email, [
@@ -74,19 +80,24 @@ class LoginFormFactory
 		}
 
 		try {
-			$this->user->setAuthenticator($this->adminAuthenticator);
-			$this->user->login($email, $formDTO->getPassword());
-			$this->session->regenerateId();
-			$this->mediaAccessCookie->issue();
-			$userId = $this->user->getId();
-			$this->loginRateLimiter->recordSuccess($email, $ipAddress);
-			$this->securityAuditLogger->log('login_success', is_int($userId) ? $userId : null, $email);
-		} catch (AuthenticationException $exception) {
+			$identity = $this->adminAuthenticator->authenticate($email, $password);
+		} catch (AuthenticationException) {
 			$this->loginRateLimiter->recordFailure($email, $ipAddress, 'authentication_failed');
 			$this->securityAuditLogger->log('login_failed', null, $email);
 			$form->addError('Prihlásenie sa nepodarilo');
 			$this->logger->warning('Login failed: ' . $email);
+			return;
 		}
+
+		// Stored before the user is signed in: an attempt that cannot be counted must not open the account.
+		$this->loginRateLimiter->recordSuccess($email, $ipAddress);
+
+		$this->user->setAuthenticator($this->adminAuthenticator);
+		$this->user->login($identity);
+		$this->session->regenerateId();
+		$this->mediaAccessCookie->issue();
+		$userId = $this->user->getId();
+		$this->securityAuditLogger->log('login_success', is_int($userId) ? $userId : null, $email);
 	}
 
 }

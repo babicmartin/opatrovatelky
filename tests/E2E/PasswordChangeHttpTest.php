@@ -258,15 +258,12 @@ final class PasswordChangeHttpTest extends DatabaseTestCase
 		self::assertTrue(password_verify(self::NewPassword, $afterReset['hash']));
 		self::assertFalse(password_verify(self::OldPassword, $afterReset['hash']));
 
-		$role = UserRole::DEALER_JUNIOR->getPermissionId();
-		$response = $browser->submitForm($path, self::AccessForm, ['permission' => (string) $role, 'active' => '1']);
-		self::assertSame(303, $response->getStatusCode());
-		self::assertSame(['role' => $role, 'hash' => $afterReset['hash']], $this->readAccessAndPassword($id));
-
-		$response = $this->autosaveRole($browser, $id, $actor);
-		self::assertSame(200, $response->getStatusCode());
-		self::assertSame(['success' => true], json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR));
-		self::assertSame(['role' => $actor->getPermissionId(), 'hash' => $afterReset['hash']], $this->readAccessAndPassword($id));
+		foreach ([UserRole::DEALER_JUNIOR, $actor] as $role) {
+			$response = $this->autosaveRole($browser, $id, $role);
+			self::assertSame(200, $response->getStatusCode());
+			self::assertSame(['success' => true], json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR));
+			self::assertSame(['role' => $role->getPermissionId(), 'hash' => $afterReset['hash']], $this->readAccessAndPassword($id));
+		}
 	}
 
 
@@ -280,7 +277,8 @@ final class PasswordChangeHttpTest extends DatabaseTestCase
 			'permission' => (string) UserRole::ADMIN->getPermissionId(),
 			'active' => '1',
 		]);
-		self::assertSame(200, $response->getStatusCode());
+		// The whole form writes nothing, whatever it names; the page is only loaded again.
+		self::assertSame(303, $response->getStatusCode());
 		self::assertSame($before, $this->readAccessAndPassword($id));
 
 		$response = $this->autosaveRole($browser, $id, UserRole::ADMIN);

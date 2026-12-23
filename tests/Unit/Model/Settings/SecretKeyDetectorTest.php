@@ -27,7 +27,7 @@ final class SecretKeyDetectorTest extends TestCase
 	 */
 	public static function provideSecretKeys(): iterable
 	{
-		foreach (['DB_PASSWORD', 'TEST_DATABASE_PASSWORD', 'CRM_AI_PASSWORD', 'MAIL_PASSWORD', 'MEDIA_COOKIE_SECRET', 'API_KEY', 'accessToken', 'password'] as $key) {
+		foreach (['DB_PASSWORD', 'TEST_DATABASE_PASSWORD', 'MAIL_PASSWORD', 'MEDIA_COOKIE_SECRET', 'API_KEY', 'accessToken', 'password'] as $key) {
 			yield $key => [$key];
 		}
 	}

@@ -7,9 +7,7 @@ use App\Model\DTO\MissingRegistry\MissingRegistryRecord;
 use App\Model\Enum\MissingRegistry\MissingType;
 use App\Model\Enum\UserRole\UserRole;
 use App\Model\Form\DTO\Admin\Todo\TodoUpdate\TodoUpdateForm;
-use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserAccessUpdateForm;
 use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserPasswordUpdateForm;
-use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserProfileUpdateForm;
 use App\Model\Table\TodoClientTableMap;
 use App\Model\Table\UserTableMap;
 use App\UI\Admin\Form\Agency\AgencyUpdate\AgencyUpdateFormFactory;
@@ -175,8 +173,6 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 	public function testUserFormsMapDtosAndValidatePasswordAndUploadForms(): void
 	{
 		$this->loginAs(UserRole::ADMIN);
-		$profileDto = null;
-		$accessDto = null;
 		$passwordDto = null;
 		$imageSubmitted = false;
 		$factory = $this->getContainer()->getByType(UserProfileUpdateFormFactory::class);
@@ -187,16 +183,12 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 			'acronym' => 'PD',
 			'email' => 'profile.default@example.test',
 			'color' => '#123456',
-		], function (UserProfileUpdateForm $form) use (&$profileDto): void {
-			$profileDto = $form;
-		});
+		]);
 		$accessForm = $factory->createAccessForm([
 			'id' => 50,
 			'permission' => 5,
 			'active' => 1,
-		], [5 => 'CEO'], [1 => 'Aktívny', 2 => 'Neaktívny'], function (UserAccessUpdateForm $form) use (&$accessDto): void {
-			$accessDto = $form;
-		});
+		], [5 => 'CEO'], [1 => 'Aktívny', 2 => 'Neaktívny']);
 		$passwordForm = $factory->createPasswordForm(function (Form $passwordForm, UserPasswordUpdateForm $form) use (&$passwordDto): void {
 			$passwordDto = $form;
 		});
@@ -207,31 +199,12 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 		self::assertSame('Profile', $this->controlValue($profileForm, 'name'));
 		self::assertSame(5, $this->controlValue($accessForm, 'permission'));
 
-		$this->submit($profileForm, [
-			'id' => 50,
-			'name' => 'Profile submitted',
-			'secondName' => 'User',
-			'acronym' => 'PS',
-			'email' => 'profile.submitted@example.test',
-			'color' => '#abcdef',
-		]);
-		$this->submit($accessForm, [
-			'id' => 50,
-			'permission' => 5,
-			'active' => 2,
-		]);
 		$this->submit($passwordForm, [
 			'password' => 'weak',
 			'passwordRepeat' => 'weak',
 		]);
 		$this->submit($imageForm, []);
 
-		self::assertInstanceOf(UserProfileUpdateForm::class, $profileDto);
-		self::assertSame('Profile submitted', $profileDto->getName());
-		self::assertSame('profile.submitted@example.test', $profileDto->getEmail());
-		self::assertInstanceOf(UserAccessUpdateForm::class, $accessDto);
-		self::assertSame(5, $accessDto->getPermission());
-		self::assertSame(2, $accessDto->getActive());
 		self::assertNull($passwordDto);
 		self::assertNotEmpty($passwordForm->getErrors());
 		self::assertFalse($imageSubmitted);
@@ -301,34 +274,8 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 		$this->assertForbidden(function (): void {
 			$this->getContainer()
 				->getByType(UserProfileUpdateFormFactory::class)
-				->createAccessForm(['id' => 64, 'permission' => 5, 'active' => 1], [5 => 'CEO'], [1 => 'Aktívny'], static function (): void {
-				});
+				->createAccessForm(['id' => 64, 'permission' => 5, 'active' => 1], [5 => 'CEO'], [1 => 'Aktívny']);
 		});
-	}
-
-	public function testAccessFormAddsErrorWhenPermissionIsLostBeforeSubmit(): void
-	{
-		$this->loginAs(UserRole::ADMIN);
-		$called = false;
-		$form = $this->getContainer()
-			->getByType(UserProfileUpdateFormFactory::class)
-			->createAccessForm([
-				'id' => 70,
-				'permission' => 5,
-				'active' => 1,
-			], [5 => 'CEO'], [1 => 'Aktívny'], function () use (&$called): void {
-				$called = true;
-			});
-
-		$this->loginAs(UserRole::DEALER);
-		$this->submit($form, [
-			'id' => 70,
-			'permission' => 5,
-			'active' => 1,
-		]);
-
-		self::assertFalse($called);
-		self::assertSame(['Prístup zamietnutý.'], $form->getOwnErrors());
 	}
 
 	protected function tearDown(): void

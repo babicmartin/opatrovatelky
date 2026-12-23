@@ -3,6 +3,8 @@
 namespace App\UI\Admin\Project;
 
 use App\Model\Enum\Acl\Resource;
+use App\Model\Enum\Family\FamilyType;
+use App\Model\Query\Family\FamilyCountQuery;
 use App\Model\Repository\FamilyRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
 use App\Model\Table\FamilyTableMap;
@@ -18,6 +20,7 @@ class ProjectPresenter extends AdminPresenter
 
 	public function __construct(
 		private readonly FamilyRepository $familyRepository,
+		private readonly FamilyCountQuery $familyCountQuery,
 		private readonly ChangeAuditLogger $changeAuditLogger,
 	) {
 		parent::__construct();
@@ -54,7 +57,7 @@ class ProjectPresenter extends AdminPresenter
 		$this->template->statuses = $this->familyRepository->findStatusOptions();
 		$this->template->partners = $this->familyRepository->findPartnerOptions();
 		$this->template->cities = $this->familyRepository->findCityOptionsForProjects();
-		$this->template->managerCounts = $canManageProjects ? $this->familyRepository->findProjectManagerCounts() : [];
+		$this->template->managerCounts = $canManageProjects ? $this->familyCountQuery->countByManager(FamilyType::PROJECT) : [];
 	}
 
 	public function handleCreate(): void

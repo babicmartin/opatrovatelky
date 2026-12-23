@@ -7,7 +7,6 @@ use App\Model\Table\PartnerTableMap;
 use App\Model\Table\CountryTableMap;
 use App\Model\Table\StatusFamilyTableMap;
 use App\Model\Table\StatusPartnerTableMap;
-use App\Model\Form\DTO\Admin\Partner\PartnerUpdate\PartnerUpdateForm;
 use Nette\Database\Row;
 
 class PartnerRepository extends BaseRepository
@@ -174,28 +173,6 @@ class PartnerRepository extends BaseRepository
 	public function findStatusSelectOptions(): array
 	{
 		return $this->findSelectOptions(StatusPartnerTableMap::TABLE_NAME, StatusPartnerTableMap::COL_ID, StatusPartnerTableMap::COL_STATUS);
-	}
-
-	public function updateFromForm(PartnerUpdateForm $form): void
-	{
-		$this->update($form->id, [
-			PartnerTableMap::COL_NAME => $form->name,
-			PartnerTableMap::COL_STREET => $form->street,
-			PartnerTableMap::COL_STREET_NUMBER => $form->streetNumber,
-			PartnerTableMap::COL_PSC => $form->psc,
-			PartnerTableMap::COL_CITY => $form->city,
-			PartnerTableMap::COL_STATE => $form->state,
-			PartnerTableMap::COL_DATE_START => $form->dateStart?->format('Y-m-d'),
-			PartnerTableMap::COL_PERSON_SURNAME => $form->personSurname,
-			PartnerTableMap::COL_PERSON_NAME => $form->personName,
-			PartnerTableMap::COL_ICO => $form->ico,
-			PartnerTableMap::COL_IC_DPH => $form->icDph,
-			PartnerTableMap::COL_WEB => $form->web,
-			PartnerTableMap::COL_PHONE => $form->phone,
-			PartnerTableMap::COL_EMAIL => $form->email,
-			PartnerTableMap::COL_STATUS => $form->status,
-			PartnerTableMap::COL_NOTICE => $form->notice,
-		]);
 	}
 
 	/**

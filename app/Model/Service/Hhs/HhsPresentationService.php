@@ -3,8 +3,8 @@
 namespace App\Model\Service\Hhs;
 
 use App\Model\DataProvider\Directory\DirectoryProvider;
-use App\Model\DataProvider\Directory\StorageDirProvider;
 use App\Model\Repository\HhsPresentationRepository;
+use App\Model\Service\Image\BabysitterPhotoFinder;
 use DateTimeImmutable;
 use Nette\Utils\FileSystem;
 use Psr\Clock\ClockInterface;
@@ -17,7 +17,7 @@ final readonly class HhsPresentationService
 		private HhsPresentationRepository $repository,
 		private HhsPresentationWriter $writer,
 		private DirectoryProvider $directories,
-		private StorageDirProvider $storage,
+		private BabysitterPhotoFinder $photoFinder,
 		private ClockInterface $clock,
 		private string $templatePath,
 		private string $exportDirectory,
@@ -82,15 +82,7 @@ final readonly class HhsPresentationService
 
 	private function findPhoto(string $filename): ?string
 	{
-		if ($filename === '' || str_contains($filename, '\\') || basename($filename) !== $filename) {
-			return null;
-		}
-		foreach ([$this->storage->getUserImages(), 'img/opatrovatelka'] as $directory) {
-			$path = $this->directories->getRootDir() . '/www/' . $directory . '/' . $filename;
-			if (is_file($path)) {
-				return $path;
-			}
-		}
-		return null;
+		$path = $this->photoFinder->find($filename);
+		return $path === null ? null : $this->directories->getRootDir() . '/www/' . $path;
 	}
 }

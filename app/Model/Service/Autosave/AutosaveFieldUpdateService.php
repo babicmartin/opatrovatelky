@@ -93,21 +93,15 @@ final class AutosaveFieldUpdateService
 			return false;
 		}
 
+		$row = $this->findEntity($definition, $entityId);
+		if ($row === null) {
+			return false;
+		}
+
 		if (($definition['valueType'] ?? null) === 'junction') {
-			$this->updateJunction($definition, $entityId, $itemId, $checked);
-			return true;
+			return $this->updateJunction($definition, $entityId, $itemId, $checked);
 		}
 
-		$row = $this->database->table($definition['table'])->get($entityId);
-		if (!$row instanceof ActiveRow) {
-			return true;
-		}
-
-		foreach ($definition['where'] ?? [] as $key => $expected) {
-			if ((string) $row->{$key} !== (string) $expected) {
-				return false;
-			}
-		}
 		if (($definition['stringInput'] ?? false) && !is_string($rawValue)) {
 			return false;
 		}
@@ -124,6 +118,10 @@ final class AutosaveFieldUpdateService
 
 		if ($this->sameDbValue($definition, $oldDbValue, $newDbValue)) {
 			return true;
+		}
+
+		if ($definition['valueType'] === 'select' && !$this->isSelectable($definition, (int) $newDbValue)) {
+			return false;
 		}
 
 		$this->database->table($definition['table'])
@@ -154,12 +152,48 @@ final class AutosaveFieldUpdateService
 	}
 
 	/**
+	 * Record the field belongs to. The `where` of its context repeats what the update page asks for,
+	 * so a record deleted since cannot be written by a request sent by hand.
+	 *
 	 * @param array<string, mixed> $definition
 	 */
-	private function updateJunction(array $definition, int $ownerId, ?int $itemId, ?bool $checked): void
+	private function findEntity(array $definition, int $entityId): ?ActiveRow
+	{
+		return $this->database->table($definition['entityTable'])
+			->where('id', $entityId)
+			->where($definition['where'] ?? [])
+			->fetch();
+	}
+
+	/**
+	 * "---" (0) is a choice of every list except the `required` ones; any other value has to exist in the list.
+	 *
+	 * @param array<string, mixed> $definition
+	 */
+	private function isSelectable(array $definition, int $value): bool
+	{
+		return ($value === 0 && !($definition['required'] ?? false)) || $this->findOption($definition, $value) !== null;
+	}
+
+	/**
+	 * @param array<string, mixed> $definition
+	 */
+	private function findOption(array $definition, int $value): ?ActiveRow
+	{
+		$option = $definition['option'];
+
+		return $this->database->table($option['table'])
+			->where($option['idColumn'], $value)
+			->fetch();
+	}
+
+	/**
+	 * @param array<string, mixed> $definition
+	 */
+	private function updateJunction(array $definition, int $ownerId, ?int $itemId, ?bool $checked): bool
 	{
 		if ($itemId === null || $itemId <= 0 || $checked === null) {
-			return;
+			return true; // the lists show "---" as an item too; it stands for nothing
 		}
 
 		$selection = $this->database->table($definition['table'])
@@ -168,10 +202,14 @@ final class AutosaveFieldUpdateService
 		$exists = $selection->fetch() !== null;
 
 		if ($exists === $checked) {
-			return;
+			return true;
 		}
 
 		if ($checked) {
+			if ($this->findOption($definition, $itemId) === null) {
+				return false;
+			}
+
 			$this->database->table($definition['table'])->insert([
 				$definition['ownerColumn'] => $ownerId,
 				$definition['valueColumn'] => $itemId,
@@ -201,6 +239,8 @@ final class AutosaveFieldUpdateService
 				'item_label' => $itemLabel,
 			],
 		]);
+
+		return true;
 	}
 
 	/**
@@ -331,15 +371,12 @@ final class AutosaveFieldUpdateService
 			return (string) $value;
 		}
 
-		$option = $definition['option'];
-		$row = $this->database->table($option['table'])
-			->where($option['idColumn'], $value)
-			->fetch();
-		if (!$row instanceof ActiveRow) {
+		$row = $this->findOption($definition, $value);
+		if ($row === null) {
 			return (string) $value;
 		}
 
-		$labelColumns = (array) $option['labelColumn'];
+		$labelColumns = (array) $definition['option']['labelColumn'];
 		$parts = [];
 		foreach ($labelColumns as $labelColumn) {
 			$part = trim((string) ($row->{$labelColumn} ?? ''));
@@ -383,6 +420,11 @@ final class AutosaveFieldUpdateService
 	 */
 	private function createDefinitions(): array
 	{
+		$activeBabysitter = ['where' => [OpatrovatelkaTableMap::COL_ACTIVE => 1]];
+		$existingFamily = ['where' => [FamilyTableMap::COL_DELETED => 0]];
+		$existingTurnus = ['where' => [TurnusTableMap::COL_DELETED => 0]];
+		$required = ['required' => true];
+
 		return [
 			'agency.update' => $this->context(AgencyTableMap::TABLE_NAME, [
 				'name' => $this->text(AgencyTableMap::COL_NAME, 'Názov firmy'),
@@ -401,7 +443,7 @@ final class AutosaveFieldUpdateService
 				'email' => $this->text(AgencyTableMap::COL_EMAIL, 'Email'),
 				'status' => $this->select(AgencyTableMap::COL_STATUS, 'Status', StatusPartnerTableMap::TABLE_NAME, StatusPartnerTableMap::COL_ID, StatusPartnerTableMap::COL_STATUS),
 				'notice' => $this->text(AgencyTableMap::COL_NOTICE, 'Poznámka'),
-			]),
+			], ['where' => [AgencyTableMap::COL_ACTIVE => 1]]),
 			'partner.update' => $this->context(PartnerTableMap::TABLE_NAME, [
 				'name' => $this->text(PartnerTableMap::COL_NAME, 'Názov firmy'),
 				'street' => $this->text(PartnerTableMap::COL_STREET, 'Ulica'),
@@ -419,16 +461,16 @@ final class AutosaveFieldUpdateService
 				'email' => $this->text(PartnerTableMap::COL_EMAIL, 'Email'),
 				'status' => $this->select(PartnerTableMap::COL_STATUS, 'Status', StatusPartnerTableMap::TABLE_NAME, StatusPartnerTableMap::COL_ID, StatusPartnerTableMap::COL_STATUS),
 				'notice' => $this->text(PartnerTableMap::COL_NOTICE, 'Poznámka'),
-			]),
+			], ['where' => [PartnerTableMap::COL_ACTIVE => 1]]),
 			'babysitter.main' => $this->context(OpatrovatelkaTableMap::TABLE_NAME, [
-				'type' => $this->select(OpatrovatelkaTableMap::COL_TYPE, 'Typ pracovnej pozície', SelectWorkRoleTableMap::TABLE_NAME, SelectWorkRoleTableMap::COL_ID, SelectWorkRoleTableMap::COL_SLOVAK),
+				'type' => $this->select(OpatrovatelkaTableMap::COL_TYPE, 'Typ pracovnej pozície', SelectWorkRoleTableMap::TABLE_NAME, SelectWorkRoleTableMap::COL_ID, SelectWorkRoleTableMap::COL_SLOVAK) + $required,
 				'agencyId' => $this->select(OpatrovatelkaTableMap::COL_AGENCY_ID, 'Agentúra', AgencyTableMap::TABLE_NAME, AgencyTableMap::COL_ID, AgencyTableMap::COL_NAME),
 				'workingStatus' => $this->select(OpatrovatelkaTableMap::COL_WORKING_STATUS, 'Pracovný status', SelectWorkingStatusTableMap::TABLE_NAME, SelectWorkingStatusTableMap::COL_ID, SelectWorkingStatusTableMap::COL_SLOVAK),
 				'status' => $this->select(OpatrovatelkaTableMap::COL_STATUS, 'Status', StatusBabysitterTableMap::TABLE_NAME, StatusBabysitterTableMap::COL_ID, StatusBabysitterTableMap::COL_STATUS),
 				'firstContactUserId' => $this->select(OpatrovatelkaTableMap::COL_FIRST_CONTACT_USER_ID, 'Prvý kontakt vytvoril', UserTableMap::TABLE_NAME, UserTableMap::COL_ID, [UserTableMap::COL_SECOND_NAME, UserTableMap::COL_NAME]),
 				'blacklist' => $this->select(OpatrovatelkaTableMap::COL_BLACKLIST, 'Blacklist', SelectYesNoTableMap::TABLE_NAME, SelectYesNoTableMap::COL_ID, SelectYesNoTableMap::COL_STATUS),
 				'notice' => $this->text(OpatrovatelkaTableMap::COL_NOTICE, 'Poznámka'),
-			]),
+			], $activeBabysitter),
 			'babysitter.address' => $this->context(OpatrovatelkaTableMap::TABLE_NAME, [
 				'name' => $this->text(OpatrovatelkaTableMap::COL_NAME, 'Meno'),
 				'surname' => $this->text(OpatrovatelkaTableMap::COL_SURNAME, 'Priezvisko'),
@@ -447,7 +489,7 @@ final class AutosaveFieldUpdateService
 				'requirements' => $this->text(OpatrovatelkaTableMap::COL_REQUIREMENTS, 'Požiadavky'),
 				'contactPersonName' => $this->text(OpatrovatelkaTableMap::COL_CONTACT_PERSON_NAME, 'Kont. osoba - meno'),
 				'contactPersonPhone' => $this->text(OpatrovatelkaTableMap::COL_CONTACT_PERSON_PHONE, 'Kont. osoba - telefón'),
-			]),
+			], $activeBabysitter),
 			'babysitter.education' => $this->context(OpatrovatelkaTableMap::TABLE_NAME, [
 				'education' => $this->select(OpatrovatelkaTableMap::COL_EDUCATION, 'Vzdelanie', SelectEducationTableMap::TABLE_NAME, SelectEducationTableMap::COL_ID, SelectEducationTableMap::COL_SLOVAK),
 				'drivingLicence' => $this->select(OpatrovatelkaTableMap::COL_DRIVING_LICENCE, 'Vodičský preukaz', SelectDrivingLicenceTableMap::TABLE_NAME, SelectDrivingLicenceTableMap::COL_ID, SelectDrivingLicenceTableMap::COL_SLOVAK),
@@ -456,7 +498,7 @@ final class AutosaveFieldUpdateService
 				'languageSkillsOther' => $this->text(OpatrovatelkaTableMap::COL_LANGUAGE_SKILLS_OTHER, 'Iné jazyky'),
 				'course' => $this->select(OpatrovatelkaTableMap::COL_COURSE, 'Kurzy', SelectYesNoTableMap::TABLE_NAME, SelectYesNoTableMap::COL_ID, SelectYesNoTableMap::COL_STATUS),
 				'courseDetail' => $this->text(OpatrovatelkaTableMap::COL_COURSE_DETAIL, 'Kurzy - detail'),
-			]),
+			], $activeBabysitter),
 			'babysitter.hhs' => $this->context(OpatrovatelkaTableMap::TABLE_NAME, [
 				'hhs_start_date' => $this->date(OpatrovatelkaTableMap::COL_HHS_START_DATE, 'Nástup od'),
 				'hhs_night_work' => $this->text(OpatrovatelkaTableMap::COL_HHS_NIGHT_WORK, 'Práca v noci') + ['pattern' => '~^[01]$~D'],
@@ -466,7 +508,7 @@ final class AutosaveFieldUpdateService
 				'hhs_holiday_supplement' => $this->text(OpatrovatelkaTableMap::COL_HHS_HOLIDAY_SUPPLEMENT, 'Príplatky počas sviatkov'),
 				'hhs_created_by_name' => $this->text(OpatrovatelkaTableMap::COL_HHS_CREATED_BY_NAME, 'Vytvoril'),
 				'hhs_contact_phone' => $this->text(OpatrovatelkaTableMap::COL_HHS_CONTACT_PHONE, 'Telefónny kontakt'),
-			], ['where' => [OpatrovatelkaTableMap::COL_TYPE => 1], 'stringInput' => true, 'nullable' => true]),
+			], ['where' => [OpatrovatelkaTableMap::COL_ACTIVE => 1, OpatrovatelkaTableMap::COL_TYPE => 1], 'stringInput' => true, 'nullable' => true]),
 			'babysitter.profile' => $this->context(OpatrovatelkaTableMap::TABLE_NAME, [
 				'smoker' => $this->select(OpatrovatelkaTableMap::COL_SMOKER, 'Fajčiar', SelectSmokerTableMap::TABLE_NAME, SelectSmokerTableMap::COL_ID, SelectSmokerTableMap::COL_SLOVAK),
 				'allergy' => $this->select(OpatrovatelkaTableMap::COL_ALLERGY, 'Alergie', SelectYesNoTableMap::TABLE_NAME, SelectYesNoTableMap::COL_ID, SelectYesNoTableMap::COL_STATUS),
@@ -486,20 +528,20 @@ final class AutosaveFieldUpdateService
 				'shoeSize' => $this->text(OpatrovatelkaTableMap::COL_SHOE_SIZE, 'Veľkosť pracovnej obuvi'),
 				'germanTaxId' => $this->text(OpatrovatelkaTableMap::COL_GERMAN_TAX_ID, 'Nemecké daňové číslo'),
 				'diseaseIds' => $this->junction('babysitter.profile', 'diseaseIds', BabysitterDiseaseTableMap::TABLE_NAME, BabysitterDiseaseTableMap::COL_BABYSITTER_ID, BabysitterDiseaseTableMap::COL_DISEASE_ID, 'Skúsenosti s chorobami', SelectDiseaseTableMap::TABLE_NAME, SelectDiseaseTableMap::COL_ID, SelectDiseaseTableMap::COL_SLOVAK),
-			]),
+			], $activeBabysitter),
 			'babysitter.pdf' => $this->context(OpatrovatelkaTableMap::TABLE_NAME, [
 				'profilShowContact' => $this->select(OpatrovatelkaTableMap::COL_PROFIL_SHOW_CONTACT, 'Zobraziť kontakt v PDF', SelectYesNoTableMap::TABLE_NAME, SelectYesNoTableMap::COL_ID, SelectYesNoTableMap::COL_STATUS),
-			]),
+			], $activeBabysitter),
 			'babysitter.workProfile' => $this->context(OpatrovatelkaTableMap::TABLE_NAME, [
 				'qualificationIds' => $this->junction('babysitter.workProfile', 'qualificationIds', BabysitterQualificationTableMap::TABLE_NAME, BabysitterQualificationTableMap::COL_BABYSITTER_ID, BabysitterQualificationTableMap::COL_WORK_POSITION_ID, 'Kvalifikácia', SelectWorkPositionTableMap::TABLE_NAME, SelectWorkPositionTableMap::COL_ID, SelectWorkPositionTableMap::COL_POSITION),
 				'preferenceIds' => $this->junction('babysitter.workProfile', 'preferenceIds', BabysitterPositionPreferenceTableMap::TABLE_NAME, BabysitterPositionPreferenceTableMap::COL_BABYSITTER_ID, BabysitterPositionPreferenceTableMap::COL_WORK_POSITION_ID, 'Má záujem o', SelectWorkPositionTableMap::TABLE_NAME, SelectWorkPositionTableMap::COL_ID, SelectWorkPositionTableMap::COL_POSITION),
-			]),
+			], $activeBabysitter),
 			'family.shortInfo' => $this->context(FamilyTableMap::TABLE_NAME, [
 				'deProjectNumber' => $this->text(FamilyTableMap::COL_DE_PROJECT_NUMBER, 'Číslo DE projektu'),
-				'state' => $this->select(FamilyTableMap::COL_STATE, 'Krajina', CountryTableMap::TABLE_NAME, CountryTableMap::COL_ID, CountryTableMap::COL_NAME),
-			]),
+				'state' => $this->select(FamilyTableMap::COL_STATE, 'Krajina', CountryTableMap::TABLE_NAME, CountryTableMap::COL_ID, CountryTableMap::COL_NAME) + $required,
+			], $existingFamily),
 			'family.info' => $this->context(FamilyTableMap::TABLE_NAME, [
-				'type' => $this->select(FamilyTableMap::COL_TYPE, 'Rodina / Projekt', SelectFamilyProjectTableMap::TABLE_NAME, SelectFamilyProjectTableMap::COL_ID, SelectFamilyProjectTableMap::COL_SLOVAK),
+				'type' => $this->select(FamilyTableMap::COL_TYPE, 'Rodina / Projekt', SelectFamilyProjectTableMap::TABLE_NAME, SelectFamilyProjectTableMap::COL_ID, SelectFamilyProjectTableMap::COL_SLOVAK) + $required,
 				'partnerId' => $this->select(FamilyTableMap::COL_PARTNER_ID, 'Partner', PartnerTableMap::TABLE_NAME, PartnerTableMap::COL_ID, PartnerTableMap::COL_NAME),
 				'acquiredByUserId' => $this->select(FamilyTableMap::COL_ACQUIRED_BY_USER_ID, 'Rodinu získal', UserTableMap::TABLE_NAME, UserTableMap::COL_ID, [UserTableMap::COL_SECOND_NAME, UserTableMap::COL_NAME]),
 				'userId' => $this->select(FamilyTableMap::COL_USER_ID, 'Spravuje', UserTableMap::TABLE_NAME, UserTableMap::COL_ID, [UserTableMap::COL_SECOND_NAME, UserTableMap::COL_NAME]),
@@ -513,7 +555,7 @@ final class AutosaveFieldUpdateService
 				'projectDescription' => $this->text(FamilyTableMap::COL_PROJECT_DESCRIPTION, 'Popis projektu'),
 				'projectPositions' => $this->text(FamilyTableMap::COL_PROJECT_POSITIONS, 'Pozície na obsadenie'),
 				'projectAvailablePositions' => $this->text(FamilyTableMap::COL_PROJECT_AVAILABLE_POSITIONS, 'Počet voľných pracovných miest'),
-			]),
+			], $existingFamily),
 			'family.address' => $this->context(FamilyTableMap::TABLE_NAME, [
 				'companyName' => $this->text(FamilyTableMap::COL_COMPANY_NAME, 'Meno spoločnosti'),
 				'name' => $this->text(FamilyTableMap::COL_NAME, 'Meno'),
@@ -531,7 +573,7 @@ final class AutosaveFieldUpdateService
 				'personPhone' => $this->text(FamilyTableMap::COL_PERSON_PHONE, 'Kontaktná osoba - telefónne číslo'),
 				'personEmail' => $this->text(FamilyTableMap::COL_PERSON_EMAIL, 'Kontaktná osoba - email'),
 				'patientPhone' => $this->text(FamilyTableMap::COL_PATIENT_PHONE, 'Pacient - telefónne číslo'),
-			]),
+			], $existingFamily),
 			'turnus.update' => $this->context(TurnusTableMap::TABLE_NAME, [
 				'status' => $this->select(TurnusTableMap::COL_STATUS, 'Status', StatusTurnusTableMap::TABLE_NAME, StatusTurnusTableMap::COL_ID, StatusTurnusTableMap::COL_STATUS),
 				'familyId' => $this->select(TurnusTableMap::COL_FAMILY_ID, 'Rodina', FamilyTableMap::TABLE_NAME, FamilyTableMap::COL_ID, [FamilyTableMap::COL_SURNAME, FamilyTableMap::COL_NAME, FamilyTableMap::COL_CLIENT_NUMBER]),
@@ -564,10 +606,10 @@ final class AutosaveFieldUpdateService
 				'notice' => $this->text(TurnusTableMap::COL_NOTICE, 'Poznámka'),
 				'complaint' => $this->text(TurnusTableMap::COL_COMPLAINT, 'Reklamácia'),
 				'complaintStatus' => $this->select(TurnusTableMap::COL_COMPLAINT_STATUS, 'Status reklamácie', StatusComplaintTableMap::TABLE_NAME, StatusComplaintTableMap::COL_ID, StatusComplaintTableMap::COL_STATUS),
-			]),
+			], $existingTurnus),
 			'turnus.statusA1' => $this->context(TurnusTableMap::TABLE_NAME, [
 				'statusA1' => $this->select(TurnusTableMap::COL_STATUS_A1, 'Status A1', StatusDocumentA1TableMap::TABLE_NAME, StatusDocumentA1TableMap::COL_ID, StatusDocumentA1TableMap::COL_STATUS),
-			]),
+			], $existingTurnus),
 			'todo.update' => $this->context(TodoClientTableMap::TABLE_NAME, [
 				'familyId' => $this->select(TodoClientTableMap::COL_FAMILY_ID, 'Rodina', FamilyTableMap::TABLE_NAME, FamilyTableMap::COL_ID, [FamilyTableMap::COL_SURNAME, FamilyTableMap::COL_NAME, FamilyTableMap::COL_CLIENT_NUMBER]),
 				'babysitterId' => $this->select(TodoClientTableMap::COL_BABYSITTER_ID, 'Opatrovateľka', OpatrovatelkaTableMap::TABLE_NAME, OpatrovatelkaTableMap::COL_ID, [OpatrovatelkaTableMap::COL_SURNAME, OpatrovatelkaTableMap::COL_NAME, OpatrovatelkaTableMap::COL_CLIENT_NUMBER]),
@@ -587,7 +629,7 @@ final class AutosaveFieldUpdateService
 				'dateStartingWork' => $this->date(FamilyProposalTableMap::COL_DATE_STARTING_WORK, 'Kedy môže nastúpiť'),
 				'dateProposalSended' => $this->date(FamilyProposalTableMap::COL_DATE_PROPOSAL_SENDED, 'Odoslané klientovi'),
 				'notice' => $this->text(FamilyProposalTableMap::COL_NOTICE, 'Poznámka'),
-			]),
+			], ['where' => [FamilyProposalTableMap::COL_DELETED => 0]]),
 			'missingRegistry.row' => $this->context(MissingRegistryTableMap::TABLE_NAME, [
 				'userId' => $this->select(MissingRegistryTableMap::COL_USER_ID, 'Kto', UserTableMap::TABLE_NAME, UserTableMap::COL_ID, [UserTableMap::COL_NAME, UserTableMap::COL_SECOND_NAME]),
 				'dateFrom' => $this->date(MissingRegistryTableMap::COL_DATE_FROM, 'Od'),
@@ -598,7 +640,7 @@ final class AutosaveFieldUpdateService
 			'country.update' => $this->context(CountryTableMap::TABLE_NAME, [
 				'name' => $this->text(CountryTableMap::COL_NAME, 'Názov'),
 				'german' => $this->text(CountryTableMap::COL_GERMAN, 'Nemecky'),
-			]),
+			], ['where' => [CountryTableMap::COL_ACTIVE => 1]]),
 			'translation.update' => $this->context(TranslateTableMap::TABLE_NAME, [
 				'german' => $this->text(TranslateTableMap::COL_GERMAN, 'Nemecky'),
 			]),
@@ -610,8 +652,8 @@ final class AutosaveFieldUpdateService
 				'color' => $this->text(UserTableMap::COL_COLOR, 'Farba') + ['pattern' => ColorValidator::PATTERN],
 			]),
 			'user.access' => $this->context(UserTableMap::TABLE_NAME, [
-				'permission' => $this->select(UserTableMap::COL_PERMISSION, 'Práva', PermissionTableMap::TABLE_NAME, PermissionTableMap::COL_PERMISSION, PermissionTableMap::COL_NAME),
-				'active' => $this->select(UserTableMap::COL_ACTIVE, 'Aktívny', ActiveTableMap::TABLE_NAME, ActiveTableMap::COL_ID, ActiveTableMap::COL_STATUS),
+				'permission' => $this->select(UserTableMap::COL_PERMISSION, 'Práva', PermissionTableMap::TABLE_NAME, PermissionTableMap::COL_PERMISSION, PermissionTableMap::COL_NAME) + $required,
+				'active' => $this->select(UserTableMap::COL_ACTIVE, 'Aktívny', ActiveTableMap::TABLE_NAME, ActiveTableMap::COL_ID, ActiveTableMap::COL_STATUS) + $required,
 			]),
 			'documents.babysitter' => $this->documentContext(),
 			'documents.family' => $this->documentContext(),
@@ -637,6 +679,8 @@ final class AutosaveFieldUpdateService
 	}
 
 	/**
+	 * A junction field keeps its own table; the record it belongs to is still the one of the context.
+	 *
 	 * @param array<string, array<string, mixed>> $fields
 	 * @param array<string, mixed> $defaults
 	 * @return array{fields: array<string, mixed>}
@@ -644,10 +688,8 @@ final class AutosaveFieldUpdateService
 	private function context(string $table, array $fields, array $defaults = []): array
 	{
 		foreach ($fields as &$field) {
-			if (($field['valueType'] ?? null) !== 'junction') {
-				$field['table'] = $table;
-				$field += $defaults;
-			}
+			$field['entityTable'] = $table;
+			$field += $defaults + ['table' => $table];
 		}
 		unset($field);
 
@@ -668,7 +710,7 @@ final class AutosaveFieldUpdateService
 			$fields['status'] = $this->select(FileTableMap::COL_STATUS, 'Status', StatusDocumentTableMap::TABLE_NAME, StatusDocumentTableMap::COL_ID, StatusDocumentTableMap::COL_STATUS);
 		}
 
-		return $this->context(FileTableMap::TABLE_NAME, $fields);
+		return $this->context(FileTableMap::TABLE_NAME, $fields, ['where' => [FileTableMap::COL_ACTIVE => 1]]);
 	}
 
 	/**
@@ -713,6 +755,8 @@ final class AutosaveFieldUpdateService
 			'column' => $column,
 			'label' => $label,
 			'valueType' => 'select',
+			'stringInput' => true,
+			'pattern' => '~^[0-9]+$~D',
 			'option' => [
 				'table' => $optionTable,
 				'idColumn' => $optionIdColumn,

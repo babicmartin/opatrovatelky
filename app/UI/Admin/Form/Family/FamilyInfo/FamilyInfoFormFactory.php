@@ -3,21 +3,15 @@
 namespace App\UI\Admin\Form\Family\FamilyInfo;
 
 use App\Model\Enum\Acl\Resource;
-use App\Model\Form\DTO\Admin\Family\FamilyInfo\FamilyInfoForm;
 use App\Model\Form\Factory\BaseFormFactory;
-use App\Model\Utils\Date\DateService;
 use Nette\Application\UI\Form;
-use Nette\Forms\Controls\BaseControl;
-use Nette\Forms\Form as NetteForm;
 use Nette\Security\User;
-use Nette\Utils\ArrayHash;
 
 final readonly class FamilyInfoFormFactory
 {
 	public function __construct(
 		private BaseFormFactory $baseFormFactory,
 		private User $user,
-		private DateService $dateService,
 	) {
 	}
 
@@ -29,7 +23,6 @@ final readonly class FamilyInfoFormFactory
 	 * @param array<int, string> $statusOptions
 	 * @param array<int, string> $documentStatusOptions
 	 * @param array<int, string> $workStatusOptions
-	 * @param callable(FamilyInfoForm): void $onSuccess
 	 */
 	public function create(
 		array $family,
@@ -39,18 +32,13 @@ final readonly class FamilyInfoFormFactory
 		array $statusOptions,
 		array $documentStatusOptions,
 		array $workStatusOptions,
-		callable $onSuccess,
 	): Form {
 		if (!$this->user->isAllowed(Resource::FAMILY->value)) {
 			throw new \Nette\Application\ForbiddenRequestException('Prístup zamietnutý');
 		}
 
-		$form = $this->baseFormFactory->create();
-		$form->getElementPrototype()
-			->setAttribute('class', 'family-info-form js-autosave-form')
-			->setAttribute('style', 'display:contents;');
-
-		$form->addHidden('id', (string) $family['id']);
+		$form = $this->baseFormFactory->createAutosave('family-info-form', (int) $family['id']);
+		$form->getElementPrototype()->setAttribute('style', 'display:contents;');
 		$form->addSelect('type', 'Rodina / Projekt', $typeOptions)
 			->setDefaultValue((int) $family['type'])
 			->setHtmlAttribute('class', 'form-select updateSelectReload js-autosave-control');
@@ -95,42 +83,7 @@ final readonly class FamilyInfoFormFactory
 		$form->addTextArea('projectAvailablePositions', 'Počet voľných pracovných miest')
 			->setDefaultValue((string) $family['projectAvailablePositions'])
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control h100');
-		$form->addSubmit('save', 'Uložiť')->setHtmlAttribute('class', 'd-none');
-
-		$form->onSuccess[] = function (Form $form, ArrayHash $values) use ($onSuccess): void {
-			if (!$this->user->isAllowed(Resource::FAMILY->value)) {
-				throw new \Nette\Application\ForbiddenRequestException('Prístup zamietnutý');
-			}
-
-			$onSuccess(new FamilyInfoForm(
-				(int) $values->id,
-				(int) $values->type,
-				(int) $values->partnerId,
-				(int) $values->acquiredByUserId,
-				(int) $values->userId,
-				(int) $values->status,
-				(string) $values->phone,
-				$this->dateService->tryCreateFromUserInput((string) $values->dateStart),
-				$this->dateService->tryCreateFromUserInput((string) $values->dateTo),
-				(int) $values->orderStatus,
-				(int) $values->contractStatus,
-				$this->hasSubmittedControl($form, 'workStatusStaff') ? (int) $values->workStatusStaff : null,
-				$this->hasSubmittedControl($form, 'projectDescription') ? (string) $values->projectDescription : null,
-				$this->hasSubmittedControl($form, 'projectPositions') ? (string) $values->projectPositions : null,
-				$this->hasSubmittedControl($form, 'projectAvailablePositions') ? (string) $values->projectAvailablePositions : null,
-			));
-		};
 
 		return $form;
-	}
-
-	private function hasSubmittedControl(Form $form, string $name): bool
-	{
-		$control = $form->getComponent($name, false);
-		if (!$control instanceof BaseControl) {
-			return false;
-		}
-
-		return $form->getHttpData(NetteForm::DataText, $control->getHtmlName()) !== null;
 	}
 }

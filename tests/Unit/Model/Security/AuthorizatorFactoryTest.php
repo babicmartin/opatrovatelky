@@ -4,7 +4,7 @@ namespace Tests\Unit\Model\Security;
 
 use App\Model\Enum\Acl\Resource;
 use App\Model\Enum\UserRole\UserRole;
-use App\Model\Security\Authorizator\AuthorizatorFactory;
+use App\Model\Security\Authorization\AuthorizatorFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\PHPUnit\TestCase;
 
@@ -43,12 +43,15 @@ final class AuthorizatorFactoryTest extends TestCase
 		'userManagement' => UserRole::CEO,
 		'translation' => UserRole::CEO,
 		'familyManagement' => UserRole::CEO,
+		'familyDelete' => UserRole::CEO,
 		'workerManagement' => UserRole::CEO,
+		'babysitterVideoDelete' => UserRole::CEO,
 		'todoViewAll' => UserRole::CEO,
 		'missingRegistryManageAll' => UserRole::CEO,
 		'change-log' => UserRole::CEO,
 		'login-log' => UserRole::CEO,
 		'partnerFamily' => UserRole::CEO,
+		'userManagementAdmin' => UserRole::ADMIN,
 	];
 
 	/**

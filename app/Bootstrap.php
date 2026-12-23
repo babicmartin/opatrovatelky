@@ -6,7 +6,9 @@ namespace App;
 
 use App\Model\Enum\Settings\Environment;
 use App\Model\Settings\EnvironmentFileLoader;
+use App\Model\Settings\SecretKeyDetector;
 use Nette\Bootstrap\Configurator;
+use Tracy\Debugger;
 
 
 class Bootstrap
@@ -22,17 +24,17 @@ class Bootstrap
 		$configurator = new Configurator;
 		$appDir = dirname(__DIR__);
 
-		$rawEnvironment = self::getEnvironmentValue('APP_ENV') ?? Environment::PRODUCTION->value;
-		$environment = Environment::tryFrom($rawEnvironment) ?? Environment::PRODUCTION;
-		$debugMode = $environment === Environment::DEVELOPMENT;
+		$environment = EnvironmentFileLoader::detectEnvironment(
+			$appDir,
+			self::getEnvironmentValue(EnvironmentFileLoader::EnvironmentKey),
+		);
 
 		self::loadEnvironment($environment);
 
-		//$configurator->setDebugMode('secret@23.75.345.200'); // enable for your remote IP
-        //$configurator->setDebugMode(getenv('APP_DEBUG') === '1');
-        $configurator->setDebugMode($debugMode);
+		$configurator->setDebugMode(self::isDebugMode($environment, PHP_SAPI));
 
-        $configurator->enableTracy($appDir . '/log');
+		$configurator->enableTracy($appDir . '/log');
+		Debugger::getBlueScreen()->scrubber = SecretKeyDetector::isSecret(...);
 		$configurator->setTempDirectory($environment === Environment::TEST ? $appDir . '/temp/test' : $appDir . '/temp');
 
 		$configurator->createRobotLoader()
@@ -41,17 +43,29 @@ class Bootstrap
 
 		$configurator->addConfig($appDir . '/config/includes.neon');
 
-        $configurator->addConfig($appDir . '/config/' . $environment->value . '/database.neon');
-        $configurator->addConfig($appDir . '/config/' . $environment->value . '/setup.neon');
+		$configurator->addConfig($appDir . '/config/' . $environment->value . '/database.neon');
+		$configurator->addConfig($appDir . '/config/' . $environment->value . '/setup.neon');
 
-        $configurator->addDynamicParameters(['env' => $_ENV]);
+		$configurator->addDynamicParameters(['env' => $_ENV]);
 
 		return $configurator;
 	}
 
 	/**
-	 * Načíta env/.env a config/.env.* pre dané prostredie do $_ENV a $_SERVER.
+	 * Vývojový režim ukazuje chyby aj s kódom, preto nestačí samotné `APP_ENV=development`:
+	 * keby sa env/.env z localhostu dostal na server, návštevník zvonka ladenie neuvidí.
+	 */
+	public static function isDebugMode(Environment $environment, string $sapi): bool
+	{
+		return $environment === Environment::DEVELOPMENT
+			&& ($sapi === 'cli' || Configurator::detectDebugMode());
+	}
+
+	/**
+	 * Načíta súbory z env/ pre dané prostredie do $_ENV.
 	 * Ktoré súbory a v akom poradí, určuje EnvironmentFileLoader.
+	 *
+	 * Do $_SERVER sa hodnoty nezapisujú: Tracy ho v chybovej stránke vypisuje celý.
 	 */
 	public static function loadEnvironment(Environment $environment): void
 	{
@@ -61,10 +75,10 @@ class Bootstrap
 			self::OptionalEnvironmentKeys,
 			self::getEnvironmentValue(...),
 		);
+		$values[EnvironmentFileLoader::EnvironmentKey] = $environment->value;
 
 		foreach ($values as $key => $value) {
 			$_ENV[$key] = $value;
-			$_SERVER[$key] = $value;
 		}
 	}
 

@@ -4,7 +4,7 @@ namespace Tests\Smoke;
 
 use App\Model\Enum\Acl\Resource;
 use App\Model\Enum\UserRole\UserRole;
-use App\Model\Security\Authorizator\AuthorizatorFactory;
+use App\Model\Security\Authorization\AuthorizatorFactory;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\PartnerTableMap;
 use Dom\HTMLDocument;

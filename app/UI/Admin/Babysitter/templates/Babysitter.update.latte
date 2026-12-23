@@ -131,7 +131,6 @@
 									<div class="mb10">{label requirements class => 'inputLabel' /}{input requirements}</div>
 									<div class="mb10">{label contactPersonName class => 'inputLabel' /}{input contactPersonName}</div>
 									<div class="mb10">{label contactPersonPhone class => 'inputLabel' /}{input contactPersonPhone}</div>
-									{input save}
 								</div>
 							</div>
 						</div>
@@ -161,7 +160,6 @@
 								<div class="divone">
 									<div class="mb10">{label course class => 'inputLabel' /}{input course}</div>
 									<div class="mb10">{label courseDetail class => 'inputLabel' /}{input courseDetail}</div>
-									{input save}
 								</div>
 							</div>
 						</div>
@@ -236,7 +234,6 @@
 									<div n:if="(int) $babysitter['type'] === 2" class="mb10">{label shoeSize class => 'inputLabel' /}{input shoeSize}</div>
 									<div n:if="(int) $babysitter['type'] === 2" class="mb10">{label germanTaxId class => 'inputLabel' /}{input germanTaxId}</div>
 									<div n:if="(int) $babysitter['type'] === 1" class="mb10">{include checkboxList, control: $form['diseaseIds']}</div>
-									{input save}
 								</div>
 							</div>
 						</div>
@@ -257,7 +254,6 @@
 							<div class="col-xl-6 col-md-12">
 								<div class="divone">
 									<div class="mb10">{include checkboxList, control: $form['preferenceIds']}</div>
-									{input save}
 								</div>
 							</div>
 						</div>
@@ -281,7 +277,6 @@
 					<div class="divone">
 						{form babysitterPdfForm}
 							<div class="mb10">{label profilShowContact class => 'inputLabel' /}{input profilShowContact}</div>
-							{input save}
 						{/form}
 					</div>
 				</div>
@@ -387,7 +382,6 @@
 			<div class="mb10">{label firstContactUserId class => 'inputLabel' /}{input firstContactUserId}</div>
 			<div class="mb10">{label blacklist class => 'inputLabel' /}{input blacklist}</div>
 			<div class="mb10">{label notice class => 'inputLabel' /}{input notice}</div>
-			{input save}
 		{/form}
 	</div>
 {/define}

@@ -3,19 +3,15 @@
 namespace App\UI\Admin\Form\Agency\AgencyUpdate;
 
 use App\Model\Enum\Acl\Resource;
-use App\Model\Form\DTO\Admin\Agency\AgencyUpdate\AgencyUpdateForm;
 use App\Model\Form\Factory\BaseFormFactory;
-use App\Model\Utils\Date\DateService;
 use Nette\Application\UI\Form;
 use Nette\Security\User;
-use Nette\Utils\ArrayHash;
 
 final readonly class AgencyUpdateFormFactory
 {
 	public function __construct(
 		private BaseFormFactory $baseFormFactory,
 		private User $user,
-		private DateService $dateService,
 	) {
 	}
 
@@ -23,21 +19,17 @@ final readonly class AgencyUpdateFormFactory
 	 * @param array<string, mixed> $agency
 	 * @param array<int, string> $countryOptions
 	 * @param array<int, string> $statusOptions
-	 * @param callable(AgencyUpdateForm): void $onSuccess
 	 */
 	public function create(
 		array $agency,
 		array $countryOptions,
 		array $statusOptions,
-		callable $onSuccess,
 	): Form {
 		if (!$this->user->isAllowed(Resource::AGENCY->value)) {
 			throw new \Nette\Application\ForbiddenRequestException('Prístup zamietnutý');
 		}
 
-		$form = $this->baseFormFactory->create();
-		$form->getElementPrototype()->setAttribute('class', 'agency-update-form js-autosave-form');
-		$form->addHidden('id', (string) $agency['id']);
+		$form = $this->baseFormFactory->createAutosave('agency-update-form', (int) $agency['id']);
 		$form->addText('name', 'Názov firmy')
 			->setDefaultValue((string) $agency['name'])
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
@@ -87,33 +79,6 @@ final readonly class AgencyUpdateFormFactory
 		$form->addTextArea('notice', 'Poznámka')
 			->setDefaultValue((string) $agency['notice'])
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control h300');
-		$form->addSubmit('save', 'Uložiť')->setHtmlAttribute('class', 'd-none');
-
-		$form->onSuccess[] = function (Form $form, ArrayHash $values) use ($onSuccess): void {
-			if (!$this->user->isAllowed(Resource::AGENCY->value)) {
-				throw new \Nette\Application\ForbiddenRequestException('Prístup zamietnutý');
-			}
-
-			$onSuccess(new AgencyUpdateForm(
-				(int) $values->id,
-				(string) $values->name,
-				(string) $values->street,
-				(string) $values->streetNumber,
-				(string) $values->psc,
-				(string) $values->city,
-				(int) $values->state,
-				$this->dateService->tryCreateFromUserInput((string) $values->dateStart),
-				(string) $values->personSurname,
-				(string) $values->personName,
-				(string) $values->ico,
-				(string) $values->icDph,
-				(string) $values->web,
-				(string) $values->phone,
-				(string) $values->email,
-				(int) $values->status,
-				(string) $values->notice,
-			));
-		};
 
 		return $form;
 	}

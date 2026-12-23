@@ -182,7 +182,7 @@ Store the hostile value in the fixture (`<script>alert(1)</script>`, `" onmouseo
 
 ## 3. Ledger template
 
-Create `workflow/_active/security-audit/ANALYZA_A_WORKFLOW.md` on the first run. Slovak with diacritics, conclusion first. `coverage.json` beside it belongs to `security-scan.php`; never edit it by hand.
+Create `strategy/cybersecurity/audit.md` on the first run. Slovak with diacritics, conclusion first. The full detail of a finding belongs here, its one short row to `findings.md`. `coverage.json` beside it belongs to `security-scan.php`; never edit it by hand.
 
 Seed „Rozhodnuté“ from the user's standing decisions; ask nothing about them and do not list them as findings.
 

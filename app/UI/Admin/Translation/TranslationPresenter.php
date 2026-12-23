@@ -42,29 +42,8 @@ final class TranslationPresenter extends AdminPresenter
 
 			return $this->translationUpdateFormFactory->create(
 				$translation,
-				$this->translationUpdateFormSucceeded(...),
 			);
 		});
-	}
-
-	/**
-	 * @param array{german:mixed} $data
-	 */
-	private function translationUpdateFormSucceeded(int $id, array $data): void
-	{
-		if (!$this->getUser()->isAllowed(Resource::TRANSLATION->value)) {
-			$this->error('Prístup zamietnutý', 403);
-		}
-
-		$this->tryHandleAutosavePartialRequest();
-		$this->translateRepository->updateGerman($id, $data);
-
-		if ($this->isAjax()) {
-			$this->sendJson(['success' => true]);
-		}
-
-		$this->flashMessage('Preklad bol uložený.', 'success');
-		$this->redirect('this');
 	}
 
 	/**

@@ -2,7 +2,6 @@
 
 namespace Tests\Integration\Repository;
 
-use App\Model\Form\DTO\Admin\Agency\AgencyUpdate\AgencyUpdateForm;
 use App\Model\Repository\AgencyRepository;
 use App\Model\Table\AgencyTableMap;
 use App\Model\Table\FamilyTableMap;
@@ -13,30 +12,20 @@ use Tests\Support\PHPUnit\DatabaseTestCase;
 
 final class AgencyRepositoryTest extends DatabaseTestCase
 {
-	public function testAgencyRepositoryCreatesUpdatesFiltersAndFindsRelatedRows(): void
+	public function testAgencyRepositoryCreatesFiltersAndFindsRelatedRows(): void
 	{
 		$repository = $this->getContainer()->getByType(AgencyRepository::class);
 		$agencyId = $repository->createEmptyAgency();
 
-		$repository->updateFromForm(new AgencyUpdateForm(
-			$agencyId,
-			'Agent 5 agency',
-			'Hlavna',
-			'12',
-			'81101',
-			'Bratislava',
-			2,
-			new \DateTimeImmutable('2026-01-15'),
-			'Kontaktova',
-			'Eva',
-			'12345678',
-			'SK12345678',
-			'example.test',
-			'+421900111222',
-			'<b>agency@example.test</b>',
-			1,
-			'Agency notice',
-		));
+		$this->getDatabase()->table(AgencyTableMap::TABLE_NAME)->wherePrimary($agencyId)->update([
+			AgencyTableMap::COL_NAME => 'Agent 5 agency',
+			AgencyTableMap::COL_STATE => 2,
+			AgencyTableMap::COL_DATE_START => '2026-01-15',
+			AgencyTableMap::COL_WEB => 'example.test',
+			AgencyTableMap::COL_EMAIL => '<b>agency@example.test</b>',
+			AgencyTableMap::COL_STATUS => 1,
+			AgencyTableMap::COL_NOTICE => 'Agency notice',
+		]);
 		TestDatabase::createAgency([
 			AgencyTableMap::COL_NAME => 'Inactive agency',
 			AgencyTableMap::COL_STATE => 2,

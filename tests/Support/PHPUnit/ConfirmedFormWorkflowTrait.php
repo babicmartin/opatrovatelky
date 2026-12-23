@@ -88,7 +88,7 @@ trait ConfirmedFormWorkflowTrait
 		self::assertNotNull($form, 'Missing form ' . $formId);
 		self::assertSame('form', $form->localName);
 		self::assertSame('post', strtolower($form->getAttribute('method') ?? ''));
-		$button = $form->querySelector('input[type="submit"][name="delete"]');
+		$button = $form->querySelector('[type="submit"][name="delete"]');
 		self::assertNotNull($button);
 		self::assertStringContainsString('confirm(', $button->getAttribute('onclick') ?? '');
 		$signal = $form->querySelector('input[type="hidden"][name="_do"]')?->getAttribute('value');

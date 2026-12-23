@@ -10,7 +10,7 @@ CRM application rebuilt from old web. Requires login before access to Admin.
 - **Modules**: Login (authentication) and Admin (main CRM)
 - **DB table for users**: `sany_users` (columns: id, name, second_name, acronym, email, password, permission, color, active, image)
 - **Roles**: ADMIN, CEO, DEALER, DEALER_JUNIOR (in App\Model\Enum\UserRole\UserRole)
-- **ACL**: App\Model\Enum\Acl\Resource, App\Model\Security\Authorizator\AuthorizatorFactory
+- **ACL**: App\Model\Enum\Acl\Resource, App\Model\Security\Authorization\AuthorizatorFactory (role → module), *AccessPolicy in the same directory (rules that depend on the record)
 - **Auth**: App\Model\Security\AdminAuthenticator
 - **Structure**:
   - app/UI/Admin/Control - shared controls

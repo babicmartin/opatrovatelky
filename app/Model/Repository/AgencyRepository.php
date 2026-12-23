@@ -2,7 +2,6 @@
 
 namespace App\Model\Repository;
 
-use App\Model\Form\DTO\Admin\Agency\AgencyUpdate\AgencyUpdateForm;
 use App\Model\Table\AgencyTableMap;
 use App\Model\Table\CountryTableMap;
 use App\Model\Table\FamilyTableMap;
@@ -177,28 +176,6 @@ class AgencyRepository extends BaseRepository
 	public function findStatusSelectOptions(): array
 	{
 		return $this->findSelectOptions(StatusPartnerTableMap::TABLE_NAME, StatusPartnerTableMap::COL_ID, StatusPartnerTableMap::COL_STATUS);
-	}
-
-	public function updateFromForm(AgencyUpdateForm $form): void
-	{
-		$this->update($form->id, [
-			AgencyTableMap::COL_NAME => $form->name,
-			AgencyTableMap::COL_STREET => $form->street,
-			AgencyTableMap::COL_STREET_NUMBER => $form->streetNumber,
-			AgencyTableMap::COL_PSC => $form->psc,
-			AgencyTableMap::COL_CITY => $form->city,
-			AgencyTableMap::COL_STATE => $form->state,
-			AgencyTableMap::COL_DATE_START => $form->dateStart?->format('Y-m-d'),
-			AgencyTableMap::COL_PERSON_SURNAME => $form->personSurname,
-			AgencyTableMap::COL_PERSON_NAME => $form->personName,
-			AgencyTableMap::COL_ICO => $form->ico,
-			AgencyTableMap::COL_IC_DPH => $form->icDph,
-			AgencyTableMap::COL_WEB => $form->web,
-			AgencyTableMap::COL_PHONE => $form->phone,
-			AgencyTableMap::COL_EMAIL => $form->email,
-			AgencyTableMap::COL_STATUS => $form->status,
-			AgencyTableMap::COL_NOTICE => $form->notice,
-		]);
 	}
 
 	/**

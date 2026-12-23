@@ -18,7 +18,7 @@ app/
     Service/     — business logic services
     Repository/  — database repository classes
     Enum/        — enums (roles, ACL resources)
-    Security/    — auth: AdminAuthenticator, Authorizator, ACL
+    Security/    — auth: AdminAuthenticator; Authorization/ = who may do what (AuthorizatorFactory, *AccessPolicy)
   UI/
     Admin/
       Control/   — reusable components (thematic nesting: Control/Theme/ControlName/)
@@ -47,11 +47,14 @@ config/
 - User: root
 - Password: (empty)
 
-**Environment files (`env/.env`, `config/.env.*`):** loaded by `App\Model\Settings\EnvironmentFileLoader`, called from `App\Bootstrap::loadEnvironment()`.
-- Priority, highest first: real environment variable → `env/.env` (this machine, git-ignored, required for development and production) → `config/.env.<environment>` (shared non-secret defaults, committed, optional).
-- The machine file lives in `env/`, outside `config/`, so uploading `config/` to the server never overwrites the server's passwords. `config/.env` is no longer read.
-- Tests (`APP_ENV=test`) read only `config/.env.test` (committed, no real secrets) plus optional git-ignored `config/.env.test.local`. `env/.env` is never read in tests.
-- New key: add it to `config/.env.example`, to `env/.env` on every machine, and to `config/.env.test` if tests need it. A key that may be missing on a machine goes to `Bootstrap::OptionalEnvironmentKeys`.
+**Environment files (all in `env/`):** loaded by `App\Model\Settings\EnvironmentFileLoader`, called from `App\Bootstrap::loadEnvironment()`.
+- Priority, highest first: real environment variable → `env/.env` (this machine, git-ignored, required for development and production). `.env*` files in `config/` are not read.
+- `APP_ENV` in `env/.env` chooses the environment: `development` on localhost, `production` on the server. A missing or unknown value means production; `test` works only as a real environment variable.
+- Database name, user and password come from `env/.env` in development and production alike; host and port stay in `config/<environment>/database.neon`.
+- Git shares only `env/.env.example` (template, no values) and `env/.env.test` (no real secrets); everything else in `env/` is ignored. Never upload `env/` from a computer to the server, it would overwrite the server's passwords.
+- Tests (`APP_ENV=test`) read only `env/.env.test` plus optional git-ignored `env/.env.test.local`. `env/.env` is never read in tests.
+- New key: add it to `env/.env.example`, to `env/.env` on every machine, and to `env/.env.test` if tests need it. A key that may be missing on a machine goes to `Bootstrap::OptionalEnvironmentKeys`. A secret needs a name that `App\Model\Settings\SecretKeyDetector` recognises, otherwise Tracy prints its value into `log/exception-*.html`.
+- Debug mode needs `development` and a request from localhost (`Bootstrap::isDebugMode()`). Values from the files go to `$_ENV` only, never to `$_SERVER`.
 - Never put test-only values or secrets into PHP constants.
 
 **Key Tables:**
@@ -63,8 +66,9 @@ config/
 - User roles: ADMIN, CEO, DEALER, DEALER_JUNIOR (enum: `App\Model\Enum\UserRole\UserRole`)
 - ACL resources: `App\Model\Enum\Acl\Resource`
 - Authenticator: `App\Model\Security\AdminAuthenticator`
-- Authorizator: `App\Model\Security\Authorizator\AuthorizatorFactory`
+- Authorizator: `App\Model\Security\Authorization\AuthorizatorFactory`
 - Role permissions are set only in `AuthorizatorFactory::ROLE_RESOURCES`; the table `sany_pages` drives the menu (name, order, active) and grants nothing, its `url` → resource/presenter mapping is the enum `App\UI\Admin\Control\Layout\Menu\MenuPage`.
+- Where a permission rule belongs: the role alone decides → a `Resource` in `ROLE_RESOURCES`, asked with `isAllowed()`; the record decides too (whose it is, whom it concerns) → `App\Model\Security\Authorization\<Domain>AccessPolicy` (`TodoAccessPolicy`, `UserAccessPolicy`, `MissingRegistryAccessPolicy`). Never `isInRole()` in a presenter or control. No policy that only wraps one `isAllowed()`.
 
 ## Control & Component Conventions
 
@@ -117,7 +121,7 @@ Every change to a file, service, method, presenter, control or form is checked f
 
 An existing hole found outside the scope of the task is reported to the user with the file and line; it is not silently rewritten at scale.
 
-**Audit of existing code:** `/security-fix <folder|file|Class::method|URL|module|topic|next|status>` (skill in `.claude/skills/security-fix/`). It inventories the entry points, attacks each one, fixes with a proving test and keeps the ledger in `workflow/_active/security-audit/`.
+**Audit of existing code:** `/security-fix <folder|file|Class::method|URL|module|topic|next|status>` (skill in `.claude/skills/security-fix/`). It inventories the entry points, attacks each one, fixes with a proving test and keeps the ledger in `strategy/cybersecurity/`.
 
 ## Architecture: SOLID, DRY, Refactoring
 
@@ -212,6 +216,6 @@ The old CRM lives at `C:\wamp64\www\monika\opatrovatelky\old` (simple MVC with `
 
 - `config/parameter.neon` → StorageDirProvider for path constants
 - `app/Model/Security/AdminAuthenticator.php` → login logic
-- `app/Model/Security/Authorizator/AuthorizatorFactory.php` → ACL/permissions
+- `app/Model/Security/Authorization/` → ACL/permissions: `AuthorizatorFactory.php` (role → module or action), `*AccessPolicy.php` (rules that depend on the record)
 - `.claude/memory/` → detailed project documentation
 - `GEMINI.md` → overview of these same instructions (shorter version)

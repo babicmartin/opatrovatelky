@@ -132,6 +132,26 @@ final class PhotoRenderSmokeTest extends DatabaseTestCase
 		self::assertContains(self::Placeholder, $sources);
 	}
 
+	/** Old photos of babysitters and of users have the same names: babysitter 2 and user 2 are both `2.jpg`. */
+	public function testBabysitterNeverGetsThePhotoOfAUserWithTheSameFileName(): void
+	{
+		$this->createImage(self::UserDir, $this->legacyImage);
+		$photo = '/' . self::LegacyDir . '/' . $this->legacyImage;
+		$userPhoto = '/' . self::UserDir . '/' . $this->legacyImage;
+		$id = $this->createPerson('Rovnaka', $this->legacyImage);
+		$this->createPerson('Pracovnicka', $this->legacyImage, 2);
+		$this->loginAs(UserRole::ADMIN);
+
+		$detail = $this->imageSources($this->renderPresenter('Admin:Babysitter', ['action' => 'update', 'id' => $id]));
+		self::assertContains($photo, $detail);
+		self::assertNotContains($userPhoto, $detail);
+		self::assertSame($photo, $this->rowPhoto($this->renderPresenter('Admin:Babysitter'), 'Rovnaka'));
+		self::assertSame($photo, $this->rowPhoto($this->renderPresenter('Admin:Worker'), 'Pracovnicka'));
+		$search = $this->dispatchSearch('search-search', SearchRepository::TYPE_BABYSITTER, 'Rovnaka');
+		self::assertIsString($search['html']);
+		self::assertSame($photo, $this->rowPhoto($search['html'], 'Rovnaka'));
+	}
+
 	public function testUserManagementAndLayoutRenderTheAvatar(): void
 	{
 		$withAvatar = TestDatabase::createUser([

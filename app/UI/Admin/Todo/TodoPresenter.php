@@ -5,6 +5,7 @@ namespace App\UI\Admin\Todo;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Form\DTO\Admin\Todo\TodoUpdate\TodoUpdateForm;
 use App\Model\Repository\TodoClientRepository;
+use App\Model\Security\Authorization\TodoAccessPolicy;
 use App\Model\Service\Audit\ChangeAuditLogger;
 use App\Model\Table\TodoClientTableMap;
 use App\UI\Admin\AdminPresenter;
@@ -27,6 +28,7 @@ class TodoPresenter extends AdminPresenter
 		private readonly TodoClientRepository $todoClientRepository,
 		private readonly TodoUpdateFormFactory $todoUpdateFormFactory,
 		private readonly ChangeAuditLogger $changeAuditLogger,
+		private readonly TodoAccessPolicy $policy,
 	) {
 		parent::__construct();
 	}
@@ -40,19 +42,19 @@ class TodoPresenter extends AdminPresenter
 	{
 		$this->template->page = $page;
 		$this->template->status = $status;
-		$this->template->canManage = $this->getUser()->isAllowed(Resource::TODO->value);
+		$this->template->canManage = $this->policy->canManage();
 	}
 
 	public function actionClosed(?int $page = null, ?int $status = null): void
 	{
 		$this->template->page = $page;
 		$this->template->status = $status;
-		$this->template->canManage = $this->getUser()->isAllowed(Resource::TODO->value);
+		$this->template->canManage = $this->policy->canManage();
 	}
 
 	public function actionUpdate(int $id): void
 	{
-		if (!$this->getUser()->isAllowed(Resource::TODO->value)) {
+		if (!$this->policy->canManage()) {
 			$this->error('Prístup zamietnutý', 403);
 		}
 
@@ -93,7 +95,7 @@ class TodoPresenter extends AdminPresenter
 
 	protected function createComponentCreateTodoForm(): Form
 	{
-		if (!$this->getUser()->isAllowed(Resource::TODO->value)) {
+		if (!$this->policy->canManage()) {
 			$this->error('Prístup zamietnutý', 403);
 		}
 
@@ -127,12 +129,11 @@ class TodoPresenter extends AdminPresenter
 
 	private function createTodoFormSucceeded(Form $form): void
 	{
-		if (!$this->getUser()->isAllowed(Resource::TODO->value)) {
+		if (!$this->policy->canManage()) {
 			$this->error('Prístup zamietnutý', 403);
 		}
 
-		$createdBy = $this->getUser()->isLoggedIn() ? (int) $this->getUser()->getId() : 0;
-		$id = $this->todoClientRepository->createEmptyTodo($createdBy);
+		$id = $this->todoClientRepository->createEmptyTodo($this->policy->getCurrentUserId() ?? 0);
 		$this->changeAuditLogger->logCreated('todo.update', TodoClientTableMap::TABLE_NAME, $id, 'Úloha');
 		$this->redirect('update', $id);
 	}
@@ -166,13 +167,10 @@ class TodoPresenter extends AdminPresenter
 	 */
 	private function getAllowedTodo(int $id): ?array
 	{
-		$user = $this->getUser();
-		$userId = $user->isLoggedIn() ? (int) $user->getId() : null;
-
 		return $this->todoClientRepository->findUpdateRowForUser(
 			$id,
-			$userId,
-			$user->isAllowed(Resource::TODO_VIEW_ALL->value),
+			$this->policy->getCurrentUserId(),
+			$this->policy->canViewAll(),
 		);
 	}
 }

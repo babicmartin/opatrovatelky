@@ -5,21 +5,23 @@ namespace App\UI\Admin\Control\Babysitter\BabysitterVideos;
 use App\Model\DataProvider\Directory\DirectoryProvider;
 use App\Model\DataProvider\Directory\StorageDirProvider;
 use App\Model\Enum\Acl\Resource;
-use App\Model\Enum\UserRole\UserRole;
 use App\Model\Form\Factory\BaseFormFactory;
 use App\Model\Repository\BabysitterVideoRepository;
 use App\Model\Repository\ChangeLogRepository;
 use App\Model\Service\Video\VideoMetadataReader;
 use App\Model\Table\BabysitterVideoTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
+use App\UI\Admin\Form\ConfirmedDeleteFormFactory;
 use App\UI\Admin\Response\InlineVideoResponse;
 use Nette\Application\Responses\FileResponse;
 use Nette\Application\UI\Control;
 use Nette\Application\UI\Form;
+use Nette\Application\UI\Multiplier;
 use Nette\Forms\Controls\UploadControl;
 use Nette\Forms\Helpers;
 use Nette\Http\FileUpload;
 use Nette\Http\IRequest;
+use Nette\IOException;
 use Nette\Security\User;
 use Nette\Utils\ArrayHash;
 use Nette\Utils\FileSystem;
@@ -47,6 +49,7 @@ class BabysitterVideosControl extends Control
 		private readonly LoggerInterface $logger,
 		private readonly IRequest $httpRequest,
 		private readonly ChangeLogRepository $changeLogRepository,
+		private readonly ConfirmedDeleteFormFactory $confirmedDeleteFormFactory,
 	) {
 	}
 
@@ -102,19 +105,24 @@ class BabysitterVideosControl extends Control
 		$this->getPresenter()->sendResponse(new FileResponse($path, (string) $video['originalName'], (string) $video['mimeType']));
 	}
 
-	public function handleDelete(int $id): void
+	/**
+	 * Deleting is a submitted form, not a link: an address that deletes can be pasted, linked or prefetched.
+	 *
+	 * @return Multiplier<Form>
+	 */
+	protected function createComponentDeleteForm(): Multiplier
 	{
 		$this->assertCanDelete();
 
-		$video = $this->findVideoOrError($id);
-		$path = $this->getVideoPath($video);
-		$this->videoRepository->softDelete($id, (int) $this->user->getId());
-		$this->logVideoChange('deleted', $video);
-		if (is_file($path)) {
-			FileSystem::delete($path);
-		}
+		return new Multiplier(function (string $id): Form {
+			$video = $this->findVideoOrError((int) $id);
 
-		$this->redirect('this');
+			return $this->confirmedDeleteFormFactory->create('Video sa vymaže natrvalo a nedá sa obnoviť. Pokračovať?', function () use ($video): void {
+				$this->assertCanDelete();
+				$this->deleteVideo($video);
+				$this->redirect('this');
+			});
+		});
 	}
 
 	protected function createComponentUploadForm(): Form
@@ -288,6 +296,34 @@ class BabysitterVideosControl extends Control
 		return $video;
 	}
 
+	/**
+	 * The file is deleted for good, only the row and the change log remain. The file goes first: when it cannot
+	 * be deleted, the video stays in the list and deleting can be repeated, otherwise the file would stay on the
+	 * disk without anybody knowing.
+	 *
+	 * @param array<string, mixed> $video
+	 */
+	private function deleteVideo(array $video): void
+	{
+		$path = $this->getVideoPath($video);
+		if (is_file($path)) {
+			try {
+				FileSystem::delete($path);
+			} catch (IOException $e) {
+				$this->logger->error('Babysitter video file could not be deleted.', [
+					'babysitterId' => $this->babysitterId,
+					'videoId' => (int) $video['id'],
+					'exceptionMessage' => $e->getMessage(),
+				]);
+				$this->getPresenter()->flashMessage('Video sa nepodarilo vymazať. Skúste to znova.', 'danger');
+				return;
+			}
+		}
+
+		$this->videoRepository->softDelete((int) $video['id'], (int) $this->user->getId());
+		$this->logVideoChange('deleted', $video);
+	}
+
 	private function assertCanManage(): void
 	{
 		if (!$this->user->isAllowed(Resource::BABYSITTER->value)) {
@@ -305,7 +341,7 @@ class BabysitterVideosControl extends Control
 
 	private function canDeleteVideos(): bool
 	{
-		return $this->user->isInRole(UserRole::CEO->value) || $this->user->isInRole(UserRole::ADMIN->value);
+		return $this->user->isAllowed(Resource::BABYSITTER_VIDEO_DELETE->value);
 	}
 
 	/**

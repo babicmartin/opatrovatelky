@@ -9,7 +9,7 @@
 - Auth table: `sany_users`
 - Roles: `App\Model\Enum\UserRole\UserRole`
 - ACL resource enum: `App\Model\Enum\Acl\Resource`
-- Authorizer: `App\Model\Security\Authorizator\AuthorizatorFactory`
+- Authorizer: `App\Model\Security\Authorization\AuthorizatorFactory`
 
 ## Layout
 

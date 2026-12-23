@@ -2,10 +2,6 @@
 
 namespace App\Model\Repository;
 
-use App\Model\Form\DTO\Admin\Family\FamilyAddress\FamilyAddressForm;
-use App\Model\Form\DTO\Admin\Family\FamilyInfo\FamilyInfoForm;
-use App\Model\Form\DTO\Admin\Family\FamilyProjectInfo\FamilyProjectInfoForm;
-use App\Model\Form\DTO\Admin\Family\FamilyShortInfo\FamilyShortInfoForm;
 use App\Model\Table\CountryTableMap;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\PartnerTableMap;
@@ -133,95 +129,6 @@ class FamilyRepository extends BaseRepository
 		$this->update($id, [
 			FamilyTableMap::COL_CLIENT_NUMBER => $clientNumber,
 		]);
-	}
-
-	public function updateInfoFromForm(FamilyInfoForm $form): void
-	{
-		$data = [
-			FamilyTableMap::COL_TYPE => $form->type,
-			FamilyTableMap::COL_PARTNER_ID => $form->partnerId,
-			FamilyTableMap::COL_ACQUIRED_BY_USER_ID => $form->acquiredByUserId,
-			FamilyTableMap::COL_USER_ID => $form->userId,
-			FamilyTableMap::COL_STATUS => $form->status,
-			FamilyTableMap::COL_PHONE => $form->phone,
-			FamilyTableMap::COL_DATE_START => $form->dateStart?->format('Y-m-d'),
-			FamilyTableMap::COL_DATE_TO => $form->dateTo?->format('Y-m-d'),
-			FamilyTableMap::COL_ORDER_STATUS => $form->orderStatus,
-			FamilyTableMap::COL_CONTRACT_STATUS => $form->contractStatus,
-		];
-
-		if ($form->workStatusStaff !== null) {
-			$data[FamilyTableMap::COL_WORK_STATUS_STAFF] = $form->workStatusStaff;
-		}
-
-		if ($form->projectDescription !== null) {
-			$data[FamilyTableMap::COL_PROJECT_DESCRIPTION] = $form->projectDescription;
-		}
-
-		if ($form->projectPositions !== null) {
-			$data[FamilyTableMap::COL_PROJECT_POSITIONS] = $form->projectPositions;
-		}
-
-		if ($form->projectAvailablePositions !== null) {
-			$data[FamilyTableMap::COL_PROJECT_AVAILABLE_POSITIONS] = $form->projectAvailablePositions;
-		}
-
-		$this->update($form->id, $data);
-	}
-
-	public function updateProjectInfoFromForm(FamilyProjectInfoForm $form): void
-	{
-		$this->update($form->id, [
-			FamilyTableMap::COL_PROJECT_DESCRIPTION => $form->projectDescription,
-			FamilyTableMap::COL_PROJECT_POSITIONS => $form->projectPositions,
-			FamilyTableMap::COL_PROJECT_AVAILABLE_POSITIONS => $form->projectAvailablePositions,
-		]);
-	}
-
-	public function updateAddressFromForm(FamilyAddressForm $form): void
-	{
-		$data = [
-			FamilyTableMap::COL_NAME => $form->name,
-			FamilyTableMap::COL_SURNAME => $form->surname,
-			FamilyTableMap::COL_STREET => $form->street,
-			FamilyTableMap::COL_STREET_NUMBER => $form->streetNumber,
-			FamilyTableMap::COL_PSC => $form->psc,
-			FamilyTableMap::COL_CITY => $form->city,
-			FamilyTableMap::COL_BILLING => $form->billing,
-			FamilyTableMap::COL_NOTICE => $form->notice,
-			FamilyTableMap::COL_PERSON_SURNAME => $form->personSurname,
-			FamilyTableMap::COL_PERSON_NAME => $form->personName,
-			FamilyTableMap::COL_PERSON_PHONE => $form->personPhone,
-			FamilyTableMap::COL_PERSON_EMAIL => $form->personEmail,
-			FamilyTableMap::COL_PATIENT_PHONE => $form->patientPhone,
-		];
-
-		if ($form->companyName !== null) {
-			$data[FamilyTableMap::COL_COMPANY_NAME] = $form->companyName;
-		}
-
-		if ($form->employer !== null) {
-			$data[FamilyTableMap::COL_EMPLOYER] = $form->employer;
-		}
-
-		if ($form->accommodationAddress !== null) {
-			$data[FamilyTableMap::COL_ACCOMMODATION_ADDRESS] = $form->accommodationAddress;
-		}
-
-		$this->update($form->id, $data);
-	}
-
-	public function updateShortInfoFromForm(FamilyShortInfoForm $form): void
-	{
-		$data = [
-			FamilyTableMap::COL_STATE => $form->state,
-		];
-
-		if ($form->deProjectNumber !== null) {
-			$data[FamilyTableMap::COL_DE_PROJECT_NUMBER] = $form->deProjectNumber;
-		}
-
-		$this->update($form->id, $data);
 	}
 
 	public function createTurnusForFamily(int $familyId, int $userId): int
@@ -938,5 +845,4 @@ class FamilyRepository extends BaseRepository
 	{
 		return trim((string) $row->{UserTableMap::COL_SECOND_NAME} . ' ' . (string) $row->{UserTableMap::COL_NAME});
 	}
-
 }

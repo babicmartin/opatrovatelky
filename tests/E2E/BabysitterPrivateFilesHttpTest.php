@@ -4,15 +4,18 @@ namespace Tests\E2E;
 
 use App\Model\DataProvider\Directory\DirectoryProvider;
 use App\Model\DataProvider\Directory\StorageDirProvider;
+use App\Model\Enum\UserRole\UserRole;
 use App\Model\Repository\BabysitterVideoRepository;
 use App\Model\Table\BabysitterVideoTableMap;
 use App\Model\Table\ChangeLogTableMap;
 use App\Model\Table\FileTableMap;
+use App\Model\Table\UserTableMap;
 use Dom\HTMLDocument;
 use GuzzleHttp\Psr7\Message;
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ResponseInterface;
+use Symfony\Component\Process\Process;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\Fixture\BabysitterPrivateFiles;
 use Tests\Support\Http\TestWebClient;
@@ -101,11 +104,10 @@ final class BabysitterPrivateFilesHttpTest extends DatabaseTestCase
 	public static function privateFileActions(): array
 	{
 		return [
-			// Deleting a document is a form; its foreign-record case is in DocumentSecurityHttpTest.
+			// Deleting is a form: a foreign document is in DocumentSecurityHttpTest, a foreign video in the test below.
 			'document download' => ['documents', 'babysitterDocuments-download'],
 			'video download' => ['video', 'babysitterVideos-download'],
 			'video playback' => ['video', 'babysitterVideos-play'],
-			'video delete' => ['video', 'babysitterVideos-delete'],
 		];
 	}
 
@@ -140,6 +142,31 @@ final class BabysitterPrivateFilesHttpTest extends DatabaseTestCase
 	}
 
 
+	public function testVideoIsDeletedOnlyByItsOwnForm(): void
+	{
+		$card = $this->first;
+		$other = $this->second;
+		$cardBefore = $this->readFileState($card);
+		$otherBefore = $this->readFileState($other);
+		$logs = $this->getDatabase()->table(ChangeLogTableMap::TABLE_NAME);
+		$auditCount = $logs->count('*');
+		$page = $card->getPagePath() . '?tab=video';
+
+		// An address that deletes can be pasted, linked or prefetched; deleting needs a submitted form.
+		self::assertStringNotContainsString('do=babysitterVideos-delete', $this->openTab($card, 'video'));
+		$link = $this->web->get($page . '&do=babysitterVideos-delete&babysitterVideos-id=' . $card->videoId);
+		self::assertSame(403, $link->getStatusCode());
+
+		$submit = static fn(int $videoId): array => ['_do' => 'babysitterVideos-deleteForm-' . $videoId . '-submit', 'delete' => ''];
+		self::assertSame(404, $this->web->post($page, $submit($other->videoId))->getStatusCode());
+		self::assertSame(403, $this->web->post($page, $submit($card->videoId) + ['_token_' => 'invalid'])->getStatusCode());
+
+		self::assertSame($cardBefore, $this->readFileState($card));
+		self::assertSame($otherBefore, $this->readFileState($other));
+		self::assertSame($auditCount, $logs->count('*'));
+	}
+
+
 	public function testDeletingOwnFilesPreservesTheOtherCard(): void
 	{
 		$card = $this->first;
@@ -155,8 +182,8 @@ final class BabysitterPrivateFilesHttpTest extends DatabaseTestCase
 		self::assertSame($auditCount + 1, $logs->count('*'));
 		self::assertSame($otherBefore, $this->readFileState($this->second));
 
-		$link = $this->getLink($this->openTab($card, 'video'), 'babysitterVideos-delete');
-		self::assertSame(302, $this->web->get($link)->getStatusCode());
+		$deleted = $this->web->submitForm($card->getPagePath() . '?tab=video', 'frm-babysitterVideos-deleteForm-' . $card->videoId);
+		self::assertSame(303, $deleted->getStatusCode());
 		$video = $this->getDatabase()->table(BabysitterVideoTableMap::TABLE_NAME)->get($card->videoId);
 		self::assertNotNull($video);
 		self::assertSame(0, (int) $video[BabysitterVideoTableMap::COL_ACTIVE]);
@@ -166,6 +193,96 @@ final class BabysitterPrivateFilesHttpTest extends DatabaseTestCase
 		self::assertFileDoesNotExist($card->videoPath);
 		self::assertSame($auditCount + 2, $logs->count('*'));
 		self::assertSame($otherBefore, $this->readFileState($this->second));
+	}
+
+
+	/** A file left on the disk without anybody knowing would break the promise that the recording is gone. */
+	public function testVideoStaysInTheListWhenItsFileCannotBeDeleted(): void
+	{
+		$card = $this->first;
+		$row = $this->readRawRow(BabysitterVideoTableMap::TABLE_NAME, $card->videoId);
+		$auditCount = $this->getDatabase()->table(ChangeLogTableMap::TABLE_NAME)->count('*');
+		$page = $card->getPagePath() . '?tab=video';
+		$formId = 'frm-babysitterVideos-deleteForm-' . $card->videoId;
+
+		$this->protectFromDeleting($card->videoPath, true);
+		try {
+			$response = $this->web->submitForm($page, $formId);
+		} finally {
+			$this->protectFromDeleting($card->videoPath, false);
+		}
+
+		self::assertSame(303, $response->getStatusCode());
+		$html = (string) $this->web->get($response->getHeaderLine('Location'))->getBody();
+		self::assertStringContainsString('Video sa nepodarilo vymazať.', $html);
+		self::assertStringContainsString($card->videoName, $html);
+		self::assertStringEqualsFile($card->videoPath, $card->videoContents);
+		self::assertSame($row, $this->readRawRow(BabysitterVideoTableMap::TABLE_NAME, $card->videoId));
+		self::assertSame($auditCount, $this->getDatabase()->table(ChangeLogTableMap::TABLE_NAME)->count('*'));
+
+		self::assertSame(303, $this->web->submitForm($page, $formId)->getStatusCode());
+		clearstatcache(true, $card->videoPath);
+		self::assertFileDoesNotExist($card->videoPath);
+		self::assertSame($auditCount + 1, $this->getDatabase()->table(ChangeLogTableMap::TABLE_NAME)->count('*'));
+	}
+
+
+	/** @return array<string, array{UserRole, bool}> */
+	public static function videoDeletingRoles(): array
+	{
+		return [
+			'junior' => [UserRole::DEALER_JUNIOR, false],
+			'manager' => [UserRole::DEALER, false],
+			'CEO' => [UserRole::CEO, true],
+		];
+	}
+
+
+	#[DataProvider('videoDeletingRoles')]
+	public function testVideoIsDeletedOnlyByARoleWithTheRight(UserRole $role, bool $allowed): void
+	{
+		$card = $this->first;
+		$formId = 'babysitterVideos-deleteForm-' . $card->videoId;
+		$before = $this->readFileState($card);
+		$auditCount = $this->getDatabase()->table(ChangeLogTableMap::TABLE_NAME)->count('*');
+		TestDatabase::createUser([
+			UserTableMap::COL_EMAIL => 'video.role@example.test',
+			UserTableMap::COL_PERMISSION => $role->getPermissionId(),
+		]);
+		$this->web->stop();
+		$this->web = new TestWebClient();
+		self::assertSame(303, $this->web->login('video.role@example.test', 'secret123!')->getStatusCode());
+
+		$page = $this->openTab($card, 'video');
+		self::assertStringContainsString($card->videoName, $page);
+		self::assertSame($allowed, str_contains($page, 'id="frm-' . $formId . '"'));
+		$response = $allowed
+			? $this->web->submitForm($card->getPagePath() . '?tab=video', 'frm-' . $formId)
+			: $this->web->post($card->getPagePath() . '?tab=video', ['_do' => $formId . '-submit', 'delete' => '']);
+		self::assertSame($allowed ? 303 : 403, $response->getStatusCode());
+
+		clearstatcache(true, $card->videoPath);
+		if ($allowed) {
+			self::assertFileDoesNotExist($card->videoPath);
+			self::assertSame($auditCount + 1, $this->getDatabase()->table(ChangeLogTableMap::TABLE_NAME)->count('*'));
+		} else {
+			self::assertSame($before, $this->readFileState($card));
+			self::assertSame($auditCount, $this->getDatabase()->table(ChangeLogTableMap::TABLE_NAME)->count('*'));
+		}
+	}
+
+
+	private function protectFromDeleting(string $path, bool $protect): void
+	{
+		if (PHP_OS_FAMILY !== 'Windows') {
+			self::assertTrue(chmod(dirname($path), $protect ? 0555 : 0777));
+			return;
+		}
+
+		// DE: delete the file itself, DC: delete a file of the folder; *S-1-1-0 is Everyone in every language
+		foreach ([$path => '(DE)', dirname($path) => '(DC)'] as $target => $right) {
+			(new Process(['icacls', str_replace('/', '\\', $target), ...($protect ? ['/deny', '*S-1-1-0:' . $right] : ['/remove:d', '*S-1-1-0'])]))->mustRun();
+		}
 	}
 
 

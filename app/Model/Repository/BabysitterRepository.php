@@ -2,12 +2,6 @@
 
 namespace App\Model\Repository;
 
-use App\Model\Form\DTO\Admin\Babysitter\BabysitterAddress\BabysitterAddressForm;
-use App\Model\Form\DTO\Admin\Babysitter\BabysitterEducation\BabysitterEducationForm;
-use App\Model\Form\DTO\Admin\Babysitter\BabysitterMain\BabysitterMainForm;
-use App\Model\Form\DTO\Admin\Babysitter\BabysitterPdf\BabysitterPdfForm;
-use App\Model\Form\DTO\Admin\Babysitter\BabysitterProfile\BabysitterProfileForm;
-use App\Model\Form\DTO\Admin\Babysitter\BabysitterWorkProfile\BabysitterWorkProfileForm;
 use App\Model\Table\AgencyTableMap;
 use App\Model\Table\BabysitterDiseaseTableMap;
 use App\Model\Table\BabysitterPositionPreferenceTableMap;
@@ -503,11 +497,16 @@ class BabysitterRepository extends BaseRepository
 	}
 
 	/**
+	 * Without "---": a card with no type is in neither the list of babysitters nor the list of workers.
+	 *
 	 * @return array<int, string>
 	 */
 	public function findTypeSelectOptions(): array
 	{
-		return $this->findSelectOptions(SelectWorkRoleTableMap::TABLE_NAME, SelectWorkRoleTableMap::COL_ID, SelectWorkRoleTableMap::COL_SLOVAK);
+		$options = $this->findSelectOptions(SelectWorkRoleTableMap::TABLE_NAME, SelectWorkRoleTableMap::COL_ID, SelectWorkRoleTableMap::COL_SLOVAK);
+		unset($options[0]);
+
+		return $options;
 	}
 
 	/**
@@ -663,108 +662,11 @@ class BabysitterRepository extends BaseRepository
 		return $this->findJunctionIds(BabysitterPositionPreferenceTableMap::TABLE_NAME, BabysitterPositionPreferenceTableMap::COL_BABYSITTER_ID, BabysitterPositionPreferenceTableMap::COL_WORK_POSITION_ID, $babysitterId);
 	}
 
-	public function updateMainFromForm(BabysitterMainForm $form): void
-	{
-		$this->update($form->id, [
-			OpatrovatelkaTableMap::COL_TYPE => $form->type,
-			OpatrovatelkaTableMap::COL_AGENCY_ID => $form->agencyId,
-			OpatrovatelkaTableMap::COL_WORKING_STATUS => $form->workingStatus,
-			OpatrovatelkaTableMap::COL_STATUS => $form->status,
-			OpatrovatelkaTableMap::COL_FIRST_CONTACT_USER_ID => $form->firstContactUserId,
-			OpatrovatelkaTableMap::COL_BLACKLIST => $form->blacklist,
-			OpatrovatelkaTableMap::COL_NOTICE => $form->notice,
-		]);
-	}
-
-	public function updateAddressFromForm(BabysitterAddressForm $form): void
-	{
-		$this->update($form->id, [
-			OpatrovatelkaTableMap::COL_NAME => $form->name,
-			OpatrovatelkaTableMap::COL_SURNAME => $form->surname,
-			OpatrovatelkaTableMap::COL_BIRTHDAY => $form->birthday?->format('Y-m-d'),
-			OpatrovatelkaTableMap::COL_POHLAVIE => $form->pohlavie,
-			OpatrovatelkaTableMap::COL_COUNTRY => $form->country,
-			OpatrovatelkaTableMap::COL_CITY => $form->city,
-			OpatrovatelkaTableMap::COL_STREET => $form->street,
-			OpatrovatelkaTableMap::COL_POSTAL_CODE => $form->postalCode,
-			OpatrovatelkaTableMap::COL_PHONE => $form->phone,
-			OpatrovatelkaTableMap::COL_PHONE2 => $form->phone2,
-			OpatrovatelkaTableMap::COL_EMAIL => $form->email,
-			OpatrovatelkaTableMap::COL_HEIGHT => $form->height,
-			OpatrovatelkaTableMap::COL_WEIGHT => $form->weight,
-			OpatrovatelkaTableMap::COL_ABOUT => $form->about,
-			OpatrovatelkaTableMap::COL_REQUIREMENTS => $form->requirements,
-			OpatrovatelkaTableMap::COL_CONTACT_PERSON_NAME => $form->contactPersonName,
-			OpatrovatelkaTableMap::COL_CONTACT_PERSON_PHONE => $form->contactPersonPhone,
-		]);
-	}
-
-	public function updateEducationFromForm(BabysitterEducationForm $form): void
-	{
-		$this->update($form->id, [
-			OpatrovatelkaTableMap::COL_EDUCATION => $form->education,
-			OpatrovatelkaTableMap::COL_DRIVING_LICENCE => $form->drivingLicence,
-			OpatrovatelkaTableMap::COL_READY_DRIVE => $form->readyDrive,
-			OpatrovatelkaTableMap::COL_LANGUAGE_SKILLS => $form->languageSkills,
-			OpatrovatelkaTableMap::COL_LANGUAGE_SKILLS_OTHER => $form->languageSkillsOther,
-			OpatrovatelkaTableMap::COL_COURSE => $form->course,
-			OpatrovatelkaTableMap::COL_COURSE_DETAIL => $form->courseDetail,
-		]);
-	}
-
-	public function updateProfileFromForm(BabysitterProfileForm $form): void
-	{
-		$data = [
-			OpatrovatelkaTableMap::COL_SMOKER => $form->smoker,
-			OpatrovatelkaTableMap::COL_ALLERGY => $form->allergy,
-			OpatrovatelkaTableMap::COL_ALLERGY_DETAIL => $form->allergyDetail,
-			OpatrovatelkaTableMap::COL_HOW_LONG_WORK => $form->howLongWork,
-			OpatrovatelkaTableMap::COL_HOW_LONG_WORK_GERMAN => $form->howLongWorkGerman,
-			OpatrovatelkaTableMap::COL_TIME_SCALE => $form->timeScale,
-			OpatrovatelkaTableMap::COL_WORK_PLACE => $form->workPlace,
-			OpatrovatelkaTableMap::COL_WORK_DESCRIPTION => $form->workDescription,
-			OpatrovatelkaTableMap::COL_GENERAL_ACTIVITIES => $form->generalActivities,
-			OpatrovatelkaTableMap::COL_RATING_AGENCY => $form->ratingAgency,
-		];
-
-		if ($form->type === self::TYPE_BABYSITTER) {
-			$data[OpatrovatelkaTableMap::COL_DAILY_CARE] = $form->dailyCare;
-			$data[OpatrovatelkaTableMap::COL_HOURLY_CARE] = $form->hourlyCare;
-		}
-
-		if ($form->type === self::TYPE_WORKER) {
-			$data[OpatrovatelkaTableMap::COL_ACCOMMODATION_TYPE] = $form->accommodationType;
-			$data[OpatrovatelkaTableMap::COL_JOB_POSITION_INTEREST] = $form->jobPositionInterest;
-			$data[OpatrovatelkaTableMap::COL_WORK_SHOES] = $form->workShoes;
-			$data[OpatrovatelkaTableMap::COL_SHOE_SIZE] = $form->shoeSize;
-			$data[OpatrovatelkaTableMap::COL_GERMAN_TAX_ID] = $form->germanTaxId;
-		}
-
-		$this->update($form->id, $data);
-
-		if ($form->type === self::TYPE_BABYSITTER) {
-			$this->replaceJunctionIds(BabysitterDiseaseTableMap::TABLE_NAME, BabysitterDiseaseTableMap::COL_BABYSITTER_ID, BabysitterDiseaseTableMap::COL_DISEASE_ID, $form->id, $form->diseaseIds);
-		}
-	}
-
-	public function updatePdfFromForm(BabysitterPdfForm $form): void
-	{
-		$this->update($form->id, [
-			OpatrovatelkaTableMap::COL_PROFIL_SHOW_CONTACT => $form->profilShowContact,
-		]);
-	}
-
 	public function updateImage(int $id, string $image): void
 	{
 		$this->update($id, [
 			OpatrovatelkaTableMap::COL_IMAGE => $image,
 		]);
-	}
-
-	public function updateWorkProfileFromForm(BabysitterWorkProfileForm $form): void
-	{
-		$this->replaceJunctionIds(BabysitterQualificationTableMap::TABLE_NAME, BabysitterQualificationTableMap::COL_BABYSITTER_ID, BabysitterQualificationTableMap::COL_WORK_POSITION_ID, $form->id, $form->qualificationIds);
-		$this->replaceJunctionIds(BabysitterPositionPreferenceTableMap::TABLE_NAME, BabysitterPositionPreferenceTableMap::COL_BABYSITTER_ID, BabysitterPositionPreferenceTableMap::COL_WORK_POSITION_ID, $form->id, $form->preferenceIds);
 	}
 
 	public function createTurnusForBabysitter(int $babysitterId, int $userId): int
@@ -878,20 +780,4 @@ class BabysitterRepository extends BaseRepository
 
 		return array_values(array_map(static fn ($row): int => (int) $row->{$valueColumn}, $rows));
 	}
-
-	/**
-	 * @param list<int> $ids
-	 */
-	private function replaceJunctionIds(string $table, string $ownerColumn, string $valueColumn, int $ownerId, array $ids): void
-	{
-		$this->database->table($table)->where($ownerColumn, $ownerId)->delete();
-
-		foreach (array_values(array_unique(array_filter($ids, static fn (int $id): bool => $id > 0))) as $id) {
-			$this->database->table($table)->insert([
-				$ownerColumn => $ownerId,
-				$valueColumn => $id,
-			]);
-		}
-	}
-
 }

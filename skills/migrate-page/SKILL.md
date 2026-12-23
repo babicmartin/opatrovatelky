@@ -103,7 +103,7 @@ Location: `app/UI/Admin/Form/{Domain}/{FormName}/`
 
 ### ACL
 - Add case to `app/Model/Enum/Acl/Resource.php` if new resource needed
-- Update `app/Model/Security/Authorizator/AuthorizatorFactory.php` with role permissions
+- Update `app/Model/Security/Authorization/AuthorizatorFactory.php` with role permissions
 
 ### Router
 - Add route to `app/Router/RouterFactory.php` under Admin module

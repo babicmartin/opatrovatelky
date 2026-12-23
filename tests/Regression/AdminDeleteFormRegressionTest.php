@@ -4,6 +4,7 @@ namespace Tests\Regression;
 
 use App\Model\Enum\UserRole\UserRole;
 use App\Model\Table\ChangeLogTableMap;
+use App\Model\Table\FamilyTableMap;
 use App\Model\Table\TurnusTableMap;
 use Nette\Application\BadRequestException;
 use Nette\Application\Responses\RedirectResponse;
@@ -19,8 +20,8 @@ final class AdminDeleteFormRegressionTest extends DatabaseTestCase
 	use ConfirmedFormWorkflowTrait;
 
 	/**
-	 * The page is open to every signed-in role (DEALER_JUNIOR and up), so no role is denied here.
-	 * The only actor without the permission is a guest: scenario 'signed out'.
+	 * The administrator deletes here, so the only actor without the permission is a guest: scenario 'signed out'.
+	 * Which role may delete a family is covered by FamilyDeleteAccessContractTest; a turnus may be deleted by every role.
 	 * The list of Admin:MissingRegistry was covered here too until it was disconnected on 2026-11-28;
 	 * the delete of the team calendar is covered by MissingRegistryAccessContractTest.
 	 *
@@ -28,7 +29,7 @@ final class AdminDeleteFormRegressionTest extends DatabaseTestCase
 	 */
 	public static function deleteRequests(): iterable
 	{
-		foreach (['Admin:Turnus'] as $presenter) {
+		foreach (['Admin:Turnus', 'Admin:Family'] as $presenter) {
 			foreach (['confirmed POST', 'legacy GET', 'form GET', 'cross-site POST', 'invalid token', 'signed out'] as $scenario) {
 				yield $presenter . ' / ' . $scenario => [$presenter, $scenario];
 			}
@@ -39,14 +40,15 @@ final class AdminDeleteFormRegressionTest extends DatabaseTestCase
 	public function testDeleteForm(string $presenter, string $scenario): void
 	{
 		$userId = $this->loginAs(UserRole::ADMIN);
-		$table = TurnusTableMap::TABLE_NAME;
-		$deleted = TurnusTableMap::COL_DELETED;
-		$context = 'turnus.update';
-		$controlId = TestDatabase::createTurnus();
-		$id = TestDatabase::createTurnus();
+		[$table, $deleted, $context, $formId, $create] = match ($presenter) {
+			'Admin:Turnus' => [TurnusTableMap::TABLE_NAME, TurnusTableMap::COL_DELETED, 'turnus.update', 'frm-deleteTurnusForm', TestDatabase::createTurnus(...)],
+			'Admin:Family' => [FamilyTableMap::TABLE_NAME, FamilyTableMap::COL_DELETED, 'family.shortInfo', 'frm-deleteFamilyForm', TestDatabase::createFamily(...)],
+			default => self::fail('Unknown page ' . $presenter),
+		};
+		$controlId = $create();
+		$id = $create();
 		$params = ['action' => 'update', 'id' => $id];
-		$formId = 'frm-deleteTurnusForm';
-		$legacy = [Presenter::SignalKey => 'delete'];
+		$legacy = [Presenter::SignalKey => 'delete', 'familyId' => $id];
 
 		$rows = $this->getDatabase()->table($table);
 		$target = $rows->get($id);

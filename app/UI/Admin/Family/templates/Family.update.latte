@@ -92,7 +92,6 @@
 									<div class="mb10">{label personPhone class => 'inputLabel' /}{input personPhone}</div>
 									<div class="mb10">{label personEmail class => 'inputLabel' /}{input personEmail}</div>
 									<div class="mb10">{label patientPhone class => 'inputLabel' /}{input patientPhone}</div>
-									{input save}
 								</div>
 							</div>
 						</div>
@@ -175,15 +174,16 @@
 		{form familyShortInfoForm}
 			<div n:if="(int) $family['type'] === 2" class="mb10">{label deProjectNumber class => 'inputLabel' /}{input deProjectNumber}</div>
 			<div class="mb10">{label state class => 'inputLabel' /}{input state}</div>
-			{input save}
 		{/form}
 	</div>
 
 	<div n:if="$canDeleteFamily" class="divone" style="margin-top:20px;">
 		<h3 style="font-size:18px; margin:0 0 15px;">Vymazať rodinu</h3>
-		<a href="{link delete!, familyId: $id}" title="Odstrániť" onclick="return confirm('Naozaj chcete vymazať túto rodinu?');">
-			<img src="{$basePath}/img/icons/x.png" style="height:30px; cursor:pointer;" alt="Odstrániť">
-		</a>
+		{form deleteFamilyForm}
+			<button n:name="delete" type="submit" title="Odstrániť" style="border:0; background:none; padding:0;">
+				<img src="{$basePath}/img/icons/x.png" style="height:30px; cursor:pointer;" alt="Odstrániť">
+			</button>
+		{/form}
 	</div>
 {/define}
 
@@ -200,7 +200,6 @@
 		<div class="mb10">{label orderStatus class => 'inputLabel' /}{input orderStatus}</div>
 		<div class="mb10">{label contractStatus class => 'inputLabel' /}{input contractStatus}</div>
 		<div n:if="(int) $family['type'] === 2" class="mb10">{label workStatusStaff class => 'inputLabel' /}{input workStatusStaff}</div>
-		{input save}
 	</div>
 {/define}
 

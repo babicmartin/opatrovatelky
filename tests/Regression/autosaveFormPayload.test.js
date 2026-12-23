@@ -40,8 +40,8 @@ class FakeElement {
 	matches(selector) {
 		return selector.split(',').some((rawSelector) => {
 			const item = rawSelector.trim();
-			if (item === '.js-autosave-control') {
-				return this.classList.contains('js-autosave-control');
+			if (item === '.js-autosave-control' || item === '.js-autosave-form') {
+				return this.classList.contains(item.slice(1));
 			}
 			if (item === 'input' || item === 'select' || item === 'textarea') {
 				return this.tagName.toLowerCase() === item;
@@ -69,6 +69,12 @@ class FakeElement {
 		}
 
 		return null;
+	}
+
+	querySelector(selector) {
+		assert.equal(selector, '[type="submit"]');
+
+		return this._controls.find((control) => control.type === 'submit') || null;
 	}
 
 	querySelectorAll(selector) {
@@ -113,11 +119,12 @@ class FakeFormData {
 	}
 }
 
-function loadAutosaveForm(fetchImpl) {
+function loadAutosaveForm(fetchImpl, onReload = () => {}) {
 	const listeners = {};
 	const context = {
 		console,
 		HTMLElement: FakeElement,
+		HTMLFormElement: FakeElement,
 		FormData: FakeFormData,
 		fetch: fetchImpl,
 		document: {
@@ -128,7 +135,7 @@ function loadAutosaveForm(fetchImpl) {
 		window: {
 			setTimeout: (callback) => callback(),
 			location: {
-				reload: () => {},
+				reload: onReload,
 			},
 		},
 	};
@@ -251,7 +258,110 @@ async function testLegacyFallbackPayload() {
 	assert.equal(form.classList.contains('is-autosave-saved'), true);
 }
 
+/** Requests stay open until the test answers them, like on a slow connection. */
+function createSlowServer() {
+	const requests = [];
+
+	return {
+		requests,
+		fetch: (url, options) => new Promise((resolve) => {
+			requests.push({
+				field: options.body.get('__autosave_field'),
+				value: options.body.get('__autosave_value'),
+				answer: (success = true) => {
+					resolve({
+						ok: true,
+						headers: { get: () => 'application/json' },
+						json: () => Promise.resolve({ success }),
+					});
+
+					return new Promise((done) => setTimeout(done, 5));
+				},
+			});
+		}),
+	};
+}
+
+function addText(form, name, value, classes = []) {
+	const control = new FakeElement('input', { type: 'text', name, value, classes: ['js-autosave-control', ...classes], parentForm: form });
+	form._controls.push(control);
+
+	return control;
+}
+
+async function testFieldsChangedDuringSavingAreSavedInTurn() {
+	const server = createSlowServer();
+	const listeners = loadAutosaveForm(server.fetch);
+	const form = createForm({ dataset: { autosaveContext: 'agency.update' } });
+	const street = addText(form, 'street', 'Main');
+	const number = addText(form, 'streetNumber', '12');
+	const city = addText(form, 'city', 'Vienna');
+
+	for (const control of [street, number, city]) {
+		listeners.change({ target: control });
+		listeners.focusout({ target: control });
+	}
+	assert.deepEqual(server.requests.map((request) => request.field), ['street'], 'one request at a time, focusout does not repeat it');
+
+	await server.requests[0].answer();
+	await server.requests[1].answer(false);
+	assert.equal(form.classList.contains('is-autosave-error'), false, 'the next field is being saved already');
+	assert.equal(number.style.border, '2px solid #dc3545', 'a refused field stays marked');
+	await server.requests[2].answer();
+	assert.deepEqual(server.requests.map((request) => [request.field, request.value]), [['street', 'Main'], ['streetNumber', '12'], ['city', 'Vienna']]);
+}
+
+async function testFieldChangedAgainDuringItsOwnSavingIsSavedAgain() {
+	const server = createSlowServer();
+	const listeners = loadAutosaveForm(server.fetch);
+	const street = addText(createForm({ dataset: { autosaveContext: 'agency.update' } }), 'street', 'Main');
+
+	listeners.change({ target: street });
+	street.value = 'Main Street';
+	listeners.change({ target: street });
+	await server.requests[0].answer();
+	await server.requests[1].answer();
+
+	assert.deepEqual(server.requests.map((request) => request.value), ['Main', 'Main Street']);
+}
+
+async function testReloadWaitsForTheQueueAndIsCancelledByAnError() {
+	for (const lastSucceeds of [true, false]) {
+		let reloads = 0;
+		const server = createSlowServer();
+		const listeners = loadAutosaveForm(server.fetch, () => { reloads += 1; });
+		const form = createForm({ dataset: { autosaveContext: 'family.info' } });
+
+		listeners.change({ target: addText(form, 'type', '2', ['updateSelectReload']) });
+		listeners.change({ target: addText(form, 'phone', '0900') });
+		await server.requests[0].answer();
+		assert.equal(reloads, 0, 'a reload would cancel the waiting field');
+		await server.requests[1].answer(lastSucceeds);
+		assert.equal(reloads, lastSucceeds ? 1 : 0);
+	}
+}
+
+function testEnterDoesNotSendAWholeAutosaveForm() {
+	const listeners = loadAutosaveForm(() => assert.fail('submit must not save anything'));
+	const isPrevented = (form) => {
+		let prevented = false;
+		listeners.submit({ target: form, preventDefault: () => { prevented = true; } });
+
+		return prevented;
+	};
+	const withButton = createForm();
+	withButton._controls.push(new FakeElement('input', { type: 'submit', name: 'save' }));
+
+	assert.equal(isPrevented(createForm()), true);
+	assert.equal(isPrevented(withButton), false, 'forms with their own button keep working');
+	assert.equal(isPrevented(createForm({ classes: ['other-form'] })), false);
+}
+
 (async () => {
+	await testFieldsChangedDuringSavingAreSavedInTurn();
+	await testFieldChangedAgainDuringItsOwnSavingIsSavedAgain();
+	await testReloadWaitsForTheQueueAndIsCancelledByAnError();
+	testEnterDoesNotSendAWholeAutosaveForm();
 	await testPartialTextPayload();
 	await testPartialCheckboxArrayPayload();
 	await testLegacyFallbackPayload();

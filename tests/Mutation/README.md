@@ -11,7 +11,7 @@ Configured in `infection.json5` (repo root):
 - `app/Model/Service/Autosave/AutosaveFieldUpdateService.php`
 - `app/Model/Repository/ChangeLogRepository.php`
 - `app/Model/Repository/SecurityAuditLogRepository.php`
-- `app/Model/Security/Authorizator/AuthorizatorFactory.php`
+- `app/Model/Security/Authorization/AuthorizatorFactory.php`
 
 `infection.json5` lists the parent directories as the source universe; narrow each run to
 the exact files with `--filter` (see commands below).
@@ -45,7 +45,7 @@ Run only the four target files:
 
 ```bash
 /c/wamp64/bin/php/php8.5.0/php.exe vendor/bin/infection --threads=max \
-  --filter=app/Model/Service/Autosave/AutosaveFieldUpdateService.php,app/Model/Repository/ChangeLogRepository.php,app/Model/Repository/SecurityAuditLogRepository.php,app/Model/Security/Authorizator/AuthorizatorFactory.php
+  --filter=app/Model/Service/Autosave/AutosaveFieldUpdateService.php,app/Model/Repository/ChangeLogRepository.php,app/Model/Repository/SecurityAuditLogRepository.php,app/Model/Security/Authorization/AuthorizatorFactory.php
 ```
 
 ## Output

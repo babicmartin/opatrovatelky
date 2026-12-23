@@ -6,7 +6,9 @@ enum Resource: string
 {
 	case HOME = 'homepage';
 	case BABYSITTER = 'babysitter';
+	case BABYSITTER_VIDEO_DELETE = 'babysitterVideoDelete';
 	case FAMILY = 'family';
+	case FAMILY_DELETE = 'familyDelete';
 	case PARTNER = 'partner';
 	case AGENCY = 'agency';
 	case WORKER = 'worker';
@@ -16,6 +18,7 @@ enum Resource: string
 	case TURNUS = 'turnus';
 	case STATS = 'stats';
 	case USER_MANAGEMENT = 'userManagement';
+	case USER_MANAGEMENT_ADMIN = 'userManagementAdmin';
 	case SETTINGS = 'settings';
 	case CHANGE_LOG = 'change-log';
 	case LOGIN_LOG = 'login-log';

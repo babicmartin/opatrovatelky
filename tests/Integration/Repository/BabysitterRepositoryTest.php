@@ -2,10 +2,6 @@
 
 namespace Tests\Integration\Repository;
 
-use App\Model\Form\DTO\Admin\Babysitter\BabysitterAddress\BabysitterAddressForm;
-use App\Model\Form\DTO\Admin\Babysitter\BabysitterMain\BabysitterMainForm;
-use App\Model\Form\DTO\Admin\Babysitter\BabysitterProfile\BabysitterProfileForm;
-use App\Model\Form\DTO\Admin\Babysitter\BabysitterWorkProfile\BabysitterWorkProfileForm;
 use App\Model\Repository\BabysitterRepository;
 use App\Model\Table\AgencyTableMap;
 use App\Model\Table\BabysitterDiseaseTableMap;
@@ -38,95 +34,58 @@ final class BabysitterRepositoryTest extends DatabaseTestCase
 		self::assertSame('OP' . date('y') . '002', $worker->{OpatrovatelkaTableMap::COL_CLIENT_NUMBER});
 	}
 
-	public function testUpdateFromFormDtosPersistsScalarAndJunctionValues(): void
+	public function testFindUpdateRowAndListsReturnStoredValuesOfTheBabysitter(): void
 	{
 		$repository = $this->repository();
 		$userId = TestDatabase::createUser([
 			UserTableMap::COL_EMAIL => 'agent4.babysitter@example.test',
 		]);
-		$agencyId = TestDatabase::createAgency([
-			AgencyTableMap::COL_NAME => 'Agent 4 agency',
-		]);
+		$agencyId = TestDatabase::createAgency();
 		$babysitterId = TestDatabase::createBabysitter([
 			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-AG4-001',
+			OpatrovatelkaTableMap::COL_NAME => 'Klara',
+			OpatrovatelkaTableMap::COL_SURNAME => 'Novakova',
+			OpatrovatelkaTableMap::COL_BIRTHDAY => '1981-02-03',
+			OpatrovatelkaTableMap::COL_AGENCY_ID => $agencyId,
+			OpatrovatelkaTableMap::COL_FIRST_CONTACT_USER_ID => $userId,
+			OpatrovatelkaTableMap::COL_BLACKLIST => 2,
+			OpatrovatelkaTableMap::COL_NOTICE => 'Agent 4 notice',
+			OpatrovatelkaTableMap::COL_DAILY_CARE => 2,
+			OpatrovatelkaTableMap::COL_HOURLY_CARE => 1,
+		]);
+		$otherId = TestDatabase::createBabysitter([
+			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-AG4-002',
+		]);
+		foreach ([[$babysitterId, 2], [$babysitterId, 1], [$otherId, 1]] as [$ownerId, $itemId]) {
+			TestDatabase::insert(BabysitterDiseaseTableMap::TABLE_NAME, [
+				BabysitterDiseaseTableMap::COL_BABYSITTER_ID => $ownerId,
+				BabysitterDiseaseTableMap::COL_DISEASE_ID => $itemId,
+			]);
+			TestDatabase::insert(BabysitterQualificationTableMap::TABLE_NAME, [
+				BabysitterQualificationTableMap::COL_BABYSITTER_ID => $ownerId,
+				BabysitterQualificationTableMap::COL_WORK_POSITION_ID => $itemId,
+			]);
+		}
+		TestDatabase::insert(BabysitterPositionPreferenceTableMap::TABLE_NAME, [
+			BabysitterPositionPreferenceTableMap::COL_BABYSITTER_ID => $babysitterId,
+			BabysitterPositionPreferenceTableMap::COL_WORK_POSITION_ID => 1,
 		]);
 
-		$repository->updateMainFromForm(new BabysitterMainForm(
-			$babysitterId,
-			1,
-			$agencyId,
-			1,
-			1,
-			$userId,
-			2,
-			'Agent 4 notice',
-		));
-		$repository->updateAddressFromForm(new BabysitterAddressForm(
-			$babysitterId,
-			'Klara',
-			'Novakova',
-			new \DateTimeImmutable('1981-02-03'),
-			1,
-			2,
-			'Wien',
-			'Ringstrasse',
-			'1010',
-			'+421900111222',
-			'+4312345',
-			'klara.novakova@example.test',
-			'172',
-			'65',
-			'About Klara',
-			'Requirements text',
-			'Contact Person',
-			'+421900333444',
-		));
-		$repository->updateProfileFromForm(new BabysitterProfileForm(
-			$babysitterId,
-			1,
-			1,
-			2,
-			'pollen',
-			'5 years',
-			'5 Jahre',
-			2,
-			1,
-			0,
-			'full time',
-			'Vienna',
-			'',
-			'care work',
-			'housekeeping',
-			'excellent',
-			0,
-			'',
-			'',
-			[2, 1, 2],
-		));
-		$repository->updateWorkProfileFromForm(new BabysitterWorkProfileForm(
-			$babysitterId,
-			[2, 1, 2],
-			[1],
-		));
-
-		$row = $this->getDatabase()->table(OpatrovatelkaTableMap::TABLE_NAME)->get($babysitterId);
+		$row = $repository->findUpdateRow($babysitterId);
 
 		self::assertNotNull($row);
-		self::assertSame('Klara', $row->{OpatrovatelkaTableMap::COL_NAME});
-		self::assertSame('Novakova', $row->{OpatrovatelkaTableMap::COL_SURNAME});
-		self::assertSame('1981-02-03', $row->{OpatrovatelkaTableMap::COL_BIRTHDAY}->format('Y-m-d'));
-		self::assertSame($agencyId, (int) $row->{OpatrovatelkaTableMap::COL_AGENCY_ID});
-		self::assertSame($userId, (int) $row->{OpatrovatelkaTableMap::COL_FIRST_CONTACT_USER_ID});
-		self::assertSame(2, (int) $row->{OpatrovatelkaTableMap::COL_BLACKLIST});
-		self::assertSame('Agent 4 notice', $row->{OpatrovatelkaTableMap::COL_NOTICE});
-		self::assertSame(2, (int) $row->{OpatrovatelkaTableMap::COL_DAILY_CARE});
-		self::assertSame(1, (int) $row->{OpatrovatelkaTableMap::COL_HOURLY_CARE});
+		self::assertSame('Klara', $row['name']);
+		self::assertSame('Novakova', $row['surname']);
+		self::assertSame('1981-02-03', $row['birthday']->format('Y-m-d'));
+		self::assertSame($agencyId, $row['agencyId']);
+		self::assertSame($userId, $row['firstContactUserId']);
+		self::assertSame(2, $row['blacklist']);
+		self::assertSame('Agent 4 notice', $row['notice']);
+		self::assertSame(2, $row['dailyCare']);
+		self::assertSame(1, $row['hourlyCare']);
 		self::assertSame([2, 1], $repository->findDiseaseIds($babysitterId));
 		self::assertSame([2, 1], $repository->findQualificationIds($babysitterId));
 		self::assertSame([1], $repository->findPreferenceIds($babysitterId));
-		self::assertSame(2, $this->getDatabase()->table(BabysitterDiseaseTableMap::TABLE_NAME)->where(BabysitterDiseaseTableMap::COL_BABYSITTER_ID, $babysitterId)->count('*'));
-		self::assertSame(2, $this->getDatabase()->table(BabysitterQualificationTableMap::TABLE_NAME)->where(BabysitterQualificationTableMap::COL_BABYSITTER_ID, $babysitterId)->count('*'));
-		self::assertSame(1, $this->getDatabase()->table(BabysitterPositionPreferenceTableMap::TABLE_NAME)->where(BabysitterPositionPreferenceTableMap::COL_BABYSITTER_ID, $babysitterId)->count('*'));
 	}
 
 	public function testFindBabysitterRowsAppliesTypeAndFiltersWithPagination(): void

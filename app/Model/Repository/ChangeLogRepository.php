@@ -68,6 +68,7 @@ class ChangeLogRepository extends BaseRepository
 		'babysitter.pdf' => 'PDF',
 		'babysitter.workProfile' => 'Odborné zameranie',
 		'babysitter.video' => 'Video profilu',
+		'babysitter.image' => 'Fotka',
 		'documents.babysitter' => 'Dokumenty',
 		'family.shortInfo' => 'Krátke informácie',
 		'family.info' => 'Základné informácie',
@@ -85,7 +86,9 @@ class ChangeLogRepository extends BaseRepository
 		'documents.agency' => 'Dokumenty',
 		'user.profile' => 'Profil používateľa',
 		'user.access' => 'Prístup používateľa',
+		'user.image' => 'Fotka používateľa',
 		'country.update' => 'Krajina',
+		'country.image' => 'Vlajka krajiny',
 		'translation.update' => 'Preklad',
 	];
 

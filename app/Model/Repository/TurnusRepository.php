@@ -2,7 +2,6 @@
 
 namespace App\Model\Repository;
 
-use App\Model\Form\DTO\Admin\Turnus\TurnusUpdate\TurnusUpdateForm;
 use App\Model\Table\AgencyTableMap;
 use App\Model\Table\CountryTableMap;
 use App\Model\Table\FamilyTableMap;
@@ -214,43 +213,6 @@ class TurnusRepository extends BaseRepository
 		}
 
 		return (int) $row->{TurnusTableMap::COL_ID};
-	}
-
-	public function updateFromForm(TurnusUpdateForm $form): void
-	{
-		$this->update($form->id, [
-			TurnusTableMap::COL_STATUS => $form->status,
-			TurnusTableMap::COL_FAMILY_ID => $form->familyId,
-			TurnusTableMap::COL_BABYSITTER_ID => $form->babysitterId,
-			TurnusTableMap::COL_DATE_FROM => $form->dateFrom?->format('Y-m-d'),
-			TurnusTableMap::COL_DATE_TO => $form->dateTo?->format('Y-m-d'),
-			TurnusTableMap::COL_USER_ID => $form->userId,
-			TurnusTableMap::COL_AGENCY_ID => $form->agencyId,
-			TurnusTableMap::COL_PARTNER_ID => $form->partnerId,
-			TurnusTableMap::COL_WORKING_STATUS => $form->workingStatus,
-			TurnusTableMap::COL_WORK_POSITION_ID => $form->workPositionId,
-			TurnusTableMap::COL_PREINVOICE_NUMBER => $form->preinvoiceNumber,
-			TurnusTableMap::COL_INVOICE_NUMBER => $form->invoiceNumber,
-			TurnusTableMap::COL_INVOICE_STATUS => $form->invoiceStatus,
-			TurnusTableMap::COL_FEE => $form->fee,
-			TurnusTableMap::COL_FEE_AG => $form->feeAg,
-			TurnusTableMap::COL_FEE_BK => $form->feeBk,
-			TurnusTableMap::COL_TRAVEL_COSTS_ARRIVAL => $form->travelCostsArrival,
-			TurnusTableMap::COL_TRAVEL_COSTS_DEPARTURE => $form->travelCostsDeparture,
-			TurnusTableMap::COL_TRAVEL_EXPENSES => $form->travelExpenses,
-			TurnusTableMap::COL_BONUS => $form->bonus,
-			TurnusTableMap::COL_HOLIDAY => $form->holiday,
-			TurnusTableMap::COL_SVA => $form->sva,
-			TurnusTableMap::COL_COMMISSION_COMPLET => $form->commissionComplet,
-			TurnusTableMap::COL_COMMISSION_PARTNERS => $form->commissionPartners,
-			TurnusTableMap::COL_PAYMENT_PERIOD_PARTNER => $form->paymentPeriodPartner,
-			TurnusTableMap::COL_COMMISSION_4MS => $form->commission4ms,
-			TurnusTableMap::COL_PAYMENT_PERIOD => $form->paymentPeriod,
-			TurnusTableMap::COL_REMAINING_PAYMENT => $form->remainingPayment,
-			TurnusTableMap::COL_NOTICE => $form->notice,
-			TurnusTableMap::COL_COMPLAINT => $form->complaint,
-			TurnusTableMap::COL_COMPLAINT_STATUS => $form->complaintStatus,
-		]);
 	}
 
 	public function updateStatusA1(int $id, int $statusA1): void

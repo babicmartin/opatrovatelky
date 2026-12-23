@@ -3,30 +3,17 @@
 namespace App\UI\Admin\Control\Todo\TodoActiveList;
 
 use App\Model\Repository\TodoClientRepository;
+use App\Model\Security\Authorization\TodoAccessPolicy;
 use Nette\Application\UI\Control;
 
 class TodoActiveListControl extends Control
 {
-	private ?int $userId = null;
-
-	private bool $canViewAll = false;
-
-	private bool $canManage = false;
-
 	private ?int $statusId = null;
 
 	public function __construct(
 		private readonly TodoClientRepository $todoClientRepository,
+		private readonly TodoAccessPolicy $policy,
 	) {
-	}
-
-	public function setContext(?int $userId, bool $canViewAll, bool $canManage): static
-	{
-		$this->userId = $userId;
-		$this->canViewAll = $canViewAll;
-		$this->canManage = $canManage;
-
-		return $this;
 	}
 
 	public function setStatusFilter(?int $statusId): static
@@ -41,11 +28,11 @@ class TodoActiveListControl extends Control
 		$template = $this->getTemplate();
 		$template->setFile(__DIR__ . '/templates/TodoActiveListControl.latte');
 		$template->rows = $this->todoClientRepository->findActiveTodoRows(
-			$this->userId,
-			$this->canViewAll,
+			$this->policy->getCurrentUserId(),
+			$this->policy->canViewAll(),
 			$this->statusId,
 		);
-		$template->canManage = $this->canManage;
+		$template->canManage = $this->policy->canManage();
 		$template->render();
 	}
 }

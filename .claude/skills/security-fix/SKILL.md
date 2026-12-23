@@ -76,7 +76,7 @@ State once per target which real roles hold the resource in question under `ROLE
 
 ### 2. Read the ledger
 
-Read `workflow/_active/security-audit/ANALYZA_A_WORKFLOW.md` if it exists (create it from the template in [references/fix-and-test.md](references/fix-and-test.md) on the first run). Take from it:
+Read `strategy/cybersecurity/audit.md` if it exists (create it from the template in [references/fix-and-test.md](references/fix-and-test.md) on the first run). `findings.md` beside it is the short overview, one row per finding; `production.md` says what runs on the server. Take from the ledger:
 
 - **Rozhodnuté**: decisions the user has made. Do not report these again and do not propose changing them.
 - open findings that touch the scope, so they are continued instead of duplicated,
@@ -160,7 +160,7 @@ Report results as they are. A failing test or a PHPStan error is stated with its
 
 ### 8. Write the ledger and stage
 
-Update `workflow/_active/security-audit/ANALYZA_A_WORKFLOW.md`: the coverage row of each unit, the findings table, the decisions waiting for the user, one dated line in „Stav prác“. Other sessions edit the same file, so re-read it and change only your own lines; never rewrite a section wholesale.
+Update `strategy/cybersecurity/audit.md`: the coverage row of each unit, the findings table, the decisions waiting for the user, one dated line in „Stav prác“. Then keep `strategy/cybersecurity/findings.md` in step: one row `| ID | Závažnosť | Nález |` in „Otvorené“, sorted by severity; a fixed finding moves to „Vyriešené“ with the date, the test and whether the fix is on production. Other sessions edit the same file, so re-read it and change only your own lines; never rewrite a section wholesale.
 
 Mark as audited the files **in scope** in which every entry point was attacked and no finding is left open or waiting, including the ones with nothing to find (the inventory names those in its last line):
 
@@ -172,7 +172,7 @@ Do not mark a file with an open or waiting finding; it has to come up again. Do 
 
 When the target was part of a unit, write the coverage row as partial (`3 z 15 súborov`).
 
-Stage your own changes in `app/`, `config/`, `tests/` and `www/` with `git add`. Never stage `private/`. Do not commit unless asked. `workflow/` is git-ignored and stays local.
+Stage your own changes in `app/`, `config/`, `tests/` and `www/` with `git add`. Never stage `private/`. Do not commit unless asked. `strategy/` and `workflow/` are git-ignored and stay local.
 
 ### 9. Report
 

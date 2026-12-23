@@ -3,6 +3,7 @@ parameters:
 	storageDir:
 		privateDocuments: temp/test/private/documents
 		privateVideos: temp/test/private/videos
+		replacedImages: temp/test/private/replaced-images
 		babysitterHhsPpt: temp/test/export/babysitter/ppt
 		babysitterPdf: temp/test/export/babysitter/pdf
 

@@ -3,10 +3,6 @@
 namespace App\UI\Admin\Family;
 
 use App\Model\Enum\Acl\Resource;
-use App\Model\Form\DTO\Admin\Family\FamilyAddress\FamilyAddressForm;
-use App\Model\Form\DTO\Admin\Family\FamilyInfo\FamilyInfoForm;
-use App\Model\Form\DTO\Admin\Family\FamilyProjectInfo\FamilyProjectInfoForm;
-use App\Model\Form\DTO\Admin\Family\FamilyShortInfo\FamilyShortInfoForm;
 use App\Model\Repository\FamilyRepository;
 use App\Model\Repository\FamilyProposalRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
@@ -18,6 +14,7 @@ use App\UI\Admin\Control\Family\FamilyDocuments\FamilyDocumentsControl;
 use App\UI\Admin\Control\Family\FamilyDocuments\FamilyDocumentsControlFactory;
 use App\UI\Admin\Control\Family\FamilyList\FamilyListPresenterTrait;
 use App\UI\Admin\Control\Filter\AlphabetFilter\AlphabetFilterPresenterTrait;
+use App\UI\Admin\Form\ConfirmedDeleteFormFactory;
 use App\UI\Admin\Form\Family\FamilyAddress\FamilyAddressFormFactory;
 use App\UI\Admin\Form\Family\FamilyInfo\FamilyInfoFormFactory;
 use App\UI\Admin\Form\Family\FamilyProjectInfo\FamilyProjectInfoFormFactory;
@@ -45,6 +42,7 @@ class FamilyPresenter extends AdminPresenter
 		private readonly FamilyShortInfoFormFactory $familyShortInfoFormFactory,
 		private readonly FamilyDocumentsControlFactory $familyDocumentsControlFactory,
 		private readonly ChangeAuditLogger $changeAuditLogger,
+		private readonly ConfirmedDeleteFormFactory $confirmedDeleteFormFactory,
 	) {
 		parent::__construct();
 	}
@@ -113,7 +111,8 @@ class FamilyPresenter extends AdminPresenter
 		$this->template->canOpenProposal = $this->getUser()->isAllowed(Resource::PROPOSAL->value);
 		$this->template->canOpenBabysitter = $this->getUser()->isAllowed(Resource::BABYSITTER->value);
 		$this->template->canOpenTurnus = $this->getUser()->isAllowed(Resource::TURNUS->value);
-		$this->template->canDeleteFamily = $this->familyRepository->canDeleteFamily($id);
+		$this->template->canDeleteFamily = $this->getUser()->isAllowed(Resource::FAMILY_DELETE->value)
+			&& $this->familyRepository->canDeleteFamily($id);
 		$turnusRows = $this->activeTab === 'main' ? $this->familyRepository->findTurnusRowsForFamily($id) : [];
 		$this->template->turnusRowsWithoutDate = array_values(array_filter(
 			$turnusRows,
@@ -149,17 +148,6 @@ class FamilyPresenter extends AdminPresenter
 		$this->redirect('update', ['id' => $familyId, 'tab' => 'proposals']);
 	}
 
-	public function handleDelete(int $familyId): void
-	{
-		if (!$this->getUser()->isAllowed(Resource::FAMILY->value)) {
-			$this->error('Prístup zamietnutý', 403);
-		}
-
-		$this->familyRepository->softDeleteIfNoTurnus($familyId);
-		$this->changeAuditLogger->logDeleted('family.shortInfo', FamilyTableMap::TABLE_NAME, $familyId, 'Rodina/projekt');
-		$this->redirect('default');
-	}
-
 	protected function createComponentFamilyShortInfoForm(): Form
 	{
 		$family = $this->getFamily();
@@ -167,7 +155,6 @@ class FamilyPresenter extends AdminPresenter
 		return $this->familyShortInfoFormFactory->create(
 			$family,
 			$this->familyRepository->findCountrySelectOptions(),
-			$this->familyShortInfoFormSucceeded(...),
 		);
 	}
 
@@ -214,6 +201,18 @@ class FamilyPresenter extends AdminPresenter
 		);
 	}
 
+	/** Deleting is a submitted form, not a link: an address that deletes can be pasted, linked or prefetched. */
+	protected function createComponentDeleteFamilyForm(): Form
+	{
+		$this->assertCanDelete();
+		$this->getFamily();
+
+		return $this->confirmedDeleteFormFactory->create(
+			'Naozaj chcete vymazať túto rodinu?',
+			$this->deleteFamilyFormSucceeded(...),
+		);
+	}
+
 	protected function createComponentFamilyInfoForm(): Form
 	{
 		$family = $this->getFamily();
@@ -230,7 +229,6 @@ class FamilyPresenter extends AdminPresenter
 			$this->familyRepository->findStatusSelectOptions(),
 			$this->familyRepository->findDocumentStatusSelectOptions(),
 			$this->familyRepository->findWorkStatusStaffOptions(),
-			$this->familyInfoFormSucceeded(...),
 		);
 	}
 
@@ -238,7 +236,6 @@ class FamilyPresenter extends AdminPresenter
 	{
 		return $this->familyProjectInfoFormFactory->create(
 			$this->getFamily(),
-			$this->familyProjectInfoFormSucceeded(...),
 		);
 	}
 
@@ -246,7 +243,6 @@ class FamilyPresenter extends AdminPresenter
 	{
 		return $this->familyAddressFormFactory->create(
 			$this->getFamily(),
-			$this->familyAddressFormSucceeded(...),
 		);
 	}
 
@@ -262,48 +258,27 @@ class FamilyPresenter extends AdminPresenter
 			->setContext($this->familyId, 'families-contracts', 'Objednávky');
 	}
 
-	private function familyInfoFormSucceeded(FamilyInfoForm $form): void
+	private function deleteFamilyFormSucceeded(): void
 	{
-		if (!$this->getUser()->isAllowed(Resource::FAMILY->value)) {
-			$this->error('Prístup zamietnutý', 403);
+		$this->assertCanDelete();
+
+		$familyId = (int) $this->getFamily()['id'];
+		if (!$this->familyRepository->canDeleteFamily($familyId)) {
+			$this->flashMessage('Rodina má turnus, preto sa nedá odstrániť.', 'danger');
+			$this->redirect('this');
 		}
 
-		$this->tryHandleAutosavePartialRequest();
-		$this->familyRepository->updateInfoFromForm($form);
-		$this->finishAutosave();
+		$this->familyRepository->softDeleteIfNoTurnus($familyId);
+		$this->changeAuditLogger->logDeleted('family.shortInfo', FamilyTableMap::TABLE_NAME, $familyId, 'Rodina/projekt');
+		$this->flashMessage('Rodina bola odstránená.', 'success');
+		$this->redirect('default');
 	}
 
-	private function familyProjectInfoFormSucceeded(FamilyProjectInfoForm $form): void
+	private function assertCanDelete(): void
 	{
-		if (!$this->getUser()->isAllowed(Resource::FAMILY->value)) {
+		if (!$this->getUser()->isAllowed(Resource::FAMILY_DELETE->value)) {
 			$this->error('Prístup zamietnutý', 403);
 		}
-
-		$this->tryHandleAutosavePartialRequest();
-		$this->familyRepository->updateProjectInfoFromForm($form);
-		$this->finishAutosave();
-	}
-
-	private function familyAddressFormSucceeded(FamilyAddressForm $form): void
-	{
-		if (!$this->getUser()->isAllowed(Resource::FAMILY->value)) {
-			$this->error('Prístup zamietnutý', 403);
-		}
-
-		$this->tryHandleAutosavePartialRequest();
-		$this->familyRepository->updateAddressFromForm($form);
-		$this->finishAutosave();
-	}
-
-	private function familyShortInfoFormSucceeded(FamilyShortInfoForm $form): void
-	{
-		if (!$this->getUser()->isAllowed(Resource::FAMILY->value)) {
-			$this->error('Prístup zamietnutý', 403);
-		}
-
-		$this->tryHandleAutosavePartialRequest();
-		$this->familyRepository->updateShortInfoFromForm($form);
-		$this->finishAutosave();
 	}
 
 	private function createFamilyFormSucceeded(Form $form): void
@@ -360,15 +335,6 @@ class FamilyPresenter extends AdminPresenter
 		}
 
 		return $this->family;
-	}
-
-	private function finishAutosave(): void
-	{
-		if ($this->isAjax()) {
-			$this->sendJson(['success' => true]);
-		}
-
-		$this->redirect('this');
 	}
 
 	private function normalizeTab(?string $tab, ?int $address, ?int $proposal, ?int $contract, ?int $order): string

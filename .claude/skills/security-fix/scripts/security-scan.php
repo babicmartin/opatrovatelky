@@ -17,7 +17,7 @@ const SCAN_EXTENSIONS = ['php', 'phpt', 'latte', 'js', 'neon'];
 const SKIP_DIRS = ['vendor', 'node_modules', 'temp', 'log', '.git', 'private', 'assets', 'img'];
 const STATUS_SCOPE = ['app', 'config', 'www'];
 const PUBLIC_FILE_DIRS = ['www/documents', 'www/export', 'www/uploads'];
-const COVERAGE_FILE = 'workflow/_active/security-audit/coverage.json';
+const COVERAGE_FILE = 'strategy/cybersecurity/coverage.json';
 
 const FORM_EVENTS = ['onSuccess', 'onSubmit', 'onValidate', 'onClick'];
 const POLICY_METHODS = [

@@ -11,6 +11,7 @@ use App\Model\DTO\MissingRegistry\MissingRegistryRecord;
 use App\Model\Enum\MissingRegistry\MissingType;
 use App\Model\Repository\MissingRegistryRepository;
 use App\Model\Repository\UserRepository;
+use App\Model\Security\Authorization\MissingRegistryAccessPolicy;
 use App\Model\Utils\Date\DateService;
 use App\Model\Utils\Date\HolidayService;
 use App\Model\Utils\Date\MonthService;

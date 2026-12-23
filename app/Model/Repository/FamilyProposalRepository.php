@@ -2,7 +2,6 @@
 
 namespace App\Model\Repository;
 
-use App\Model\Form\DTO\Admin\Proposal\ProposalUpdate\ProposalUpdateForm;
 use App\Model\Table\FamilyProposalTableMap;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
@@ -98,17 +97,6 @@ class FamilyProposalRepository extends BaseRepository
 			'dateProposalSended' => $this->dateService->tryCreateFromDb((string) ($row->{FamilyProposalTableMap::COL_DATE_PROPOSAL_SENDED} ?? '')),
 			'notice' => (string) ($row->{FamilyProposalTableMap::COL_NOTICE} ?? ''),
 		];
-	}
-
-	public function updateFromForm(ProposalUpdateForm $form): void
-	{
-		$this->update($form->id, [
-			FamilyProposalTableMap::COL_STATUS => $form->status,
-			FamilyProposalTableMap::COL_BABYSITTER_ID => $form->babysitterId,
-			FamilyProposalTableMap::COL_DATE_STARTING_WORK => $form->dateStartingWork?->format('Y-m-d'),
-			FamilyProposalTableMap::COL_DATE_PROPOSAL_SENDED => $form->dateProposalSended?->format('Y-m-d'),
-			FamilyProposalTableMap::COL_NOTICE => $form->notice,
-		]);
 	}
 
 	public function createForFamily(int $familyId, int $userId): int

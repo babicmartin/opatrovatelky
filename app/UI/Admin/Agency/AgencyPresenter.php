@@ -3,7 +3,6 @@
 namespace App\UI\Admin\Agency;
 
 use App\Model\Enum\Acl\Resource;
-use App\Model\Form\DTO\Admin\Agency\AgencyUpdate\AgencyUpdateForm;
 use App\Model\Repository\AgencyRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
 use App\Model\Table\AgencyTableMap;
@@ -78,7 +77,6 @@ class AgencyPresenter extends AdminPresenter
 			$this->getAgency(),
 			$this->agencyRepository->findCountrySelectOptions(),
 			$this->agencyRepository->findStatusSelectOptions(),
-			$this->agencyUpdateFormSucceeded(...),
 		);
 	}
 
@@ -99,17 +97,6 @@ class AgencyPresenter extends AdminPresenter
 	{
 		return $this->agencyDocumentsControlFactory->create()
 			->setContext($this->agencyId);
-	}
-
-	private function agencyUpdateFormSucceeded(AgencyUpdateForm $form): void
-	{
-		if (!$this->getUser()->isAllowed(Resource::AGENCY->value)) {
-			$this->error('Prístup zamietnutý', 403);
-		}
-
-		$this->tryHandleAutosavePartialRequest();
-		$this->agencyRepository->updateFromForm($form);
-		$this->finishAutosave();
 	}
 
 	private function createAgencyFormSucceeded(Form $form): void
@@ -136,14 +123,5 @@ class AgencyPresenter extends AdminPresenter
 		}
 
 		return $this->agency;
-	}
-
-	private function finishAutosave(): void
-	{
-		if ($this->isAjax()) {
-			$this->sendJson(['success' => true]);
-		}
-
-		$this->redirect('this');
 	}
 }

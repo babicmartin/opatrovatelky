@@ -11,6 +11,7 @@ final readonly class StorageDirProvider
 		private string $documents,
 		private string $privateDocuments,
 		private string $privateVideos,
+		private string $replacedImages,
 		private string $documentTypeImages,
 		private string $babysitterPdf,
 	) {
@@ -44,6 +45,12 @@ final readonly class StorageDirProvider
 	public function getPrivateVideos(): string
 	{
 		return $this->privateVideos;
+	}
+
+	/** Images replaced by a new one, kept outside the public folder for a limited time. */
+	public function getReplacedImages(): string
+	{
+		return $this->replacedImages;
 	}
 
 	public function getDocumentTypeImages(): string

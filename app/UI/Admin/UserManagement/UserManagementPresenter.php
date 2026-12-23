@@ -2,18 +2,18 @@
 
 namespace App\UI\Admin\UserManagement;
 
-use App\Model\DataProvider\Directory\DirectoryProvider;
 use App\Model\DataProvider\Directory\StorageDirProvider;
-use App\Model\Enum\Acl\Resource;
-use App\Model\Enum\UserRole\UserRole;
 use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserAccessUpdateForm;
 use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserPasswordUpdateForm;
 use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserProfileUpdateForm;
 use App\Model\Repository\UserRepository;
 use App\Model\Security\AccountPasswordService;
+use App\Model\Security\Authorization\UserAccessPolicy;
 use App\Model\Service\Audit\ChangeAuditLogger;
+use App\Model\Service\Image\ImageReplacement;
+use App\Model\Service\Image\ImageReplacementService;
+use App\Model\Service\Image\InvalidImageException;
 use App\Model\Table\UserTableMap;
-use App\Model\Utils\Validator\ImageValidator;
 use App\UI\Admin\AdminPresenter;
 use App\UI\Admin\Form\UserManagement\UserProfileUpdate\UserProfileUpdateFormFactory;
 use Nette\Application\UI\Form;
@@ -23,7 +23,6 @@ use Nette\Http\FileUpload;
 use Nette\Security\Passwords;
 use Nette\Security\SimpleIdentity;
 use Nette\Utils\ArrayHash;
-use Nette\Utils\FileSystem;
 use Nette\Utils\Random;
 
 final class UserManagementPresenter extends AdminPresenter
@@ -36,10 +35,10 @@ final class UserManagementPresenter extends AdminPresenter
 		private readonly UserProfileUpdateFormFactory $userProfileUpdateFormFactory,
 		private readonly Passwords $passwords,
 		private readonly AccountPasswordService $accountPasswords,
-		private readonly DirectoryProvider $directoryProvider,
 		private readonly StorageDirProvider $storageDirProvider,
-		private readonly ImageValidator $imageValidator,
+		private readonly ImageReplacementService $imageReplacementService,
 		private readonly ChangeAuditLogger $changeAuditLogger,
+		private readonly UserAccessPolicy $policy,
 	) {
 		parent::__construct();
 	}
@@ -55,7 +54,7 @@ final class UserManagementPresenter extends AdminPresenter
 
 	public function actionDefault(): void
 	{
-		if (!$this->getUser()->isAllowed(Resource::USER_MANAGEMENT->value)) {
+		if (!$this->policy->canManageUsers()) {
 			$this->error('Prístup zamietnutý', 403);
 		}
 
@@ -63,11 +62,11 @@ final class UserManagementPresenter extends AdminPresenter
 		$this->template->users = $users;
 		$this->template->editableUserIds = array_values(array_map(
 			fn (array $row): int => $row['id'],
-			array_filter($users, fn (array $row): bool => $this->canEditUser($row['id'], $row['permission'])),
+			array_filter($users, fn (array $row): bool => $this->policy->canEditProfile($row['id'], $row['permission'])),
 		));
 		$this->template->userImagesPath = $this->storageDirProvider->getUserImages();
 		$this->template->emptyUserImagePath = $this->storageDirProvider->getUserImagesEmpty();
-		$this->template->canCreateUser = $this->canManageOtherUsers();
+		$this->template->canCreateUser = $this->policy->canManageUsers();
 	}
 
 	public function actionUpdate(?int $id = null): void
@@ -75,15 +74,15 @@ final class UserManagementPresenter extends AdminPresenter
 		$user = $this->getCurrentUserRow();
 		$userId = (int) $user->{UserTableMap::COL_ID};
 		$permission = (int) $user->{UserTableMap::COL_PERMISSION};
-		if (!$this->canEditUser($userId, $permission)) {
+		if (!$this->policy->canEditProfile($userId, $permission)) {
 			$this->error('Prístup zamietnutý', 403);
 		}
 
 		$image = (string) ($user->{UserTableMap::COL_IMAGE} ?? '');
 
 		$this->template->profileUser = $this->createUserTemplateData($user);
-		$this->template->ownProfile = $userId === $this->getUser()->getId();
-		$this->template->canEditAccess = $this->canEditAccess($permission);
+		$this->template->ownProfile = $this->policy->isOwnAccount($userId);
+		$this->template->canEditAccess = $this->policy->canEditAccess($permission);
 		$this->template->imagePath = $image !== ''
 			? $this->storageDirProvider->getUserImages() . '/' . $image
 			: $this->storageDirProvider->getUserImagesEmpty();
@@ -104,7 +103,7 @@ final class UserManagementPresenter extends AdminPresenter
 
 	protected function createComponentCreateUserForm(): Form
 	{
-		if (!$this->getUser()->isAllowed(Resource::USER_MANAGEMENT->value) || !$this->canManageOtherUsers()) {
+		if (!$this->policy->canManageUsers()) {
 			$this->error('Prístup zamietnutý', 403);
 		}
 
@@ -120,13 +119,13 @@ final class UserManagementPresenter extends AdminPresenter
 	{
 		$user = $this->getCurrentUserRow();
 		$permission = (int) $user->{UserTableMap::COL_PERMISSION};
-		if (!$this->canEditAccess($permission)) {
+		if (!$this->policy->canEditAccess($permission)) {
 			$this->error('Prístup zamietnutý', 403);
 		}
 
 		return $this->userProfileUpdateFormFactory->createAccessForm(
 			$this->createUserTemplateData($user),
-			$this->userRepository->findPermissionOptions($this->isAdmin()),
+			$this->userRepository->findPermissionOptions($this->policy->canManageAdmins()),
 			$this->userRepository->findActiveOptions(),
 			$this->userAccessUpdateFormSucceeded(...),
 		);
@@ -134,7 +133,7 @@ final class UserManagementPresenter extends AdminPresenter
 
 	protected function createComponentUserPasswordUpdateForm(): Form
 	{
-		if ($this->getEditableUserId() !== $this->getUser()->getId()) {
+		if (!$this->policy->canChangeOwnPassword($this->getEditableUserId())) {
 			$this->error('Prístup zamietnutý', 403);
 		}
 
@@ -160,7 +159,7 @@ final class UserManagementPresenter extends AdminPresenter
 	{
 		$userId = $this->getEditableUserId();
 		$user = $this->getCurrentUserRow();
-		if (!$this->canEditUser($userId, (int) $user->{UserTableMap::COL_PERMISSION})) {
+		if (!$this->policy->canEditProfile($userId, (int) $user->{UserTableMap::COL_PERMISSION})) {
 			$this->error('Prístup zamietnutý', 403);
 		}
 
@@ -177,7 +176,7 @@ final class UserManagementPresenter extends AdminPresenter
 
 	private function createUserFormSucceeded(Form $form): void
 	{
-		if (!$this->getUser()->isAllowed(Resource::USER_MANAGEMENT->value) || !$this->canManageOtherUsers()) {
+		if (!$this->policy->canManageUsers()) {
 			$this->error('Prístup zamietnutý', 403);
 		}
 
@@ -190,11 +189,11 @@ final class UserManagementPresenter extends AdminPresenter
 	{
 		$userId = $this->getEditableUserId();
 		$user = $this->getCurrentUserRow();
-		if (!$this->canEditAccess((int) $user->{UserTableMap::COL_PERMISSION})) {
+		if (!$this->policy->canEditAccess((int) $user->{UserTableMap::COL_PERMISSION})) {
 			$this->error('Prístup zamietnutý', 403);
 		}
 
-		if ($form->getPermission() === UserRole::ADMIN->getPermissionId() && !$this->isAdmin()) {
+		if (!$this->policy->canAssignPermission($form->getPermission())) {
 			$this->error('Prístup zamietnutý', 403);
 		}
 
@@ -213,7 +212,7 @@ final class UserManagementPresenter extends AdminPresenter
 	{
 		$userId = $this->getEditableUserId();
 		$identity = $this->getUser()->getIdentity();
-		if (!$identity instanceof SimpleIdentity || $identity->getId() !== $userId) {
+		if (!$identity instanceof SimpleIdentity || !$this->policy->canChangeOwnPassword($userId)) {
 			$this->error('Prístup zamietnutý', 403);
 		}
 
@@ -249,7 +248,7 @@ final class UserManagementPresenter extends AdminPresenter
 	{
 		$userId = $this->getEditableUserId();
 		$permission = (int) $this->getCurrentUserRow()->{UserTableMap::COL_PERMISSION};
-		if ($this->getUser()->getId() === $userId || !$this->canEditUser($userId, $permission)) {
+		if (!$this->policy->canResetPassword($userId, $permission)) {
 			$this->error('Prístup zamietnutý', 403);
 		}
 		return $permission;
@@ -259,28 +258,31 @@ final class UserManagementPresenter extends AdminPresenter
 	{
 		$userId = $this->getEditableUserId();
 		$user = $this->getCurrentUserRow();
-		if (!$this->canEditUser($userId, (int) $user->{UserTableMap::COL_PERMISSION})) {
+		if (!$this->policy->canEditProfile($userId, (int) $user->{UserTableMap::COL_PERMISSION})) {
 			$this->error('Prístup zamietnutý', 403);
 		}
 
 		$upload = $values->image;
-		if (!$upload instanceof FileUpload || !$upload->isOk()) {
-			$form->addError('Obrázok sa nepodarilo nahrať.');
+		assert($upload instanceof FileUpload);
+		$directory = $this->storageDirProvider->getUserImages();
+		$image = (string) ($user->{UserTableMap::COL_IMAGE} ?? '');
+
+		try {
+			$this->imageReplacementService->replace($upload, new ImageReplacement(
+				context: 'user.image',
+				entityTable: UserTableMap::TABLE_NAME,
+				entityId: $userId,
+				directory: $directory,
+				filePrefix: 'user-' . $userId,
+				currentPath: $image === '' ? null : $directory . '/' . $image,
+			), function (string $fileName) use ($userId): void {
+				$this->userRepository->updateImage($userId, $fileName);
+			});
+		} catch (InvalidImageException $e) {
+			$form->addError($e->getMessage());
 			return;
 		}
 
-		$extension = strtolower(pathinfo($upload->getName(), PATHINFO_EXTENSION));
-		if (!in_array($extension, ['jpg', 'jpeg', 'png'], true) || !$this->imageValidator->isImage($upload->getTemporaryFile())) {
-			$form->addError('Iba obrázky typu .png, .jpg');
-			return;
-		}
-
-		$fileName = 'user-' . $userId . '-' . Random::generate(10, '0-9a-z') . '.' . $extension;
-		$directory = $this->directoryProvider->getRootDir() . '/www/' . $this->storageDirProvider->getUserImages();
-		FileSystem::createDir($directory);
-		$upload->move($directory . '/' . $fileName);
-
-		$this->userRepository->updateImage($userId, $fileName);
 		$this->flashMessage('Obrázok bol nahraný.', 'success');
 		$this->redirect('this');
 	}
@@ -297,20 +299,20 @@ final class UserManagementPresenter extends AdminPresenter
 
 		$permission = (int) $user->{UserTableMap::COL_PERMISSION};
 		if ($context === 'user.access') {
-			if (!$this->canEditAccess($permission)) {
+			if (!$this->policy->canEditAccess($permission)) {
 				$this->sendAutosavePartialError(403, 'Prístup zamietnutý.');
 			}
 			$request = $this->getHttpRequest();
 			if ($request->getPost('__autosave_field') === 'permission') {
 				$value = $request->getPost('__autosave_value');
-				if (!is_string($value) || !isset($this->userRepository->findPermissionOptions($this->isAdmin())[$value])) {
+				if (!is_string($value) || !isset($this->userRepository->findPermissionOptions($this->policy->canManageAdmins())[$value])) {
 					$this->sendAutosavePartialError(403, 'Prístup zamietnutý.');
 				}
 			}
 			return;
 		}
 
-		if ($context === 'user.profile' && !$this->canEditUser($entityId, $permission)) {
+		if ($context === 'user.profile' && !$this->policy->canEditProfile($entityId, $permission)) {
 			$this->sendAutosavePartialError(403, 'Prístup zamietnutý.');
 		}
 	}
@@ -346,38 +348,6 @@ final class UserManagementPresenter extends AdminPresenter
 		}
 
 		return $this->currentUserRow = $user;
-	}
-
-	private function canEditUser(int $targetUserId, int $targetPermission): bool
-	{
-		if ($this->getUser()->getId() === $targetUserId) {
-			return true;
-		}
-
-		if (!$this->getUser()->isAllowed(Resource::USER_MANAGEMENT->value) || !$this->canManageOtherUsers()) {
-			return false;
-		}
-
-		return $targetPermission !== UserRole::ADMIN->getPermissionId() || $this->isAdmin();
-	}
-
-	private function canEditAccess(int $targetPermission): bool
-	{
-		if (!$this->getUser()->isAllowed(Resource::USER_MANAGEMENT->value) || !$this->canManageOtherUsers()) {
-			return false;
-		}
-
-		return $targetPermission !== UserRole::ADMIN->getPermissionId() || $this->isAdmin();
-	}
-
-	private function canManageOtherUsers(): bool
-	{
-		return $this->getUser()->isInRole(UserRole::CEO->value) || $this->isAdmin();
-	}
-
-	private function isAdmin(): bool
-	{
-		return $this->getUser()->isInRole(UserRole::ADMIN->value);
 	}
 
 	/**

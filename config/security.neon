@@ -3,9 +3,12 @@ services:
         factory: Nette\Security\Passwords(::PASSWORD_ARGON2ID, [cost: 12])
 
     security.authorizator:
-        factory: @App\Model\Security\Authorizator\AuthorizatorFactory::create()
+        factory: @App\Model\Security\Authorization\AuthorizatorFactory::create()
 
-    - App\Model\Security\Authorizator\AuthorizatorFactory
+    - App\Model\Security\Authorization\AuthorizatorFactory
+    - App\Model\Security\Authorization\MissingRegistryAccessPolicy
+    - App\Model\Security\Authorization\TodoAccessPolicy
+    - App\Model\Security\Authorization\UserAccessPolicy
 
     -
         class: App\Model\Security\AdminAuthenticator

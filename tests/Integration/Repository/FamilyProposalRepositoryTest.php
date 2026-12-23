@@ -2,7 +2,6 @@
 
 namespace Tests\Integration\Repository;
 
-use App\Model\Form\DTO\Admin\Proposal\ProposalUpdate\ProposalUpdateForm;
 use App\Model\Repository\FamilyProposalRepository;
 use App\Model\Table\FamilyProposalTableMap;
 use App\Model\Table\FamilyTableMap;
@@ -14,7 +13,7 @@ use Tests\Support\PHPUnit\DatabaseTestCase;
 
 final class FamilyProposalRepositoryTest extends DatabaseTestCase
 {
-	public function testProposalRepositoryListsUpdatesCreatesAndBuildsOptions(): void
+	public function testProposalRepositoryListsCreatesAndBuildsOptions(): void
 	{
 		$repository = $this->getContainer()->getByType(FamilyProposalRepository::class);
 		$userId = TestDatabase::createUser([
@@ -64,14 +63,6 @@ final class FamilyProposalRepositoryTest extends DatabaseTestCase
 		$familyRows = $repository->findRowsByFamilyId($familyId);
 		$updateRow = $repository->findUpdateRow($proposalId);
 
-		$repository->updateFromForm(new ProposalUpdateForm(
-			$proposalId,
-			1,
-			$selectedInactiveBabysitterId,
-			new \DateTimeImmutable('2026-09-01'),
-			new \DateTimeImmutable('2026-08-15'),
-			'Updated proposal',
-		));
 		$createdProposalId = $repository->createForFamily($familyId, $userId);
 		$createdProposal = $this->getDatabase()->table(FamilyProposalTableMap::TABLE_NAME)->get($createdProposalId);
 
@@ -90,11 +81,6 @@ final class FamilyProposalRepositoryTest extends DatabaseTestCase
 		self::assertSame('Proposal Anna B-PROP', $repository->findBabysitterOptions()[$babysitterId]);
 		self::assertSame('Inactive Selected B-001', $repository->findBabysitterOptions($selectedInactiveBabysitterId)[$selectedInactiveBabysitterId]);
 
-		$updatedProposal = $this->getDatabase()->table(FamilyProposalTableMap::TABLE_NAME)->get($proposalId);
-		self::assertNotNull($updatedProposal);
-		self::assertSame($selectedInactiveBabysitterId, (int) $updatedProposal->{FamilyProposalTableMap::COL_BABYSITTER_ID});
-		self::assertSame('2026-09-01', $updatedProposal->{FamilyProposalTableMap::COL_DATE_STARTING_WORK}->format('Y-m-d'));
-		self::assertSame('Updated proposal', $updatedProposal->{FamilyProposalTableMap::COL_NOTICE});
 		self::assertNotNull($createdProposal);
 		self::assertSame($familyId, (int) $createdProposal->{FamilyProposalTableMap::COL_FAMILY_ID});
 		self::assertSame($userId, (int) $createdProposal->{FamilyProposalTableMap::COL_USER_CREATED});

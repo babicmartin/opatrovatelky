@@ -8,7 +8,7 @@ use App\Model\Enum\MissingRegistry\MissingType;
 use App\Model\Factory\PaginatorFactory;
 use App\Model\Repository\MissingRegistryRepository;
 use App\Model\Repository\UserRepository;
-use App\Model\Service\MissingRegistry\MissingRegistryAccessPolicy;
+use App\Model\Security\Authorization\MissingRegistryAccessPolicy;
 use App\Model\Service\MissingRegistry\MissingRegistryException;
 use App\Model\Service\MissingRegistry\MissingRegistryWriteService;
 use App\Model\Utils\Paginator\Paginator;

@@ -4,6 +4,7 @@ namespace App\UI\Admin\Control\Todo\TodoClosedList;
 
 use App\Model\Factory\PaginatorFactory;
 use App\Model\Repository\TodoClientRepository;
+use App\Model\Security\Authorization\TodoAccessPolicy;
 use App\Model\Utils\Paginator\Paginator;
 use Nette\Application\UI\Control;
 
@@ -12,12 +13,6 @@ class TodoClosedListControl extends Control
 	private const int ITEMS_PER_PAGE = 30;
 
 	private int $page = 1;
-
-	private ?int $userId = null;
-
-	private bool $canViewAll = false;
-
-	private bool $canManage = false;
 
 	private ?int $statusId = null;
 
@@ -28,6 +23,7 @@ class TodoClosedListControl extends Control
 
 	public function __construct(
 		private readonly TodoClientRepository $todoClientRepository,
+		private readonly TodoAccessPolicy $policy,
 		private readonly PaginatorFactory $paginatorFactory,
 	) {
 	}
@@ -35,15 +31,6 @@ class TodoClosedListControl extends Control
 	public function setPage(int $page): static
 	{
 		$this->page = max(1, $page);
-
-		return $this;
-	}
-
-	public function setContext(?int $userId, bool $canViewAll, bool $canManage): static
-	{
-		$this->userId = $userId;
-		$this->canViewAll = $canViewAll;
-		$this->canManage = $canManage;
 
 		return $this;
 	}
@@ -61,7 +48,7 @@ class TodoClosedListControl extends Control
 		$template->setFile(__DIR__ . '/templates/TodoClosedListControl.latte');
 		$template->rows = $this->getRows();
 		$template->paginator = $this->createPaginator();
-		$template->canManage = $this->canManage;
+		$template->canManage = $this->policy->canManage();
 		$template->render();
 	}
 
@@ -75,8 +62,8 @@ class TodoClosedListControl extends Control
 			$this->rows = $this->todoClientRepository->findDoneTodoRows(
 				$this->page,
 				self::ITEMS_PER_PAGE,
-				$this->userId,
-				$this->canViewAll,
+				$this->policy->getCurrentUserId(),
+				$this->policy->canViewAll(),
 				$this->statusId,
 				$pageCount,
 			);

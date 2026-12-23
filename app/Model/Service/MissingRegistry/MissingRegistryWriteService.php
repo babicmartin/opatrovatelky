@@ -6,6 +6,7 @@ use App\Model\DTO\MissingRegistry\MissingRegistryInput;
 use App\Model\DTO\MissingRegistry\MissingRegistryRecord;
 use App\Model\Enum\MissingRegistry\MissingType;
 use App\Model\Repository\MissingRegistryRepository;
+use App\Model\Security\Authorization\MissingRegistryAccessPolicy;
 use App\Model\Service\Audit\ChangeAuditLogger;
 use App\Model\Table\MissingRegistryTableMap;
 use DateTimeImmutable;

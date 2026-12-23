@@ -9,7 +9,7 @@ use Tests\Support\PHPUnit\DatabaseTestCase;
 
 final class TranslateRepositoryTest extends DatabaseTestCase
 {
-	public function testFindRowsMapsAndOrdersByIdDescAndUpdateGermanPersists(): void
+	public function testFindRowsMapsAndOrdersByIdDesc(): void
 	{
 		$repository = $this->getContainer()->getByType(TranslateRepository::class);
 		$firstId = TestDatabase::insert(TranslateTableMap::TABLE_NAME, [
@@ -27,10 +27,5 @@ final class TranslateRepositoryTest extends DatabaseTestCase
 		self::assertSame('Ďakujem', $rows[0]['slovak']);
 		self::assertSame('', $rows[0]['german']);
 		self::assertSame('Guten Tag', $rows[1]['german']);
-
-		$repository->updateGerman($secondId, ['german' => 'Danke']);
-
-		$updated = $repository->findRows();
-		self::assertSame('Danke', $updated[0]['german']);
 	}
 }

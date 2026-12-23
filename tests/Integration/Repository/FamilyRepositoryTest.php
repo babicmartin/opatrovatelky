@@ -2,9 +2,6 @@
 
 namespace Tests\Integration\Repository;
 
-use App\Model\Form\DTO\Admin\Family\FamilyAddress\FamilyAddressForm;
-use App\Model\Form\DTO\Admin\Family\FamilyInfo\FamilyInfoForm;
-use App\Model\Form\DTO\Admin\Family\FamilyShortInfo\FamilyShortInfoForm;
 use App\Model\Repository\FamilyRepository;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\PartnerTableMap;
@@ -33,78 +30,46 @@ final class FamilyRepositoryTest extends DatabaseTestCase
 		self::assertSame(0, (int) $project->{FamilyTableMap::COL_DELETED});
 	}
 
-	public function testUpdateFromFormDtosPersistsFamilyAndProjectFields(): void
+	public function testFindUpdateRowReturnsStoredFamilyAndProjectFields(): void
 	{
-		$repository = $this->repository();
 		$userId = TestDatabase::createUser([
 			UserTableMap::COL_EMAIL => 'agent4.family@example.test',
 		]);
-		$partnerId = TestDatabase::createPartner([
-			PartnerTableMap::COL_NAME => 'Agent 4 partner',
-		]);
+		$partnerId = TestDatabase::createPartner();
 		$familyId = TestDatabase::createFamily([
 			FamilyTableMap::COL_CLIENT_NUMBER => 'F-AG4-001',
+			FamilyTableMap::COL_TYPE => 2,
+			FamilyTableMap::COL_PARTNER_ID => $partnerId,
+			FamilyTableMap::COL_USER_ID => $userId,
+			FamilyTableMap::COL_PHONE => '+431111111',
+			FamilyTableMap::COL_DATE_START => '2026-06-01',
+			FamilyTableMap::COL_DATE_TO => '2026-12-31',
+			FamilyTableMap::COL_COMPANY_NAME => 'Agent 4 GmbH',
+			FamilyTableMap::COL_NAME => 'Maria',
+			FamilyTableMap::COL_SURNAME => 'Familia',
+			FamilyTableMap::COL_CITY => 'Wien',
+			FamilyTableMap::COL_DE_PROJECT_NUMBER => 'DE-AG4-77',
+			FamilyTableMap::COL_STATE => 2,
+			FamilyTableMap::COL_PROJECT_DESCRIPTION => 'Project description',
 		]);
 
-		$repository->updateInfoFromForm(new FamilyInfoForm(
-			$familyId,
-			2,
-			$partnerId,
-			$userId,
-			$userId,
-			1,
-			'+431111111',
-			new \DateTimeImmutable('2026-06-01'),
-			new \DateTimeImmutable('2026-12-31'),
-			1,
-			1,
-			1,
-			'Project description',
-			'2 positions',
-			'1 available',
-		));
-		$repository->updateAddressFromForm(new FamilyAddressForm(
-			$familyId,
-			'Agent 4 GmbH',
-			'Maria',
-			'Familia',
-			'Hauptstrasse',
-			'10',
-			'1010',
-			'Wien',
-			'Billing text',
-			'Employer text',
-			'Accommodation address',
-			'Notice text',
-			'Kontaktova',
-			'Eva',
-			'+431222222',
-			'eva.kontaktova@example.test',
-			'+431333333',
-		));
-		$repository->updateShortInfoFromForm(new FamilyShortInfoForm(
-			$familyId,
-			'F-AG4-001',
-			'DE-AG4-77',
-			2,
-		));
-
-		$row = $this->getDatabase()->table(FamilyTableMap::TABLE_NAME)->get($familyId);
+		$row = $this->repository()->findUpdateRow($familyId);
 
 		self::assertNotNull($row);
-		self::assertSame(2, (int) $row->{FamilyTableMap::COL_TYPE});
-		self::assertSame($partnerId, (int) $row->{FamilyTableMap::COL_PARTNER_ID});
-		self::assertSame($userId, (int) $row->{FamilyTableMap::COL_USER_ID});
-		self::assertSame('+431111111', $row->{FamilyTableMap::COL_PHONE});
-		self::assertSame('2026-06-01', $row->{FamilyTableMap::COL_DATE_START}->format('Y-m-d'));
-		self::assertSame('2026-12-31', $row->{FamilyTableMap::COL_DATE_TO}->format('Y-m-d'));
-		self::assertSame('Agent 4 GmbH', $row->{FamilyTableMap::COL_COMPANY_NAME});
-		self::assertSame('Maria', $row->{FamilyTableMap::COL_NAME});
-		self::assertSame('Familia', $row->{FamilyTableMap::COL_SURNAME});
-		self::assertSame('Wien', $row->{FamilyTableMap::COL_CITY});
-		self::assertSame('DE-AG4-77', $row->{FamilyTableMap::COL_DE_PROJECT_NUMBER});
-		self::assertSame(2, (int) $row->{FamilyTableMap::COL_STATE});
-		self::assertSame('Project description', $row->{FamilyTableMap::COL_PROJECT_DESCRIPTION});
+		self::assertSame('F-AG4-001', $row['clientNumber']);
+		self::assertSame(2, $row['type']);
+		self::assertSame($partnerId, $row['partnerId']);
+		self::assertSame($userId, $row['userId']);
+		self::assertSame('+431111111', $row['phone']);
+		self::assertSame('2026-06-01', $row['dateStart']->format('Y-m-d'));
+		self::assertSame('2026-12-31', $row['dateTo']->format('Y-m-d'));
+		self::assertSame('Agent 4 GmbH', $row['companyName']);
+		self::assertSame('Maria', $row['name']);
+		self::assertSame('Familia', $row['surname']);
+		self::assertSame('Wien', $row['city']);
+		self::assertSame('DE-AG4-77', $row['deProjectNumber']);
+		self::assertSame(2, $row['state']);
+		self::assertSame('Project description', $row['projectDescription']);
 	}
 
 	public function testFindFamilyRowsAppliesTypeFiltersAndJoins(): void

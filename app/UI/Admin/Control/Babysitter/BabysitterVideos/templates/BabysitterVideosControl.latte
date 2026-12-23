@@ -72,9 +72,13 @@
 						<a href="{link download!, id: $video['id']}" class="btn btn-success btn-sm" title="Stiahnuť">
 							<i class="fas fa-download"></i>
 						</a>
-						<a n:if="$canDeleteVideos" href="{link delete!, id: $video['id']}" class="btn btn-danger btn-sm" title="Odstrániť" onclick="return confirm('Naozaj chcete vymazať toto video?');">
-							<i class="fas fa-trash"></i>
-						</a>
+						{if $canDeleteVideos}
+							{form "deleteForm-$video[id]", class => 'd-inline-block'}
+								<button n:name="delete" type="submit" class="btn btn-danger btn-sm" title="Odstrániť">
+									<i class="fas fa-trash"></i>
+								</button>
+							{/form}
+						{/if}
 					</td>
 				</tr>
 			</tbody>

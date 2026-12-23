@@ -27,6 +27,12 @@ Thumbs.db
 /www/documents/
 /www/export/
 /private/export/babysitter/ppt/
+
+# Documents, exports and videos of real people: never in Git
+/private/documents/
+/private/export/
+/private/videos/
+/private/replaced-images/
 /www/img/opatrovatelka/
 /www/img/users/
 /www/img/profil/
@@ -39,5 +45,13 @@ Thumbs.db
 # Reports and SQL migrations (run on the database by hand)
 /report/
 
-# Values of this machine (passwords, MEDIA_COOKIE_SECRET), see config/.env.example
-/env/
+# Values of this machine (passwords, MEDIA_COOKIE_SECRET): only the template and the test values are shared
+/env/*
+!/env/.env.example
+!/env/.env.test
+
+# Security ledger and other internal strategy documents
+/strategy/
+
+# Copy of the old public folder downloaded from production (contracts, personal data)
+/web/

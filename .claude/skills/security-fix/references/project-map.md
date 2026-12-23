@@ -83,7 +83,7 @@ Consequences to check on each presenter:
 - A sub-feature with its own resource (`FAMILY_MANAGEMENT`, `WORKER_MANAGEMENT`, `TODO_VIEW_ALL`, `PARTNER_FAMILY`) is not covered by the presenter's resource. Look for the explicit `isAllowed` at the entry point, not only in the template.
 - Error presenters and `Login:Login` do not extend `AdminPresenter`.
 
-ACL: `App\Model\Security\Authorizator\AuthorizatorFactory`. `ROLE_RESOURCES` lists, for each role, the resources that start at that role; roles inherit `dealerJunior` ← `dealer` ← `ceo` ← `admin`, `admin` is allowed everything, `guest` nothing. Resources are the enum `App\Model\Enum\Acl\Resource`, roles `App\Model\Enum\UserRole\UserRole`.
+ACL: `App\Model\Security\Authorization\AuthorizatorFactory`; rules that depend on the record are in `*AccessPolicy` classes in the same directory. `ROLE_RESOURCES` lists, for each role, the resources that start at that role; roles inherit `dealerJunior` ← `dealer` ← `ceo` ← `admin`, `admin` is allowed everything, `guest` nothing. Resources are the enum `App\Model\Enum\Acl\Resource`, roles `App\Model\Enum\UserRole\UserRole`.
 
 Controls check for themselves. The pattern is an `isAllowed(Resource::X->value)` at the top of `render()`, every `handle*`, every `createComponent*` and every form `onSuccess`, written inline (`BabysitterDocumentsControl`) or through a private helper (`TurnusDocumentsControl::assertCanManage()`).
 
@@ -122,8 +122,8 @@ What to try: a context of another presenter; a listed context with a foreign `id
 | Files under the web root | `www/documents`, `www/export`, `www/uploads`. `www/.htaccess` forbids `documents/` and `export/` with a rewrite rule; `security-scan.php status` prints the rule it finds for each folder |
 | Audit log | `app/Model/Service/Audit/ChangeAuditLogger.php` (`logCreated`, `logDeleted`, `logDocumentUploaded`, `logDocumentDeleted`), `ChangeLogRepository` |
 | Login, session | `app/UI/Login/`, `app/Model/Security/AdminAuthenticator.php`, `config/security.neon` |
-| Environment and secrets | `env/.env`, `config/.env.*`, `App\Model\Settings\EnvironmentFileLoader`, `App\Bootstrap::loadEnvironment()` |
-| Earlier security work | `workflow/_active/zabezpecenie-prihlasovania/`, `workflow/_active/authorizator/`, `workflow/cybersecurity/` (read before auditing `login` or `config`, so settled points are not raised again) |
+| Environment and secrets | `env/.env`, `env/.env.test`, `App\Model\Settings\EnvironmentFileLoader`, `App\Model\Settings\SecretKeyDetector` (masking in Tracy), `App\Bootstrap::loadEnvironment()`, `isDebugMode()` |
+| Earlier security work | `workflow/_active/zabezpecenie-prihlasovania/`, `workflow/_active/authorizator/`, `strategy/cybersecurity/` with its `archive/` (read before auditing `login` or `config`, so settled points are not raised again) |
 
 ## 6. Working with the test suite
 

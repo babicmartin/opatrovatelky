@@ -3,7 +3,7 @@
 namespace Tests\Smoke;
 
 use App\Model\Enum\UserRole\UserRole;
-use App\Model\Service\MissingRegistry\MissingRegistryAccessPolicy;
+use App\Model\Security\Authorization\MissingRegistryAccessPolicy;
 use App\Model\Table\MissingRegistryTableMap;
 use App\Model\Table\UserTableMap;
 use Dom\HTMLDocument;

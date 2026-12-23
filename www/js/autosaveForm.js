@@ -175,32 +175,44 @@
 		};
 	}
 
+	function getControlState(control) {
+		return getControlValue(control) + '|' + String(control.checked);
+	}
+
+	/*
+	 * A field changed while another one is being saved waits for its turn, otherwise its value
+	 * would be lost without any notice.
+	 */
+	function queueControl(form, control) {
+		if (form._autosaveControl === control && form._autosaveState === getControlState(control)) {
+			return;
+		}
+
+		form._autosaveQueue = form._autosaveQueue || [];
+		if (form._autosaveQueue.indexOf(control) === -1) {
+			form._autosaveQueue.push(control);
+		}
+	}
+
 	function submitForm(control) {
 		var form = control.closest(formSelector);
-		if (!form || form.dataset.autosaveSaving === '1') {
+		if (!form) {
+			return;
+		}
+
+		if (form.dataset.autosaveSaving === '1') {
+			queueControl(form, control);
 			return;
 		}
 
 		form.dataset.autosaveSaving = '1';
+		form._autosaveControl = control;
+		form._autosaveState = getControlState(control);
 		form.classList.remove('is-autosave-saved', 'is-autosave-error');
 		form.classList.add('is-autosave-saving');
 		markControl(control, savedBorder);
 		var request = buildAutosaveRequest(form, control);
 
-		/*
-		 * Legacy full-row autosave kept intentionally. Use this body to return to
-		 * the previous behavior where every blur/change posts the whole form:
-		 *
-		 * fetch(form.action, {
-		 *     method: form.method || 'POST',
-		 *     body: new FormData(form),
-		 *     headers: {
-		 *         'X-Requested-With': 'XMLHttpRequest',
-		 *         'Accept': 'application/json'
-		 *     },
-		 *     credentials: 'same-origin'
-		 * })
-		 */
 		fetch(request.url, {
 			method: form.method || 'POST',
 			body: request.body,
@@ -235,20 +247,32 @@
 			markControl(control, savedBorder);
 			resetControl(control);
 			if (control.classList.contains('updateSelectReload')) {
-				window.location.reload();
+				form._autosaveReload = true;
 			}
 		}).catch(function () {
 			form.classList.remove('is-autosave-saving', 'is-autosave-saved');
 			form.classList.add('is-autosave-error');
+			form._autosaveReload = false; // a reload would hide the error and drop the unsaved value
 			markControl(control, errorBorder);
 		}).finally(function () {
 			form.dataset.autosaveSaving = '0';
 			if (form._autosavePendingDatepickerControl instanceof HTMLElement) {
 				var pendingDatepickerControl = form._autosavePendingDatepickerControl;
 				form._autosavePendingDatepickerControl = null;
-				window.setTimeout(function () {
-					submitDatepickerControl(pendingDatepickerControl);
-				}, 0);
+				submitDatepickerControl(pendingDatepickerControl);
+			}
+
+			if (form.dataset.autosaveSaving === '1') {
+				return; // the waiting date is being saved now, the rest follows after it
+			}
+
+			if (form._autosaveQueue && form._autosaveQueue.length > 0) {
+				submitForm(form._autosaveQueue.shift());
+				return;
+			}
+
+			if (form._autosaveReload) {
+				window.location.reload();
 			}
 		});
 	}
@@ -281,6 +305,17 @@
 			}
 
 			submitForm(control);
+		}
+	});
+
+	/*
+	 * A form without a submit button is saved field by field only. Enter in its text field
+	 * fires "change", which saves the field; the browser must not send the whole form as well.
+	 */
+	document.addEventListener('submit', function (event) {
+		var form = event.target;
+		if (form instanceof HTMLFormElement && form.matches(formSelector) && !form.querySelector('[type="submit"]')) {
+			event.preventDefault();
 		}
 	});
 

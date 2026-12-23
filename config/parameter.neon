@@ -6,6 +6,7 @@ parameters:
         documents: documents
         privateDocuments: private/documents
         privateVideos: private/videos
+        replacedImages: private/replaced-images
         documentTypeImages: img/type
         babysitterPdf: private/export/babysitter/pdf
         babysitterHhsPpt: private/export/babysitter/ppt

@@ -3,7 +3,6 @@
 namespace App\UI\Admin\Turnus;
 
 use App\Model\Enum\Acl\Resource;
-use App\Model\Form\DTO\Admin\Turnus\TurnusUpdate\TurnusUpdateForm;
 use App\Model\Repository\TurnusRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
 use App\Model\Table\TurnusTableMap;
@@ -136,7 +135,6 @@ class TurnusPresenter extends AdminPresenter
 			$this->turnusRepository->findPaymentPeriodSelectOptions(),
 			$this->turnusRepository->findComplaintStatusSelectOptions(),
 			(int) ($turnus['workerType'] ?? 0) === 2,
-			$this->turnusUpdateFormSucceeded(...),
 		);
 	}
 
@@ -176,14 +174,6 @@ class TurnusPresenter extends AdminPresenter
 
 		return $this->turnusDocumentsControlFactory->create()
 			->setContext($this->turnusId);
-	}
-
-	private function turnusUpdateFormSucceeded(TurnusUpdateForm $form): void
-	{
-		$this->assertCanManage();
-		$this->tryHandleAutosavePartialRequest();
-		$this->turnusRepository->updateFromForm($form);
-		$this->finishAutosave();
 	}
 
 	private function createTurnusFormSucceeded(Form $form): void

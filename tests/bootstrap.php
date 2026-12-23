@@ -14,5 +14,5 @@ putenv('APP_ENV=test');
 $_ENV['APP_ENV'] = 'test';
 $_SERVER['APP_ENV'] = 'test';
 
-// Test values come from config/.env.test (plus the optional, git-ignored config/.env.test.local).
+// Test values come from env/.env.test (plus the optional, git-ignored env/.env.test.local).
 App\Bootstrap::loadEnvironment(App\Model\Enum\Settings\Environment::TEST);

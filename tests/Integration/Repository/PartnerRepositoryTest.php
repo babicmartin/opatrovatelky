@@ -2,7 +2,6 @@
 
 namespace Tests\Integration\Repository;
 
-use App\Model\Form\DTO\Admin\Partner\PartnerUpdate\PartnerUpdateForm;
 use App\Model\Repository\PartnerRepository;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\PartnerTableMap;
@@ -11,30 +10,20 @@ use Tests\Support\PHPUnit\DatabaseTestCase;
 
 final class PartnerRepositoryTest extends DatabaseTestCase
 {
-	public function testPartnerRepositoryCreatesUpdatesFiltersAndCountsActiveFamilies(): void
+	public function testPartnerRepositoryCreatesFiltersAndCountsActiveFamilies(): void
 	{
 		$repository = $this->getContainer()->getByType(PartnerRepository::class);
 		$partnerId = $repository->createEmptyPartner();
 
-		$repository->updateFromForm(new PartnerUpdateForm(
-			$partnerId,
-			'Agent 5 partner',
-			'Partnerstrasse',
-			'7',
-			'1010',
-			'Wien',
-			2,
-			new \DateTimeImmutable('2026-02-20'),
-			'Partnerova',
-			'Zuzana',
-			'87654321',
-			'AT87654321',
-			'https://partner.example.test',
-			'+431234567',
-			'<span>partner@example.test</span>',
-			1,
-			'Partner notice',
-		));
+		$this->getDatabase()->table(PartnerTableMap::TABLE_NAME)->wherePrimary($partnerId)->update([
+			PartnerTableMap::COL_NAME => 'Agent 5 partner',
+			PartnerTableMap::COL_STATE => 2,
+			PartnerTableMap::COL_DATE_START => '2026-02-20',
+			PartnerTableMap::COL_WEB => 'https://partner.example.test',
+			PartnerTableMap::COL_EMAIL => '<span>partner@example.test</span>',
+			PartnerTableMap::COL_STATUS => 1,
+			PartnerTableMap::COL_NOTICE => 'Partner notice',
+		]);
 		TestDatabase::createPartner([
 			PartnerTableMap::COL_NAME => 'Other partner',
 			PartnerTableMap::COL_STATE => 1,

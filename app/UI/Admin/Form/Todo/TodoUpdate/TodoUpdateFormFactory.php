@@ -2,22 +2,19 @@
 
 namespace App\UI\Admin\Form\Todo\TodoUpdate;
 
-use App\Model\Enum\Acl\Resource;
 use App\Model\Form\DTO\Admin\Todo\TodoUpdate\TodoUpdateForm;
 use App\Model\Form\Factory\BaseFormFactory;
-use App\Model\Repository\TodoClientRepository;
+use App\Model\Security\Authorization\TodoAccessPolicy;
 use App\Model\Utils\Date\DateService;
 use Nette\Application\ForbiddenRequestException;
 use Nette\Application\UI\Form;
-use Nette\Security\User;
 use Nette\Utils\ArrayHash;
 
 final readonly class TodoUpdateFormFactory
 {
 	public function __construct(
 		private BaseFormFactory $baseFormFactory,
-		private TodoClientRepository $todoClientRepository,
-		private User $user,
+		private TodoAccessPolicy $policy,
 		private DateService $dateService,
 	) {
 	}
@@ -38,7 +35,7 @@ final readonly class TodoUpdateFormFactory
 		array $statusOptions,
 		callable $onSuccess,
 	): Form {
-		if (!$this->canAccessTodo((int) $todo['id'])) {
+		if (!$this->policy->canEdit((int) $todo['id'])) {
 			throw new ForbiddenRequestException('Prístup zamietnutý');
 		}
 
@@ -85,7 +82,7 @@ final readonly class TodoUpdateFormFactory
 			->setHtmlAttribute('class', 'd-none');
 
 		$form->onSuccess[] = function (Form $form, ArrayHash $values) use ($onSuccess): void {
-			if (!$this->canAccessTodo((int) $values->id)) {
+			if (!$this->policy->canEdit((int) $values->id)) {
 				throw new ForbiddenRequestException('Prístup zamietnutý');
 			}
 
@@ -106,19 +103,5 @@ final readonly class TodoUpdateFormFactory
 		};
 
 		return $form;
-	}
-
-	private function canAccessTodo(int $id): bool
-	{
-		if (!$this->user->isAllowed(Resource::TODO->value)) {
-			return false;
-		}
-
-		$userId = $this->user->isLoggedIn() ? (int) $this->user->getId() : null;
-		return $this->todoClientRepository->getItemForUser(
-			$id,
-			$userId,
-			$this->user->isAllowed(Resource::TODO_VIEW_ALL->value),
-		) !== null;
 	}
 }

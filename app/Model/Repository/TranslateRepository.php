@@ -42,16 +42,6 @@ class TranslateRepository extends BaseRepository
 	}
 
 	/**
-	 * @param array{german:mixed} $data
-	 */
-	public function updateGerman(int $id, array $data): void
-	{
-		$this->update($id, [
-			TranslateTableMap::COL_GERMAN => (string) ($data['german'] ?? ''),
-		]);
-	}
-
-	/**
 	 * @return array{id:int,slovak:string,german:string}
 	 */
 	private function mapRow(ActiveRow $row): array

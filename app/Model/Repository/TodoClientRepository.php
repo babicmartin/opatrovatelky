@@ -15,6 +15,17 @@ class TodoClientRepository extends BaseRepository
 {
 	private const int STATUS_DONE = 1;
 
+	/**
+	 * Tasks (alias `tc`) the user may see without the view-all right: given by them, assigned to them, or belonging
+	 * to nobody. Takes the user's ID three times. The same rule for one loaded row is in getItemForUser().
+	 */
+	private const string VISIBLE_TO_USER_SQL = '(tc.' . TodoClientTableMap::COL_TODO_FROM_USER . ' = ?'
+		. ' OR tc.' . TodoClientTableMap::COL_TODO_TO_USER_1 . ' = ?'
+		. ' OR tc.' . TodoClientTableMap::COL_TODO_TO_USER_2 . ' = ?'
+		. ' OR (tc.' . TodoClientTableMap::COL_TODO_FROM_USER . ' = 0'
+		. ' AND tc.' . TodoClientTableMap::COL_TODO_TO_USER_1 . ' = 0'
+		. ' AND tc.' . TodoClientTableMap::COL_TODO_TO_USER_2 . ' = 0))';
+
 	protected function getTableName(): string
 	{
 		return TodoClientTableMap::TABLE_NAME;
@@ -40,16 +51,8 @@ class TodoClientRepository extends BaseRepository
 		}
 
 		if (!$canViewAll) {
-			$visibleUserId = $userId ?? 0;
-			$where[] = '(tc.' . TodoClientTableMap::COL_TODO_FROM_USER . ' = ?'
-				. ' OR tc.' . TodoClientTableMap::COL_TODO_TO_USER_1 . ' = ?'
-				. ' OR tc.' . TodoClientTableMap::COL_TODO_TO_USER_2 . ' = ?'
-				. ' OR (tc.' . TodoClientTableMap::COL_TODO_FROM_USER . ' = 0'
-				. ' AND tc.' . TodoClientTableMap::COL_TODO_TO_USER_1 . ' = 0'
-				. ' AND tc.' . TodoClientTableMap::COL_TODO_TO_USER_2 . ' = 0))';
-			$params[] = $visibleUserId;
-			$params[] = $visibleUserId;
-			$params[] = $visibleUserId;
+			$where[] = self::VISIBLE_TO_USER_SQL;
+			$params = [...$params, ...array_fill(0, 3, $userId ?? 0)];
 		}
 
 		$whereSql = implode(' AND ', $where);
@@ -120,16 +123,8 @@ class TodoClientRepository extends BaseRepository
 		$params = [self::STATUS_DONE];
 
 		if (!$canViewAll) {
-			$visibleUserId = $userId ?? 0;
-			$where[] = '(tc.' . TodoClientTableMap::COL_TODO_FROM_USER . ' = ?'
-				. ' OR tc.' . TodoClientTableMap::COL_TODO_TO_USER_1 . ' = ?'
-				. ' OR tc.' . TodoClientTableMap::COL_TODO_TO_USER_2 . ' = ?'
-				. ' OR (tc.' . TodoClientTableMap::COL_TODO_FROM_USER . ' = 0'
-				. ' AND tc.' . TodoClientTableMap::COL_TODO_TO_USER_1 . ' = 0'
-				. ' AND tc.' . TodoClientTableMap::COL_TODO_TO_USER_2 . ' = 0))';
-			$params[] = $visibleUserId;
-			$params[] = $visibleUserId;
-			$params[] = $visibleUserId;
+			$where[] = self::VISIBLE_TO_USER_SQL;
+			$params = [...$params, ...array_fill(0, 3, $userId ?? 0)];
 		}
 
 		$whereSql = implode(' AND ', $where);

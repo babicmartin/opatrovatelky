@@ -3,7 +3,6 @@
 namespace App\UI\Admin\Partner;
 
 use App\Model\Enum\Acl\Resource;
-use App\Model\Form\DTO\Admin\Partner\PartnerUpdate\PartnerUpdateForm;
 use App\Model\Repository\PartnerRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
 use App\Model\Table\PartnerTableMap;
@@ -77,7 +76,6 @@ class PartnerPresenter extends AdminPresenter
 			$this->getPartner(),
 			$this->partnerRepository->findCountrySelectOptions(),
 			$this->partnerRepository->findStatusSelectOptions(),
-			$this->partnerUpdateFormSucceeded(...),
 		);
 	}
 
@@ -98,17 +96,6 @@ class PartnerPresenter extends AdminPresenter
 	{
 		return $this->partnerDocumentsControlFactory->create()
 			->setContext($this->partnerId);
-	}
-
-	private function partnerUpdateFormSucceeded(PartnerUpdateForm $form): void
-	{
-		if (!$this->getUser()->isAllowed(Resource::PARTNER->value)) {
-			$this->error('Prístup zamietnutý', 403);
-		}
-
-		$this->tryHandleAutosavePartialRequest();
-		$this->partnerRepository->updateFromForm($form);
-		$this->finishAutosave();
 	}
 
 	private function createPartnerFormSucceeded(Form $form): void
@@ -135,14 +122,5 @@ class PartnerPresenter extends AdminPresenter
 		}
 
 		return $this->partner;
-	}
-
-	private function finishAutosave(): void
-	{
-		if ($this->isAjax()) {
-			$this->sendJson(['success' => true]);
-		}
-
-		$this->redirect('this');
 	}
 }

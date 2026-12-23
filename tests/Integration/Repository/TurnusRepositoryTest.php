@@ -2,7 +2,6 @@
 
 namespace Tests\Integration\Repository;
 
-use App\Model\Form\DTO\Admin\Turnus\TurnusUpdate\TurnusUpdateForm;
 use App\Model\Repository\TurnusRepository;
 use App\Model\Table\AgencyTableMap;
 use App\Model\Table\FamilyTableMap;
@@ -36,79 +35,54 @@ final class TurnusRepositoryTest extends DatabaseTestCase
 		self::assertSame(0, (int) $row->{TurnusTableMap::COL_DELETED});
 	}
 
-	public function testUpdateFromFormPersistsTurnusFields(): void
+	public function testFindUpdateRowReturnsStoredTurnusFields(): void
 	{
-		$repository = $this->repository();
 		$userId = TestDatabase::createUser([
 			UserTableMap::COL_EMAIL => 'agent4.turnus.update@example.test',
 			UserTableMap::COL_PERMISSION => 5,
 		]);
-		$agencyId = TestDatabase::createAgency([
-			AgencyTableMap::COL_NAME => 'Turnus update agency',
-		]);
-		$partnerId = TestDatabase::createPartner([
-			PartnerTableMap::COL_NAME => 'Turnus update partner',
-		]);
+		$agencyId = TestDatabase::createAgency();
+		$partnerId = TestDatabase::createPartner();
 		$familyId = TestDatabase::createFamily([
 			FamilyTableMap::COL_CLIENT_NUMBER => 'F-AG4-TU',
 		]);
 		$babysitterId = TestDatabase::createBabysitter([
 			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-AG4-TU',
 		]);
-		$turnusId = TestDatabase::createTurnus();
+		$turnusId = TestDatabase::createTurnus([
+			TurnusTableMap::COL_STATUS => 1,
+			TurnusTableMap::COL_FAMILY_ID => $familyId,
+			TurnusTableMap::COL_BABYSITTER_ID => $babysitterId,
+			TurnusTableMap::COL_DATE_FROM => '2026-06-15',
+			TurnusTableMap::COL_DATE_TO => '2026-07-15',
+			TurnusTableMap::COL_USER_ID => $userId,
+			TurnusTableMap::COL_AGENCY_ID => $agencyId,
+			TurnusTableMap::COL_PARTNER_ID => $partnerId,
+			TurnusTableMap::COL_PREINVOICE_NUMBER => 'PRE-AG4',
+			TurnusTableMap::COL_INVOICE_NUMBER => 'INV-AG4',
+			TurnusTableMap::COL_FEE => 1000.5,
+			TurnusTableMap::COL_REMAINING_PAYMENT => 123.45,
+			TurnusTableMap::COL_NOTICE => 'Turnus notice',
+			TurnusTableMap::COL_COMPLAINT => 'Complaint text',
+		]);
 
-		$repository->updateFromForm(new TurnusUpdateForm(
-			$turnusId,
-			1,
-			$familyId,
-			$babysitterId,
-			new \DateTimeImmutable('2026-06-15'),
-			new \DateTimeImmutable('2026-07-15'),
-			$userId,
-			$agencyId,
-			$partnerId,
-			1,
-			1,
-			'PRE-AG4',
-			'INV-AG4',
-			1,
-			1000.5,
-			100.25,
-			50.75,
-			12.5,
-			13.5,
-			'bus',
-			20.0,
-			1.5,
-			'SVA text',
-			30.0,
-			40.0,
-			1,
-			4.5,
-			2,
-			123.45,
-			'Turnus notice',
-			'Complaint text',
-			1,
-		));
-
-		$row = $this->getDatabase()->table(TurnusTableMap::TABLE_NAME)->get($turnusId);
+		$row = $this->repository()->findUpdateRow($turnusId);
 
 		self::assertNotNull($row);
-		self::assertSame(1, (int) $row->{TurnusTableMap::COL_STATUS});
-		self::assertSame($familyId, (int) $row->{TurnusTableMap::COL_FAMILY_ID});
-		self::assertSame($babysitterId, (int) $row->{TurnusTableMap::COL_BABYSITTER_ID});
-		self::assertSame('2026-06-15', $row->{TurnusTableMap::COL_DATE_FROM}->format('Y-m-d'));
-		self::assertSame('2026-07-15', $row->{TurnusTableMap::COL_DATE_TO}->format('Y-m-d'));
-		self::assertSame($userId, (int) $row->{TurnusTableMap::COL_USER_ID});
-		self::assertSame($agencyId, (int) $row->{TurnusTableMap::COL_AGENCY_ID});
-		self::assertSame($partnerId, (int) $row->{TurnusTableMap::COL_PARTNER_ID});
-		self::assertSame('PRE-AG4', $row->{TurnusTableMap::COL_PREINVOICE_NUMBER});
-		self::assertSame('INV-AG4', $row->{TurnusTableMap::COL_INVOICE_NUMBER});
-		self::assertSame(1000.5, (float) $row->{TurnusTableMap::COL_FEE});
-		self::assertSame(123.45, (float) $row->{TurnusTableMap::COL_REMAINING_PAYMENT});
-		self::assertSame('Turnus notice', $row->{TurnusTableMap::COL_NOTICE});
-		self::assertSame('Complaint text', $row->{TurnusTableMap::COL_COMPLAINT});
+		self::assertSame(1, $row['status']);
+		self::assertSame($familyId, $row['familyId']);
+		self::assertSame($babysitterId, $row['babysitterId']);
+		self::assertSame('2026-06-15', $row['dateFrom']->format('Y-m-d'));
+		self::assertSame('2026-07-15', $row['dateTo']->format('Y-m-d'));
+		self::assertSame($userId, $row['userId']);
+		self::assertSame($agencyId, $row['agencyId']);
+		self::assertSame($partnerId, $row['partnerId']);
+		self::assertSame('PRE-AG4', $row['preinvoiceNumber']);
+		self::assertSame('INV-AG4', $row['invoiceNumber']);
+		self::assertSame(1000.5, (float) $row['fee']);
+		self::assertSame(123.45, (float) $row['remainingPayment']);
+		self::assertSame('Turnus notice', $row['notice']);
+		self::assertSame('Complaint text', $row['complaint']);
 	}
 
 	public function testFindTurnusRowsAppliesFiltersAndSelectOptionMethods(): void

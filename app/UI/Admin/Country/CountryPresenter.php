@@ -2,20 +2,19 @@
 
 namespace App\UI\Admin\Country;
 
-use App\Model\DataProvider\Directory\DirectoryProvider;
 use App\Model\DataProvider\Directory\StorageDirProvider;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Repository\CountryRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
+use App\Model\Service\Image\ImageReplacement;
+use App\Model\Service\Image\ImageReplacementService;
+use App\Model\Service\Image\InvalidImageException;
 use App\Model\Table\CountryTableMap;
-use App\Model\Utils\Validator\ImageValidator;
 use App\UI\Admin\AdminPresenter;
 use App\UI\Admin\Form\Country\CountryUpdate\CountryUpdateFormFactory;
 use Nette\Application\UI\Form;
 use Nette\Http\FileUpload;
 use Nette\Utils\ArrayHash;
-use Nette\Utils\FileSystem;
-use Nette\Utils\Random;
 
 final class CountryPresenter extends AdminPresenter
 {
@@ -25,9 +24,8 @@ final class CountryPresenter extends AdminPresenter
 	public function __construct(
 		private readonly CountryRepository $countryRepository,
 		private readonly CountryUpdateFormFactory $countryUpdateFormFactory,
-		private readonly DirectoryProvider $directoryProvider,
 		private readonly StorageDirProvider $storageDirProvider,
-		private readonly ImageValidator $imageValidator,
+		private readonly ImageReplacementService $imageReplacementService,
 		private readonly ChangeAuditLogger $changeAuditLogger,
 	) {
 		parent::__construct();
@@ -129,24 +127,24 @@ final class CountryPresenter extends AdminPresenter
 		}
 
 		$upload = $values->image;
-		if (!$upload instanceof FileUpload || !$upload->isOk()) {
-			$form->addError('Obrázok sa nepodarilo nahrať.');
-			return;
-		}
-
-		$extension = strtolower(pathinfo($upload->getName(), PATHINFO_EXTENSION));
-		if (!in_array($extension, ['jpg', 'jpeg', 'png'], true) || !$this->imageValidator->isImage($upload->getTemporaryFile())) {
-			$form->addError('Iba obrázky typu .png, .jpg');
-			return;
-		}
-
+		assert($upload instanceof FileUpload);
 		$country = $this->getCountry();
-		$fileName = 'country-' . $country['id'] . '-' . Random::generate(10, '0-9a-z') . '.' . $extension;
-		$directory = $this->directoryProvider->getRootDir() . '/www/' . $this->storageDirProvider->getCountryImages();
-		FileSystem::createDir($directory);
-		$upload->move($directory . '/' . $fileName);
+		$directory = $this->storageDirProvider->getCountryImages();
 
-		$this->countryRepository->updateImage($country['id'], $fileName);
+		try {
+			$this->imageReplacementService->replace($upload, new ImageReplacement(
+				context: 'country.image',
+				entityTable: CountryTableMap::TABLE_NAME,
+				entityId: $country['id'],
+				directory: $directory,
+				filePrefix: 'country-' . $country['id'],
+				currentPath: $country['image'] === '' ? null : $directory . '/' . $country['image'],
+			), fn (string $fileName) => $this->countryRepository->updateImage($country['id'], $fileName));
+		} catch (InvalidImageException $e) {
+			$form->addError($e->getMessage());
+			return;
+		}
+
 		$this->flashMessage('Obrázok bol nahraný.', 'success');
 		$this->redirect('this');
 	}

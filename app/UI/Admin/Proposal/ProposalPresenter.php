@@ -3,7 +3,6 @@
 namespace App\UI\Admin\Proposal;
 
 use App\Model\Enum\Acl\Resource;
-use App\Model\Form\DTO\Admin\Proposal\ProposalUpdate\ProposalUpdateForm;
 use App\Model\Repository\FamilyProposalRepository;
 use App\UI\Admin\AdminPresenter;
 use App\UI\Admin\Control\Proposal\ProposalList\ProposalListPresenterTrait;
@@ -57,20 +56,6 @@ class ProposalPresenter extends AdminPresenter
 			$proposal,
 			$this->familyProposalRepository->findStatusOptions(),
 			$this->familyProposalRepository->findBabysitterOptions((int) $proposal['babysitterId']),
-			$this->proposalUpdateFormSucceeded(...),
 		);
-	}
-
-	private function proposalUpdateFormSucceeded(ProposalUpdateForm $form): void
-	{
-		$this->tryHandleAutosavePartialRequest();
-		$this->familyProposalRepository->updateFromForm($form);
-
-		if ($this->isAjax()) {
-			$this->sendJson(['success' => true]);
-		}
-
-		$this->flashMessage('Návrh bol uložený.', 'success');
-		$this->redirect('this');
 	}
 }

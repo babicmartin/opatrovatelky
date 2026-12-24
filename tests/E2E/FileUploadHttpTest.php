@@ -3,6 +3,7 @@
 namespace Tests\E2E;
 
 use App\Model\DataProvider\Directory\StorageDirProvider;
+use App\Model\DTO\Babysitter\VideoFile;
 use App\Model\Repository\BabysitterVideoRepository;
 use App\Model\Table\BabysitterVideoTableMap;
 use App\Model\Table\FileTableMap;
@@ -111,17 +112,15 @@ final class FileUploadHttpTest extends DatabaseTestCase
 		$mp4 = file_get_contents(__DIR__ . '/../Support/fixtures/sample-video.mp4');
 		self::assertIsString($mp4);
 		file_put_contents($this->directory . '/control.mp4', $mp4);
-		$this->getContainer()->getByType(BabysitterVideoRepository::class)->insertVideo([
-			'babysitterId' => $id,
-			'originalName' => 'control.mp4',
-			'storedName' => 'control.mp4',
-			'extension' => 'mp4',
-			'mimeType' => 'video/mp4',
-			'sizeBytes' => strlen($mp4),
-			'durationSeconds' => 1,
-			'checksumSha256' => hash('sha256', $mp4),
-			'uploadedByUserId' => $this->userId,
-		]);
+		$this->getContainer()->getByType(BabysitterVideoRepository::class)->insertVideo($id, new VideoFile(
+			originalName: 'control.mp4',
+			storedName: 'control.mp4',
+			extension: 'mp4',
+			mimeType: 'video/mp4',
+			sizeBytes: strlen($mp4),
+			durationSeconds: 1,
+			checksumSha256: hash('sha256', $mp4),
+		), $this->userId);
 		$rows = $this->rows(BabysitterVideoTableMap::TABLE_NAME);
 		$files = scandir($this->directory);
 

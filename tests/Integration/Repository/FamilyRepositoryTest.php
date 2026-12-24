@@ -8,10 +8,13 @@ use App\Model\Repository\FamilyRepository;
 use App\Model\Table\FamilyTableMap;
 use DateTimeImmutable;
 use Tests\Support\Database\TestDatabase;
+use Tests\Support\PHPUnit\ClientNumberRaceTrait;
 use Tests\Support\PHPUnit\DatabaseTestCase;
 
 final class FamilyRepositoryTest extends DatabaseTestCase
 {
+	use ClientNumberRaceTrait;
+
 	public function testCreateEmptyFamilyAndProjectSetExpectedTypes(): void
 	{
 		$repository = $this->repository();
@@ -160,24 +163,60 @@ final class FamilyRepositoryTest extends DatabaseTestCase
 	public function testDeletedFamilyIsOfferedOnlyWhereItIsSaved(): void
 	{
 		$repository = $this->repository();
-		$create = static fn (string $surname, int $deleted): int => TestDatabase::createFamily([
+		$create = static fn (string $surname, string $number, int $deleted): int => TestDatabase::createFamily([
 			FamilyTableMap::COL_NAME => 'Maria',
 			FamilyTableMap::COL_SURNAME => $surname,
-			FamilyTableMap::COL_CLIENT_NUMBER => 'F-1',
+			FamilyTableMap::COL_CLIENT_NUMBER => $number,
 			FamilyTableMap::COL_DELETED => $deleted,
 		]);
-		$livingId = $create('Biela', 0);
-		$deletedId = $create('Zmazana', 1);
-		$create('Ina zmazana', 1);
+		$livingId = $create('Biela', 'F-1', 0);
+		$deletedId = $create('Zmazana', 'F-2', 1);
+		$create('Ina zmazana', 'F-3', 1);
 
 		$turnus = [0 => '---', $livingId => 'Biela Maria, F-1'];
 		self::assertSame($turnus, $repository->findOptionsForTurnus());
 		self::assertSame($turnus, $repository->findOptionsForTurnus($livingId));
-		self::assertSame($turnus + [$deletedId => 'Zmazana Maria, F-1 (zmazaná)'], $repository->findOptionsForTurnus($deletedId));
+		self::assertSame($turnus + [$deletedId => 'Zmazana Maria, F-2 (zmazaná)'], $repository->findOptionsForTurnus($deletedId));
 
 		$todo = [0 => '---', $livingId => 'Biela Maria F-1'];
 		self::assertSame($todo, $repository->findOptionsForTodo());
-		self::assertSame($todo + [$deletedId => 'Zmazana Maria F-1 (zmazaná)'], $repository->findOptionsForTodo($deletedId));
+		self::assertSame($todo + [$deletedId => 'Zmazana Maria F-2 (zmazaná)'], $repository->findOptionsForTodo($deletedId));
+	}
+
+	/** The number of a deleted family stays taken and the deleted family itself gets none. */
+	public function testClientNumberIsTheFirstFreeOneOfTheYear(): void
+	{
+		$prefix = 'KN' . date('y');
+		TestDatabase::createFamily([FamilyTableMap::COL_CLIENT_NUMBER => $prefix . '001']);
+		TestDatabase::createFamily([FamilyTableMap::COL_CLIENT_NUMBER => $prefix . '002', FamilyTableMap::COL_DELETED => 1]);
+		TestDatabase::createFamily([FamilyTableMap::COL_CLIENT_NUMBER => $prefix . '004']);
+		$repository = $this->repository();
+		$firstId = $repository->createEmptyFamily();
+		$secondId = $repository->createEmptyProject();
+		$deletedId = TestDatabase::createFamily([FamilyTableMap::COL_CLIENT_NUMBER => '', FamilyTableMap::COL_DELETED => 1]);
+
+		foreach ([$firstId, $secondId, $deletedId, $firstId] as $id) {
+			$repository->generateClientNumberIfMissing($id);
+		}
+
+		self::assertSame($prefix . '003', $repository->find($firstId)?->clientNumber);
+		self::assertSame($prefix . '005', $repository->find($secondId)?->clientNumber);
+		self::assertSame('', $this->getDatabase()->table(FamilyTableMap::TABLE_NAME)->get($deletedId)?->{FamilyTableMap::COL_CLIENT_NUMBER});
+	}
+
+	/** Somebody else saves the number after the used ones were read. */
+	public function testNumberTakenInTheMeantimeIsReplacedByTheNextFreeOne(): void
+	{
+		$prefix = 'KN' . date('y');
+		$repository = $this->repository();
+		$id = $repository->createEmptyFamily();
+
+		$this->runWithNumberTaken(
+			static fn (): int => TestDatabase::createFamily([FamilyTableMap::COL_CLIENT_NUMBER => $prefix . '001']),
+			static fn () => $repository->generateClientNumberIfMissing($id),
+		);
+
+		self::assertSame($prefix . '002', $repository->find($id)?->clientNumber);
 	}
 
 	public function testRestoreChangesOnlyTheDeletedFamilyWithTheId(): void

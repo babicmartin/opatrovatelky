@@ -2,54 +2,40 @@
 
 namespace App\Model\Repository;
 
-use App\Model\Factory\BaseFactory;
-use App\Model\Factory\CountryFactory;
+use App\Model\DTO\Country\CountryDetail;
 use App\Model\Table\CountryTableMap;
-use App\Model\Utils\Date\DateService;
-use Nette\Database\Explorer;
 use Nette\Database\Table\ActiveRow;
 
 class CountryRepository extends BaseRepository
 {
-	public function __construct(
-		Explorer $database,
-		DateService $dateService,
-		private readonly CountryFactory $countryFactory,
-	) {
-		parent::__construct($database, $dateService);
-	}
-
 	protected function getTableName(): string
 	{
 		return CountryTableMap::TABLE_NAME;
 	}
 
-	protected function getFactory(): BaseFactory
-	{
-		return $this->countryFactory;
-	}
-
 	/**
-	 * @return list<array{id:int,name:string,german:string,image:string,active:int}>
+	 * Active countries, the newest first.
+	 *
+	 * @return list<CountryDetail>
 	 */
-	public function findActiveRows(): array
+	public function findActive(): array
 	{
 		$rows = $this->findAll()
 			->where(CountryTableMap::COL_ACTIVE, 1)
 			->order(CountryTableMap::COL_ID . ' DESC')
 			->fetchAll();
 
-		return array_map([$this, 'mapRow'], array_values($rows));
+		return array_map($this->createDetail(...), array_values($rows));
 	}
 
 	/**
-	 * @return array{id:int,name:string,german:string,image:string,active:int}|null
+	 * An inactive country is found too.
 	 */
-	public function findRowById(int $id): ?array
+	public function find(int $id): ?CountryDetail
 	{
 		$row = $this->getItem($id);
 
-		return $row === null ? null : $this->mapRow($row);
+		return $row === null ? null : $this->createDetail($row);
 	}
 
 	public function createEmpty(): int
@@ -75,17 +61,13 @@ class CountryRepository extends BaseRepository
 		]);
 	}
 
-	/**
-	 * @return array{id:int,name:string,german:string,image:string,active:int}
-	 */
-	private function mapRow(ActiveRow $row): array
+	private function createDetail(ActiveRow $row): CountryDetail
 	{
-		return [
-			'id' => (int) $row->{CountryTableMap::COL_ID},
-			'name' => (string) ($row->{CountryTableMap::COL_NAME} ?? ''),
-			'german' => (string) ($row->{CountryTableMap::COL_GERMAN} ?? ''),
-			'image' => (string) ($row->{CountryTableMap::COL_IMAGE} ?? ''),
-			'active' => (int) ($row->{CountryTableMap::COL_ACTIVE} ?? 0),
-		];
+		return new CountryDetail(
+			id: (int) $row->{CountryTableMap::COL_ID},
+			name: (string) $row->{CountryTableMap::COL_NAME},
+			german: (string) $row->{CountryTableMap::COL_GERMAN},
+			image: (string) $row->{CountryTableMap::COL_IMAGE},
+		);
 	}
 }

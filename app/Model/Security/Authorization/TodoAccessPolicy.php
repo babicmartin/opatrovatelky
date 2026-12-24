@@ -3,6 +3,7 @@
 namespace App\Model\Security\Authorization;
 
 use App\Model\Enum\Acl\Resource;
+use App\Model\Query\Todo\TodoViewer;
 use App\Model\Repository\TodoClientRepository;
 use Nette\Security\User;
 
@@ -11,7 +12,7 @@ use Nette\Security\User;
  *
  * A task belongs to the person who gave it and to the two people who work on it; a task without any of them
  * belongs to everybody with the module. A role with Resource::TODO_VIEW_ALL (CEO, ADMIN) has all of them.
- * The record rule itself is a query, see TodoClientRepository::getItemForUser().
+ * The record rule itself is a query, see TodoVisibilityConditionsFactory.
  */
 final readonly class TodoAccessPolicy
 {
@@ -45,11 +46,19 @@ final readonly class TodoAccessPolicy
 	}
 
 	/**
+	 * Whose tasks the lists and the detail may read.
+	 */
+	public function getViewer(): TodoViewer
+	{
+		return new TodoViewer($this->getCurrentUserId(), $this->canViewAll());
+	}
+
+	/**
 	 * False also for a task that does not exist.
 	 */
 	public function canEdit(int $todoId): bool
 	{
 		return $this->canManage()
-			&& $this->todoClientRepository->getItemForUser($todoId, $this->getCurrentUserId(), $this->canViewAll()) !== null;
+			&& $this->todoClientRepository->isVisible($todoId, $this->getViewer());
 	}
 }

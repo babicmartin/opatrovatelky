@@ -1,0 +1,6 @@
+{* The flag before the name of a family; a list takes it over with {import}. *}
+{define countryFlag, string $image}
+	<span n:if="$image !== ''" class="header-avatar1">
+		<img src="{$basePath}/img/country/{$image}" alt="" style="height:16px; width:auto;" class="rectangle">
+	</span>
+{/define}

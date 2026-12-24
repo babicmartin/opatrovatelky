@@ -3,6 +3,10 @@ parameters:
         cssVersion: 13
         jsVersion: 6
 
+latte:
+    extensions:
+        - App\Model\Latte\ColorExtension
+
 services:
     customLatteFilters:
          class: App\Model\Latte\Filters

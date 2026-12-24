@@ -2,6 +2,9 @@
 
 namespace App\Model\Repository;
 
+use App\Model\DTO\Document\DocumentInput;
+use App\Model\DTO\Document\DocumentRow;
+use App\Model\Query\SqlConditions;
 use App\Model\Table\FileTableMap;
 use App\Model\Table\UserTableMap;
 use Nette\Database\Row;
@@ -9,78 +12,49 @@ use Nette\Database\Table\ActiveRow;
 
 class FileRepository extends BaseRepository
 {
+	private const string UNKNOWN_TYPE = 'file';
+
 	protected function getTableName(): string
 	{
 		return FileTableMap::TABLE_NAME;
 	}
 
 	/**
-	 * @return list<array<string, mixed>>
+	 * Documents of the record, the newest first.
+	 *
+	 * @return list<DocumentRow>
 	 */
 	public function findDocuments(string $dir, int $ownerId): array
 	{
-		$path = $dir . '/' . $ownerId;
-		$f = FileTableMap::TABLE_NAME;
-		$u = UserTableMap::TABLE_NAME;
-
-		$sql = "
-			SELECT
-				$f." . FileTableMap::COL_ID . " AS id,
-				$f." . FileTableMap::COL_DIR . " AS dir,
-				$f." . FileTableMap::COL_NAME . " AS name,
-				$f." . FileTableMap::COL_TYPE . " AS type,
-				$f." . FileTableMap::COL_UPLOAD . " AS upload,
-				$f." . FileTableMap::COL_NOTICE . " AS notice,
-				$f." . FileTableMap::COL_VALID_FROM . " AS valid_from,
-				$f." . FileTableMap::COL_VALID_TO . " AS valid_to,
-				$f." . FileTableMap::COL_STATUS . " AS status_id,
-				$f." . FileTableMap::COL_USER . " AS user_id,
-				$u." . UserTableMap::COL_ACRONYM . " AS user_acronym,
-				$u." . UserTableMap::COL_COLOR . " AS user_color
-			FROM $f
-			LEFT JOIN $u ON $u." . UserTableMap::COL_ID . " = $f." . FileTableMap::COL_USER . "
-			WHERE $f." . FileTableMap::COL_DIR . " = ?
-				AND $f." . FileTableMap::COL_ACTIVE . " = 1
-			ORDER BY $f." . FileTableMap::COL_ID . " DESC
-		";
-
-		return array_map(
-			fn (Row $row): array => [
-				'id' => (int) $row->id,
-				'dir' => (string) ($row->dir ?? $path),
-				'name' => (string) ($row->name ?? ''),
-				'type' => (string) ($row->type ?? 'file'),
-				'upload' => $this->formatUpload((string) ($row->upload ?? '')),
-				'notice' => (string) ($row->notice ?? ''),
-				'validFrom' => $this->dateService->tryCreateFromDb((string) ($row->valid_from ?? '')),
-				'validTo' => $this->dateService->tryCreateFromDb((string) ($row->valid_to ?? '')),
-				'status' => (int) ($row->status_id ?? 0),
-				'userId' => (int) ($row->user_id ?? 0),
-				'userAcronym' => (string) ($row->user_acronym ?? ''),
-				'userColor' => (string) ($row->user_color ?? ''),
-			],
-			$this->database->query($sql, $path)->fetchAll(),
-		);
+		return $this->fetchDocuments($this->createOwnerConditions($dir, $ownerId));
 	}
 
 	/**
-	 * @return array<string, mixed>|null
+	 * The document is looked for only among those of the record; an ID of another record finds nothing.
 	 */
-	public function findDocument(string $dir, int $ownerId, int $id): ?array
+	public function findDocument(string $dir, int $ownerId, int $id): ?DocumentRow
 	{
-		foreach ($this->findDocuments($dir, $ownerId) as $document) {
-			if ((int) $document['id'] === $id) {
-				return $document;
-			}
-		}
+		$where = $this->createOwnerConditions($dir, $ownerId)->add('f.' . FileTableMap::COL_ID . ' = ?', $id);
 
-		return null;
+		return $this->fetchDocuments($where)[0] ?? null;
+	}
+
+	/**
+	 * @param list<string> $dirs folders the record may have its documents in
+	 */
+	public function documentExists(array $dirs, int $ownerId, int $id): bool
+	{
+		return $this->findAll()
+			->where(FileTableMap::COL_ID, $id)
+			->where(FileTableMap::COL_DIR, array_map(fn (string $dir): string => $this->createPath($dir, $ownerId), $dirs))
+			->where(FileTableMap::COL_ACTIVE, 1)
+			->count('*') > 0;
 	}
 
 	public function insertDocument(string $dir, int $ownerId, string $name, string $type, int $userId): int
 	{
 		$row = $this->insert([
-			FileTableMap::COL_DIR => $dir . '/' . $ownerId,
+			FileTableMap::COL_DIR => $this->createPath($dir, $ownerId),
 			FileTableMap::COL_NAME => $name,
 			FileTableMap::COL_TYPE => $type,
 			FileTableMap::COL_USER => $userId,
@@ -95,20 +69,15 @@ class FileRepository extends BaseRepository
 		return (int) $row->{FileTableMap::COL_ID};
 	}
 
-	/**
-	 * The status is written only when the caller offers one; a module without a status leaves the column alone.
-	 *
-	 * @param array{notice:string,validFrom:?\DateTimeImmutable,validTo:?\DateTimeImmutable,status?:int} $values
-	 */
-	public function updateDocument(int $id, array $values): void
+	public function updateDocument(int $id, DocumentInput $input): void
 	{
 		$columns = [
-			FileTableMap::COL_NOTICE => $values['notice'],
-			FileTableMap::COL_VALID_FROM => $values['validFrom']?->format('Y-m-d'),
-			FileTableMap::COL_VALID_TO => $values['validTo']?->format('Y-m-d'),
+			FileTableMap::COL_NOTICE => $input->notice,
+			FileTableMap::COL_VALID_FROM => $input->validFrom?->format('Y-m-d'),
+			FileTableMap::COL_VALID_TO => $input->validTo?->format('Y-m-d'),
 		];
-		if (isset($values['status'])) {
-			$columns[FileTableMap::COL_STATUS] = $values['status'];
+		if ($input->statusId !== null) {
+			$columns[FileTableMap::COL_STATUS] = $input->statusId;
 		}
 
 		$this->update($id, $columns);
@@ -121,13 +90,54 @@ class FileRepository extends BaseRepository
 		]);
 	}
 
-	private function formatUpload(string $dateTime): string
+	private function createPath(string $dir, int $ownerId): string
 	{
-		$dt = $this->dateService->tryCreateFromDb($dateTime);
-		if ($dt === null) {
-			return 'Nahraté';
-		}
+		return $dir . '/' . $ownerId;
+	}
 
-		return 'Nahraté ' . $dt->format('d.m.Y') . ' o ' . $dt->format('H:i');
+	private function createOwnerConditions(string $dir, int $ownerId): SqlConditions
+	{
+		return (new SqlConditions())
+			->add('f.' . FileTableMap::COL_DIR . ' = ?', $this->createPath($dir, $ownerId))
+			->add('f.' . FileTableMap::COL_ACTIVE . ' = 1');
+	}
+
+	/**
+	 * @return list<DocumentRow>
+	 */
+	private function fetchDocuments(SqlConditions $where): array
+	{
+		return array_map(
+			fn (Row $row): DocumentRow => new DocumentRow(
+				id: (int) $row->id,
+				name: (string) $row->name,
+				type: (string) ($row->type ?? self::UNKNOWN_TYPE),
+				uploadedAt: $this->dateService->tryCreateFromDb((string) $row->uploaded_at),
+				notice: (string) $row->notice,
+				validFrom: $this->dateService->tryCreateFromDb((string) $row->valid_from),
+				validTo: $this->dateService->tryCreateFromDb((string) $row->valid_to),
+				statusId: (int) $row->status_id,
+				userAcronym: (string) $row->user_acronym,
+				userColor: (string) $row->user_color,
+			),
+			$this->database->query(
+				'SELECT
+					f.' . FileTableMap::COL_ID . ' AS id,
+					f.' . FileTableMap::COL_NAME . ' AS name,
+					f.' . FileTableMap::COL_TYPE . ' AS type,
+					f.' . FileTableMap::COL_UPLOAD . ' AS uploaded_at,
+					f.' . FileTableMap::COL_NOTICE . ' AS notice,
+					f.' . FileTableMap::COL_VALID_FROM . ' AS valid_from,
+					f.' . FileTableMap::COL_VALID_TO . ' AS valid_to,
+					f.' . FileTableMap::COL_STATUS . ' AS status_id,
+					u.' . UserTableMap::COL_ACRONYM . ' AS user_acronym,
+					u.' . UserTableMap::COL_COLOR . ' AS user_color
+				FROM ' . FileTableMap::TABLE_NAME . ' f
+				LEFT JOIN ' . UserTableMap::TABLE_NAME . ' u ON u.' . UserTableMap::COL_ID . ' = f.' . FileTableMap::COL_USER . '
+				WHERE ?
+				ORDER BY f.' . FileTableMap::COL_ID . ' DESC',
+				$where->toLiteral(),
+			)->fetchAll(),
+		);
 	}
 }

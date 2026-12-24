@@ -1,4 +1,6 @@
-{varType array $videos}
+{varType App\Model\DTO\Babysitter\BabysitterVideoRow[] $videos}
+{varType array<int, string> $durationLabels}
+{varType array<int, string> $sizeLabels}
 {varType bool $canDeleteVideos}
 {varType int $maxFileSize}
 {varType string $maxFileSizeLabel}
@@ -56,24 +58,24 @@
 				<tr n:foreach="$videos as $video">
 					<td class="babysitter-video-preview">
 						<video controls preload="metadata">
-							<source src="{link play!, id: $video['id']}" type="{$video['mimeType']}">
+							<source src="{link play!, id: $video->id}" type="{$video->file->mimeType}">
 						</video>
-						<div class="fw-bold mt-2">{$video['originalName']}</div>
+						<div class="fw-bold mt-2">{$video->file->originalName}</div>
 					</td>
-					<td class="tcenter text-nowrap">{$video['uploadedAtLabel']}</td>
+					<td class="tcenter text-nowrap">{$video->uploadedAt?->format('d.m.Y H:i')}</td>
 					<td class="tcenter">
-						<span n:if="$video['userAcronym'] !== ''" class="badge" style={['background-color' => $video['userColor']]} title="{$video['userName']}">{$video['userAcronym']}</span>
-						<span n:if="$video['userAcronym'] === ''">{$video['userName']}</span>
+						<span n:if="$video->userAcronym !== ''" class="badge" style={['background-color' => ($video->userColor|colorOrEmpty)]} title="{$video->userName}">{$video->userAcronym}</span>
+						<span n:if="$video->userAcronym === ''">{$video->userName}</span>
 					</td>
-					<td class="tcenter text-nowrap">{$video['durationLabel']}</td>
-					<td class="tcenter text-nowrap">{$video['sizeLabel']}</td>
-					<td class="tcenter text-nowrap">{$video['mimeType']}</td>
+					<td class="tcenter text-nowrap">{$durationLabels[$video->id]}</td>
+					<td class="tcenter text-nowrap">{$sizeLabels[$video->id]}</td>
+					<td class="tcenter text-nowrap">{$video->file->mimeType}</td>
 					<td class="tcenter text-nowrap">
-						<a href="{link download!, id: $video['id']}" class="btn btn-success btn-sm" title="Stiahnuť">
+						<a href="{link download!, id: $video->id}" class="btn btn-success btn-sm" title="Stiahnuť">
 							<i class="fas fa-download"></i>
 						</a>
 						{if $canDeleteVideos}
-							{form "deleteForm-$video[id]", class => 'd-inline-block'}
+							{form "deleteForm-$video->id", class => 'd-inline-block'}
 								<button n:name="delete" type="submit" class="btn btn-danger btn-sm" title="Odstrániť">
 									<i class="fas fa-trash"></i>
 								</button>

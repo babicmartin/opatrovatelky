@@ -37,14 +37,6 @@ final class PaginatorTest extends TestCase
 		self::assertSame('?status=3&page=4', $paginator->getQueryForPage(4));
 	}
 
-	public function testFromPageCountDerivesTotalCount(): void
-	{
-		$paginator = Paginator::fromPageCount(3, 6, 10, ':Admin:Family:default');
-
-		self::assertSame(6, $paginator->getTotalPages());
-		self::assertSame(3, $paginator->getCurrentPage());
-	}
-
 	public function testVisiblePageItemsListsEveryPageWhenFew(): void
 	{
 		$paginator = new Paginator(1, 70, 10, ':r');

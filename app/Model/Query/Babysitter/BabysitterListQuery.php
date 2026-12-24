@@ -13,7 +13,6 @@ use App\Model\Table\OpatrovatelkaTableMap;
 use App\Model\Table\PohlavieTableMap;
 use App\Model\Table\StatusBabysitterTableMap;
 use App\Model\Utils\Date\DateService;
-use DateTimeImmutable;
 use Nette\Database\Explorer;
 use Nette\Database\Row;
 
@@ -127,7 +126,7 @@ final readonly class BabysitterListQuery
 			clientNumber: (string) $row->client_number,
 			name: (string) $row->name,
 			surname: (string) $row->surname,
-			age: $this->computeAge($this->dateService->tryCreateFromDb((string) $row->birthday)),
+			age: $this->dateService->computeAge($this->dateService->tryCreateFromDb((string) $row->birthday)),
 			image: (string) $row->image,
 			genderLabel: (string) $row->gender_label,
 			countryImage: (string) $row->country_image,
@@ -135,10 +134,5 @@ final readonly class BabysitterListQuery
 			statusLabel: (string) $row->status_label,
 			statusColor: (string) $row->status_color,
 		);
-	}
-
-	private function computeAge(?DateTimeImmutable $birthday): ?int
-	{
-		return $birthday?->diff(new DateTimeImmutable('today'))->y;
 	}
 }

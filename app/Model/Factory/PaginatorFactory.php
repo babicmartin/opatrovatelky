@@ -19,18 +19,4 @@ class PaginatorFactory
 	{
 		return new Paginator($currentPage, $totalCount, $itemsPerPage, $route, $routeParams);
 	}
-
-	/**
-	 * @param array<string, mixed> $routeParams
-	 */
-	public function createFromPageCount(
-		int $currentPage,
-		int $pageCount,
-		int $itemsPerPage,
-		string $route,
-		array $routeParams = [],
-	): Paginator
-	{
-		return Paginator::fromPageCount($currentPage, $pageCount, $itemsPerPage, $route, $routeParams);
-	}
 }

@@ -2,13 +2,13 @@
 
 namespace App\UI\Admin\Control\Turnus\HomepageTurnusList;
 
-use App\Model\Repository\TurnusRepository;
+use App\Model\Query\Turnus\UpcomingTurnusQuery;
 use Nette\Application\UI\Control;
 
 class HomepageTurnusListControl extends Control
 {
 	public function __construct(
-		private readonly TurnusRepository $turnusRepository,
+		private readonly UpcomingTurnusQuery $upcomingTurnusQuery,
 	) {
 	}
 
@@ -16,8 +16,8 @@ class HomepageTurnusListControl extends Control
 	{
 		$template = $this->getTemplate();
 		$template->setFile(__DIR__ . '/templates/HomepageTurnusListControl.latte');
-		$template->upcomingStarts = $this->turnusRepository->findUpcomingStartsForHomepage();
-		$template->upcomingEnds = $this->turnusRepository->findUpcomingEndsForHomepage();
+		$template->upcomingStarts = $this->upcomingTurnusQuery->findStarts();
+		$template->upcomingEnds = $this->upcomingTurnusQuery->findEnds();
 		$template->render();
 	}
 }

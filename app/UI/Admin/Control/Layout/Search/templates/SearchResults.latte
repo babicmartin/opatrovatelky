@@ -1,5 +1,6 @@
-{varType int $type}
-{varType array $rows}
+{varType App\Model\Enum\Search\SearchType $type}
+{varType list<App\Model\DTO\Search\BabysitterSearchRow>|list<App\Model\DTO\Search\FamilySearchRow>|list<App\Model\DTO\Company\CompanyListRow> $rows}
+{varType array<int, string> $imagePaths}
 {varType string $heading}
 {varType string $tableTitle}
 
@@ -19,7 +20,7 @@
 {/define}
 
 {define statusBadge, string $label, string $color}
-	<span n:if="$label !== ''" class="badge" n:attr="style: $color !== '' ? 'background-color:' . $color">{$label}</span>
+	<span n:if="$label !== ''" class="badge" style={['background-color' => $color]}>{$label}</span>
 {/define}
 
 {define countryImage, string $image}
@@ -36,7 +37,7 @@
 {/define}
 
 {define userBadge, string $label, string $color}
-	<span n:if="$label !== ''" class="badge" n:attr="style: $color !== '' ? 'background-color:' . $color">{$label}</span>
+	<span n:if="$label !== ''" class="badge" style={['background-color' => $color]}>{$label}</span>
 {/define}
 
 {define websiteUrl, string $url}
@@ -49,7 +50,7 @@
 {if $rows !== []}
 	<h1>{$heading}</h1>
 
-	{if $type === 1}
+	{if $type === App\Model\Enum\Search\SearchType::BABYSITTER}
 		{include tableStart, $tableTitle}
 			<thead>
 				<tr class="thead">
@@ -66,19 +67,19 @@
 			</thead>
 			<tbody>
 				<tr n:foreach="$rows as $row">
-					<td class="tcenter">{$row['clientNumber']}</td>
-					<td class="tcenter">{include babysitterImage, $row['imagePath']}</td>
-					<td><a href="{plink :Admin:Babysitter:update, id: $row['id']}" class="titleLink">{$row['surname']} {$row['name']}</a></td>
-					<td class="tcenter">{$row['age']}</td>
-					<td class="tcenter"><a href="{plink :Admin:Babysitter:default, gender: $row['genderId']}" class="filterLink">{$row['genderLabel']}</a></td>
-					<td class="tcenter"><a href="{plink :Admin:Babysitter:default, country: $row['countryId']}">{include countryImage, $row['countryImage']}</a></td>
-					<td class="tcenter"><a href="{plink :Admin:Babysitter:default, agency: $row['agencyId']}" class="filterLink">{$row['agencyName']}</a></td>
-					<td class="tcenter"><a href="{plink :Admin:Babysitter:default, status: $row['statusId']}" class="filterLink">{include statusBadge, $row['statusLabel'], $row['statusColor']}</a></td>
-					<td class="tcenter"><a href="{plink :Admin:Babysitter:update, id: $row['id']}" class="btn btn-success btn-sm">Upraviť</a></td>
+					<td class="tcenter">{$row->clientNumber}</td>
+					<td class="tcenter">{include babysitterImage, $imagePaths[$row->id]}</td>
+					<td><a href="{plink :Admin:Babysitter:update, id: $row->id}" class="titleLink">{$row->surname} {$row->name}</a></td>
+					<td class="tcenter">{$row->age ?? '-'}</td>
+					<td class="tcenter"><a href="{plink :Admin:Babysitter:default, gender: $row->genderId}" class="filterLink">{$row->genderLabel}</a></td>
+					<td class="tcenter"><a href="{plink :Admin:Babysitter:default, country: $row->countryId}">{include countryImage, $row->countryImage}</a></td>
+					<td class="tcenter"><a href="{plink :Admin:Babysitter:default, agency: $row->agencyId}" class="filterLink">{$row->agencyName}</a></td>
+					<td class="tcenter"><a href="{plink :Admin:Babysitter:default, status: $row->statusId}" class="filterLink">{include statusBadge, $row->statusLabel, $row->statusColor}</a></td>
+					<td class="tcenter"><a href="{plink :Admin:Babysitter:update, id: $row->id}" class="btn btn-success btn-sm">Upraviť</a></td>
 				</tr>
 			</tbody>
 		{include tableEnd}
-	{elseif $type === 2}
+	{elseif $type === App\Model\Enum\Search\SearchType::FAMILY}
 		{include tableStart, $tableTitle}
 			<thead>
 				<tr class="thead">
@@ -94,18 +95,18 @@
 			</thead>
 			<tbody>
 				<tr n:foreach="$rows as $row">
-					<td class="tcenter">{$row['clientNumber']}</td>
-					<td><a href="{plink :Admin:Family:update, id: $row['id']}" class="titleLink">{$row['surname']} {$row['name']}</a></td>
-					<td class="tcenter"><a href="{plink :Admin:Family:default, country: $row['countryId']}">{include countryImage, $row['countryImage']}</a></td>
-					<td class="tcenter"><a href="mailto:{$row['personEmail']}" class="filterLink">{$row['personEmail']}</a></td>
-					<td class="tcenter"><a href="{plink :Admin:Family:default, partner: $row['partnerId']}" class="filterLink">{$row['partnerName']|truncate:20,''}</a></td>
-					<td class="tcenter"><a href="{plink :Admin:Family:default, user: $row['userId']}" class="filterLink">{include userBadge, $row['userAcronym'], $row['userColor']}</a></td>
-					<td class="tcenter"><a href="{plink :Admin:Family:default, status: $row['statusId']}" class="filterLink">{include statusBadge, $row['statusLabel'], $row['statusColor']}</a></td>
-					<td class="tcenter"><a href="{plink :Admin:Family:update, id: $row['id']}" class="btn btn-success btn-sm">Upraviť</a></td>
+					<td class="tcenter">{$row->clientNumber}</td>
+					<td><a href="{plink :Admin:Family:update, id: $row->id}" class="titleLink">{$row->surname} {$row->name}</a></td>
+					<td class="tcenter"><a href="{plink :Admin:Family:default, country: $row->countryId}">{include countryImage, $row->countryImage}</a></td>
+					<td class="tcenter"><a href="mailto:{$row->personEmail}" class="filterLink">{$row->personEmail}</a></td>
+					<td class="tcenter"><a href="{plink :Admin:Family:default, partner: $row->partnerId}" class="filterLink">{$row->partnerName|truncate:20,''}</a></td>
+					<td class="tcenter"><a href="{plink :Admin:Family:default, user: $row->userId}" class="filterLink">{include userBadge, $row->userAcronym, ($row->userColor|colorOrEmpty)}</a></td>
+					<td class="tcenter"><a href="{plink :Admin:Family:default, status: $row->statusId}" class="filterLink">{include statusBadge, $row->statusLabel, $row->statusColor}</a></td>
+					<td class="tcenter"><a href="{plink :Admin:Family:update, id: $row->id}" class="btn btn-success btn-sm">Upraviť</a></td>
 				</tr>
 			</tbody>
 		{include tableEnd}
-	{elseif $type === 5}
+	{elseif $type === App\Model\Enum\Search\SearchType::FAMILY_CONTACT}
 		{include tableStart, $tableTitle}
 			<thead>
 				<tr class="thead">
@@ -118,15 +119,15 @@
 			</thead>
 			<tbody>
 				<tr n:foreach="$rows as $row">
-					<td class="tcenter">{$row['clientNumber']}</td>
-					<td><a href="{plink :Admin:Family:update, id: $row['id']}" class="titleLink">{$row['surname']} {$row['name']}</a></td>
-					<td><a href="{plink :Admin:Family:update, id: $row['id']}" class="titleLink">{$row['personSurname']} {$row['personName']}</a></td>
-					<td class="tcenter"><a href="{plink :Admin:Family:default, status: $row['statusId']}" class="filterLink">{include statusBadge, $row['statusLabel'], $row['statusColor']}</a></td>
-					<td class="tcenter"><a href="{plink :Admin:Family:update, id: $row['id']}" class="btn btn-success btn-sm">Upraviť</a></td>
+					<td class="tcenter">{$row->clientNumber}</td>
+					<td><a href="{plink :Admin:Family:update, id: $row->id}" class="titleLink">{$row->surname} {$row->name}</a></td>
+					<td><a href="{plink :Admin:Family:update, id: $row->id}" class="titleLink">{$row->personSurname} {$row->personName}</a></td>
+					<td class="tcenter"><a href="{plink :Admin:Family:default, status: $row->statusId}" class="filterLink">{include statusBadge, $row->statusLabel, $row->statusColor}</a></td>
+					<td class="tcenter"><a href="{plink :Admin:Family:update, id: $row->id}" class="btn btn-success btn-sm">Upraviť</a></td>
 				</tr>
 			</tbody>
 		{include tableEnd}
-	{elseif $type === 3}
+	{elseif $type === App\Model\Enum\Search\SearchType::PARTNER}
 		{include tableStart, $tableTitle}
 			<thead>
 				<tr class="thead">
@@ -141,19 +142,19 @@
 			<tbody>
 				<tr n:foreach="$rows as $row">
 					<td class="tcenter">{$iterator->counter}.</td>
-					<td class="w300 text-wrap"><a href="{plink :Admin:Partner:update, id: $row['id']}" class="titleLink">{$row['name']}</a></td>
-					<td class="tcenter"><a href="{plink :Admin:Partner:default, country: $row['countryId']}">{include countryImage, $row['countryImage']}</a></td>
+					<td class="w300 text-wrap"><a href="{plink :Admin:Partner:update, id: $row->id}" class="titleLink">{$row->name}</a></td>
+					<td class="tcenter"><a href="{plink :Admin:Partner:default, country: $row->countryId}">{include countryImage, $row->countryImage}</a></td>
 					<td class="tcenter text-wrap">
-						<div>{include websiteUrl, $row['web']}</div>
-						<div>{$row['phone']}</div>
-						<div><a href="mailto:{$row['email']}" class="filterLink">{$row['email']}</a></div>
+						<div>{include websiteUrl, $row->web}</div>
+						<div>{$row->phone}</div>
+						<div><a href="mailto:{$row->email}" class="filterLink">{$row->email}</a></div>
 					</td>
-					<td class="tcenter"><a href="{plink :Admin:Partner:default, status: $row['statusId']}" class="filterLink">{include statusBadge, $row['statusLabel'], $row['statusColor']}</a></td>
-					<td class="tcenter"><a href="{plink :Admin:Partner:update, id: $row['id']}" class="btn btn-success btn-sm">Upraviť</a></td>
+					<td class="tcenter"><a href="{plink :Admin:Partner:default, status: $row->statusId}" class="filterLink">{include statusBadge, $row->statusLabel, $row->statusColor}</a></td>
+					<td class="tcenter"><a href="{plink :Admin:Partner:update, id: $row->id}" class="btn btn-success btn-sm">Upraviť</a></td>
 				</tr>
 			</tbody>
 		{include tableEnd}
-	{elseif $type === 4}
+	{elseif $type === App\Model\Enum\Search\SearchType::AGENCY}
 		{include tableStart, $tableTitle}
 			<thead>
 				<tr class="thead">
@@ -168,15 +169,15 @@
 			<tbody>
 				<tr n:foreach="$rows as $row">
 					<td class="tcenter">{$iterator->counter}.</td>
-					<td class="w250 text-wrap"><a href="{plink :Admin:Agency:update, id: $row['id']}" class="titleLink">{$row['name']}</a></td>
-					<td class="tcenter"><a href="{plink :Admin:Agency:default, country: $row['countryId']}">{include countryImage, $row['countryImage']}</a></td>
+					<td class="w250 text-wrap"><a href="{plink :Admin:Agency:update, id: $row->id}" class="titleLink">{$row->name}</a></td>
+					<td class="tcenter"><a href="{plink :Admin:Agency:default, country: $row->countryId}">{include countryImage, $row->countryImage}</a></td>
 					<td class="tcenter">
-						<div>{$row['web']}</div>
-						<div>{$row['phone']}</div>
-						<div><a href="mailto:{$row['email']}" class="filterLink">{$row['email']}</a></div>
+						<div>{$row->web}</div>
+						<div>{$row->phone}</div>
+						<div><a href="mailto:{$row->email}" class="filterLink">{$row->email}</a></div>
 					</td>
-					<td class="tcenter"><a href="{plink :Admin:Agency:default, status: $row['statusId']}" class="filterLink">{include statusBadge, $row['statusLabel'], $row['statusColor']}</a></td>
-					<td class="tcenter"><a href="{plink :Admin:Agency:update, id: $row['id']}" class="btn btn-success btn-sm">Upraviť</a></td>
+					<td class="tcenter"><a href="{plink :Admin:Agency:default, status: $row->statusId}" class="filterLink">{include statusBadge, $row->statusLabel, $row->statusColor}</a></td>
+					<td class="tcenter"><a href="{plink :Admin:Agency:update, id: $row->id}" class="btn btn-success btn-sm">Upraviť</a></td>
 				</tr>
 			</tbody>
 		{include tableEnd}

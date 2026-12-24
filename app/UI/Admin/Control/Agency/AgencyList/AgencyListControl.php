@@ -3,8 +3,9 @@
 namespace App\UI\Admin\Control\Agency\AgencyList;
 
 use App\Model\DTO\Company\CompanyListRow;
-use App\Model\Query\Agency\AgencyListQuery;
+use App\Model\Enum\Company\CompanyType;
 use App\Model\Query\Company\CompanyListFilter;
+use App\Model\Query\Company\CompanyListQuery;
 use Nette\Application\UI\Control;
 
 class AgencyListControl extends Control
@@ -15,7 +16,7 @@ class AgencyListControl extends Control
 	private ?array $rows = null;
 
 	public function __construct(
-		private readonly AgencyListQuery $agencyListQuery,
+		private readonly CompanyListQuery $companyListQuery,
 	) {
 		$this->filter = new CompanyListFilter();
 	}
@@ -40,6 +41,6 @@ class AgencyListControl extends Control
 	 */
 	private function getRows(): array
 	{
-		return $this->rows ??= $this->agencyListQuery->find($this->filter);
+		return $this->rows ??= $this->companyListQuery->find(CompanyType::AGENCY, $this->filter);
 	}
 }

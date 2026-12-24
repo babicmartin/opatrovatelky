@@ -29,9 +29,4 @@ class FamilyDocumentsControl extends DocumentsControl
 	{
 		return 'family-document-form';
 	}
-
-	protected function getTemplateFile(): string
-	{
-		return __DIR__ . '/templates/FamilyDocumentsControl.latte';
-	}
 }

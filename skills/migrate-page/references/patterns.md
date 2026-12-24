@@ -27,67 +27,29 @@ class {Domain}TableMap extends BaseTableMap
 
 ---
 
-## Entity
+## DTO
 
-File: `app/Model/Entity/{Domain}Entity.php`
+File: `app/Model/DTO/{Domain}/{Domain}Detail.php`
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-namespace App\Model\Entity;
+namespace App\Model\DTO\{Domain};
 
-class {Domain}Entity extends BaseEntity
+final readonly class {Domain}Detail
 {
     public function __construct(
-        private readonly int $id,
-        // All other properties: nullable with get/set hooks
-        private ?string $name {
-            get { return $this->name; }
-            set { $this->name = $value; }
-        },
-        // For int columns:
-        private ?int $active {
-            get { return $this->active; }
-            set { $this->active = $value; }
-        },
+        public int $id,
+        public string $name,
+        public ?int $statusId,
     ) {
     }
-
-    public function getId(): int
-    {
-        return $this->id;
-    }
 }
 ```
 
----
-
-## Factory
-
-File: `app/Model/Factory/{Domain}Factory.php`
-
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace App\Model\Factory;
-
-class {Domain}Factory extends BaseFactory
-{
-    protected function getEntityClass(): string
-    {
-        return \App\Model\Entity\{Domain}Entity::class;
-    }
-
-    protected function getTableMapClass(): string
-    {
-        return \App\Model\Table\{Domain}TableMap::class;
-    }
-}
-```
+What repositories and queries return. Binding rules: `docs/conventions/repository.md`; where a template below differs, that document applies.
 
 ---
 
@@ -102,29 +64,15 @@ declare(strict_types=1);
 
 namespace App\Model\Repository;
 
-use App\Model\Factory\{Domain}Factory;
 use App\Model\Table\{Domain}TableMap;
-use Nette\Database\Explorer;
 use Nette\Database\Table\ActiveRow;
 use Nette\Database\Table\Selection;
 
 class {Domain}Repository extends BaseRepository
 {
-    public function __construct(
-        Explorer $database,
-        private readonly {Domain}Factory ${domain}Factory,
-    ) {
-        parent::__construct($database);
-    }
-
     protected function getTableName(): string
     {
         return {Domain}TableMap::TABLE_NAME;
-    }
-
-    protected function getFactory(): BaseFactory
-    {
-        return $this->{domain}Factory;
     }
 
     public function findById(int $id): ?ActiveRow

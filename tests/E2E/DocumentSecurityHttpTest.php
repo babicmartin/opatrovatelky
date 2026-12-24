@@ -174,7 +174,7 @@ final class DocumentSecurityHttpTest extends DatabaseTestCase
 		foreach (HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8')->querySelectorAll('span.badge') as $badge) {
 			$badges[trim((string) $badge->textContent)] = $badge->getAttribute('style');
 		}
-		self::assertSame('background-color:#8A2062', $badges['TU'] ?? null);
+		self::assertSame('background-color:#8A2062', str_replace(' ', '', $badges['TU'] ?? ''));
 		self::assertArrayHasKey('XX', $badges);
 		self::assertNull($badges['XX']);
 	}

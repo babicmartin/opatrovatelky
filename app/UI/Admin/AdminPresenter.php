@@ -3,9 +3,9 @@
 namespace App\UI\Admin;
 
 use App\Model\Latte\LatteDefaultVariables;
+use App\Model\Repository\FileRepository;
 use App\Model\Security\MediaAccessCookie;
 use App\Model\Service\Autosave\AutosaveFieldUpdateService;
-use App\Model\Table\FileTableMap;
 use App\UI\Admin\Control\Layout\Menu\MenuPresenterTrait;
 use App\UI\Admin\Control\Layout\Search\SearchPresenterTrait;
 use App\UI\Admin\Control\Layout\Toolbar\FamilyOffcanvas\FamilyOffcanvasPresenterTrait;
@@ -17,7 +17,6 @@ use App\UI\Admin\Form\ConfirmedCreateFormFactory;
 use App\UI\Login\Control\Logout\LogoutFormFactory;
 use Nette\Application\UI\Form;
 use Nette\Application\UI\Presenter;
-use Nette\Database\Explorer;
 use Nette\Http\FetchSite;
 use Nette\Security\IIdentity;
 use Nette\Security\User as SecurityUser;
@@ -35,7 +34,7 @@ abstract class AdminPresenter extends Presenter
 
 	private AutosaveFieldUpdateService $autosaveFieldUpdateService;
 	private LogoutFormFactory $logoutFormFactory;
-	private Explorer $database;
+	private FileRepository $fileRepository;
 	private LoggerInterface $logger;
 	private ConfirmedCreateFormFactory $confirmedCreateFormFactory;
 	private LatteDefaultVariables $latteDefaultVariables;
@@ -51,9 +50,9 @@ abstract class AdminPresenter extends Presenter
 		$this->autosaveFieldUpdateService = $autosaveFieldUpdateService;
 	}
 
-	public function injectDatabase(Explorer $database): void
+	public function injectFileRepository(FileRepository $fileRepository): void
 	{
-		$this->database = $database;
+		$this->fileRepository = $fileRepository;
 	}
 
 	public function injectLogoutFormFactory(LogoutFormFactory $logoutFormFactory): void
@@ -335,14 +334,7 @@ abstract class AdminPresenter extends Presenter
 	 */
 	private function validateDocumentAutosavePartial(array $dirs, int $ownerId, int $documentId): void
 	{
-		$paths = array_map(static fn (string $dir): string => $dir . '/' . $ownerId, $dirs);
-		$document = $this->database->table(FileTableMap::TABLE_NAME)
-			->where(FileTableMap::COL_ID, $documentId)
-			->where(FileTableMap::COL_DIR, $paths)
-			->where(FileTableMap::COL_ACTIVE, 1)
-			->fetch();
-
-		if ($document === null) {
+		if (!$this->fileRepository->documentExists($dirs, $ownerId, $documentId)) {
 			$this->sendAutosavePartialError(404, 'Dokument neexistuje.');
 		}
 	}

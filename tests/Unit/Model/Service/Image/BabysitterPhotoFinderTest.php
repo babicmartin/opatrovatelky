@@ -61,5 +61,6 @@ final class BabysitterPhotoFinderTest extends TestCase
 	public function testFind(string $image, ?string $expected): void
 	{
 		self::assertSame($expected, $this->finder->find($image));
+		self::assertSame($expected ?? 'img/empty.jpg', $this->finder->findOrPlaceholder($image));
 	}
 }

@@ -12,8 +12,7 @@
   - `Admin`: Main CRM functionality.
 - **Model:**
   - `app/Model/Table`: Column mapping.
-  - `app/Model/Entity`: Business entities.
-  - `app/Model/Factory`: Entity creation.
+  - `app/Model/DTO`: What repositories and queries return. There is no entity layer.
 - **UI:**
   - `app/UI/Admin/Control`: Reusable components (neon configuration used).
   - `app/UI/Admin/Form`: Shared forms.
@@ -46,4 +45,4 @@ Full rules: `CLAUDE.md` → "Architecture: SOLID, DRY, Refactoring".
 ## Coding Standards
 - Follow Nette coding standards.
 - Use `php-fixer@nette` for formatting.
-- Entities should be type-safe and use PHP 8.5 features where appropriate.
+- DTOs are `final readonly class` with typed public constructor properties.

@@ -2,7 +2,6 @@
 
 namespace Tests\Integration\Repository;
 
-use App\Model\Entity\PageEntity;
 use App\Model\Repository\PageRepository;
 use App\Model\Table\PageTableMap;
 use Tests\Support\Database\TestDatabase;
@@ -29,9 +28,6 @@ final class PageRepositoryTest extends DatabaseTestCase
 		$this->createPage('No position', 0);
 
 		self::assertSame([$firstId, $secondId], $this->menuIds($repository->findMenuItems()));
-
-		$entities = $repository->findMenuItems(wrapToEntity: true);
-		self::assertSame([$firstId, $secondId], array_map(static fn (PageEntity $page): int => $page->getId(), $entities));
 	}
 
 	public function testFindMenuItemsIgnoresThePermissionColumn(): void

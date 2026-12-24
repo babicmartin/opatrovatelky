@@ -2,6 +2,7 @@
 
 namespace App\UI\Admin\Form\Turnus\TurnusUpdate;
 
+use App\Model\DTO\Turnus\TurnusDetail;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Form\Factory\BaseFormFactory;
 use DateTimeImmutable;
@@ -18,7 +19,6 @@ final readonly class TurnusUpdateFormFactory
 	}
 
 	/**
-	 * @param array<string, mixed> $turnus
 	 * @param array<int, string> $statusOptions
 	 * @param array<int, string> $familyOptions
 	 * @param array<int, string> $babysitterOptions
@@ -32,7 +32,7 @@ final readonly class TurnusUpdateFormFactory
 	 * @param array<int, string> $complaintStatusOptions
 	 */
 	public function create(
-		array $turnus,
+		TurnusDetail $turnus,
 		array $statusOptions,
 		array $familyOptions,
 		array $babysitterOptions,
@@ -44,75 +44,74 @@ final readonly class TurnusUpdateFormFactory
 		array $invoiceStatusOptions,
 		array $paymentPeriodOptions,
 		array $complaintStatusOptions,
-		bool $showWorkPosition,
 	): Form {
 		if (!$this->user->isAllowed(Resource::TURNUS->value)) {
 			throw new ForbiddenRequestException('Prístup zamietnutý');
 		}
 
-		$form = $this->baseFormFactory->createAutosave('turnus-update-form', (int) $turnus['id']);
+		$form = $this->baseFormFactory->createAutosave('turnus-update-form', $turnus->id);
 		$form->addSelect('status', 'Status', $statusOptions)
-			->setDefaultValue((int) $turnus['status'])
+			->setDefaultValue($turnus->statusId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addSelect('familyId', 'Rodina', $familyOptions)
-			->setDefaultValue((int) $turnus['familyId'])
+			->setDefaultValue($turnus->familyId)
 			->setHtmlAttribute('class', 'form-select updateSelectReload js-autosave-control');
 		$form->addSelect('babysitterId', 'Opatrovateľka', $babysitterOptions)
-			->setDefaultValue((int) $turnus['babysitterId'])
+			->setDefaultValue($turnus->babysitterId)
 			->setHtmlAttribute('class', 'form-select updateSelectReload js-autosave-control');
-		$this->addDate($form, 'dateFrom', 'Nástup', $turnus['dateFrom'] ?? null);
-		$this->addDate($form, 'dateTo', 'Ukončenie', $turnus['dateTo'] ?? null);
+		$this->addDate($form, 'dateFrom', 'Nástup', $turnus->dateFrom);
+		$this->addDate($form, 'dateTo', 'Ukončenie', $turnus->dateTo);
 		$form->addSelect('userId', 'Spracováva', $userOptions)
-			->setDefaultValue((int) $turnus['userId'])
+			->setDefaultValue($turnus->userId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addSelect('agencyId', 'Agentúra', $agencyOptions)
-			->setDefaultValue((int) $turnus['agencyId'])
+			->setDefaultValue($turnus->agencyId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addSelect('partnerId', 'Partner', $partnerOptions)
-			->setDefaultValue((int) $turnus['partnerId'])
+			->setDefaultValue($turnus->partnerId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addSelect('workingStatus', 'Status zamestnanca', $workingStatusOptions)
-			->setDefaultValue((int) $turnus['workingStatus'])
+			->setDefaultValue($turnus->workingStatusId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
-		if ($showWorkPosition) {
+		if ($turnus->isForWorker()) {
 			$form->addSelect('workPositionId', 'Pracovná pozícia', $workPositionOptions)
-				->setDefaultValue((int) $turnus['workPositionId'])
+				->setDefaultValue($turnus->workPositionId)
 				->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		} else {
-			$form->addHidden('workPositionId', (string) $turnus['workPositionId']);
+			$form->addHidden('workPositionId', (string) $turnus->workPositionId);
 		}
-		$this->addText($form, 'preinvoiceNumber', 'Číslo PFA', $turnus);
-		$this->addText($form, 'invoiceNumber', 'Číslo FA', $turnus);
+		$this->addText($form, 'preinvoiceNumber', 'Číslo PFA', $turnus->preinvoiceNumber);
+		$this->addText($form, 'invoiceNumber', 'Číslo FA', $turnus->invoiceNumber);
 		$form->addSelect('invoiceStatus', 'Status FA', $invoiceStatusOptions)
-			->setDefaultValue((int) $turnus['invoiceStatus'])
+			->setDefaultValue($turnus->invoiceStatusId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
-		$this->addText($form, 'fee', 'Honorár DLV', $turnus);
-		$this->addText($form, 'feeAg', 'Honorár AG', $turnus);
-		$this->addText($form, 'feeBk', 'Honorár BK', $turnus);
-		$this->addText($form, 'travelCostsArrival', 'Suma - príchod', $turnus);
-		$this->addText($form, 'travelCostsDeparture', 'Suma - odchod', $turnus);
-		$this->addText($form, 'travelExpenses', 'Cestovné', $turnus);
-		$this->addText($form, 'bonus', 'Bonus', $turnus);
-		$this->addText($form, 'holiday', 'Sviatky', $turnus);
-		$this->addText($form, 'sva', 'SVA', $turnus);
-		$this->addText($form, 'commissionComplet', 'Provízia - komplet', $turnus);
-		$this->addText($form, 'commissionPartners', 'Partneri', $turnus);
+		$this->addText($form, 'fee', 'Honorár DLV', $turnus->fee);
+		$this->addText($form, 'feeAg', 'Honorár AG', $turnus->feeAg);
+		$this->addText($form, 'feeBk', 'Honorár BK', $turnus->feeBk);
+		$this->addText($form, 'travelCostsArrival', 'Suma - príchod', $turnus->travelCostsArrival);
+		$this->addText($form, 'travelCostsDeparture', 'Suma - odchod', $turnus->travelCostsDeparture);
+		$this->addText($form, 'travelExpenses', 'Cestovné', $turnus->travelExpenses);
+		$this->addText($form, 'bonus', 'Bonus', $turnus->bonus);
+		$this->addText($form, 'holiday', 'Sviatky', $turnus->holiday);
+		$this->addText($form, 'sva', 'SVA', $turnus->sva);
+		$this->addText($form, 'commissionComplet', 'Provízia - komplet', $turnus->commissionComplet);
+		$this->addText($form, 'commissionPartners', 'Partneri', $turnus->commissionPartners);
 		$form->addSelect('paymentPeriodPartner', 'Platba', $paymentPeriodOptions)
-			->setDefaultValue((int) $turnus['paymentPeriodPartner'])
+			->setDefaultValue($turnus->paymentPeriodPartnerId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
-		$this->addText($form, 'commission4ms', '4MS', $turnus);
+		$this->addText($form, 'commission4ms', '4MS', $turnus->commission4ms);
 		$form->addSelect('paymentPeriod', 'Platba', $paymentPeriodOptions)
-			->setDefaultValue((int) $turnus['paymentPeriod'])
+			->setDefaultValue($turnus->paymentPeriodId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
-		$this->addText($form, 'remainingPayment', 'Zostávajúca platba', $turnus);
+		$this->addText($form, 'remainingPayment', 'Zostávajúca platba', $turnus->remainingPayment);
 		$form->addTextArea('notice', 'Poznámka')
-			->setDefaultValue((string) $turnus['notice'])
+			->setDefaultValue($turnus->notice)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control h150');
 		$form->addTextArea('complaint', 'Reklamácia')
-			->setDefaultValue((string) $turnus['complaint'])
+			->setDefaultValue($turnus->complaint)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control h150');
 		$form->addSelect('complaintStatus', 'Status Reklamácie', $complaintStatusOptions)
-			->setDefaultValue((int) $turnus['complaintStatus'])
+			->setDefaultValue($turnus->complaintStatusId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 
 		return $form;
@@ -121,37 +120,33 @@ final readonly class TurnusUpdateFormFactory
 	/**
 	 * Saved field by field, which also logs who changed what (SEC-038).
 	 *
-	 * @param array<string, mixed> $turnus
 	 * @param array<int, string> $statusA1Options
 	 */
-	public function createStatusA1(array $turnus, array $statusA1Options): Form
+	public function createStatusA1(TurnusDetail $turnus, array $statusA1Options): Form
 	{
 		if (!$this->user->isAllowed(Resource::TURNUS->value)) {
 			throw new ForbiddenRequestException('Prístup zamietnutý');
 		}
 
-		$form = $this->baseFormFactory->createAutosave('turnus-status-a1-form', (int) $turnus['id']);
+		$form = $this->baseFormFactory->createAutosave('turnus-status-a1-form', $turnus->id);
 		$form->addSelect('statusA1', 'Status A1', $statusA1Options)
-			->setDefaultValue((int) $turnus['statusA1'])
+			->setDefaultValue($turnus->statusA1Id)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 
 		return $form;
 	}
 
-	/**
-	 * @param array<string, mixed> $turnus
-	 */
-	private function addText(Form $form, string $name, string $label, array $turnus): void
+	private function addText(Form $form, string $name, string $label, string $value): void
 	{
 		$form->addText($name, $label)
-			->setDefaultValue((string) ($turnus[$name] ?? ''))
+			->setDefaultValue($value)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 	}
 
-	private function addDate(Form $form, string $name, string $label, mixed $value): void
+	private function addDate(Form $form, string $name, string $label, ?DateTimeImmutable $value): void
 	{
 		$form->addText($name, $label)
-			->setDefaultValue($value instanceof DateTimeImmutable ? $value->format('d.m.Y') : '')
+			->setDefaultValue($value?->format('d.m.Y') ?? '')
 			->setHtmlAttribute('class', 'form-control updateDate datepicker js-autosave-control')
 			->setHtmlAttribute('autocomplete', 'off');
 	}

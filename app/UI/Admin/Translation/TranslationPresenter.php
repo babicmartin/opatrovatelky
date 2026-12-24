@@ -2,6 +2,7 @@
 
 namespace App\UI\Admin\Translation;
 
+use App\Model\DTO\Translation\TranslationRow;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Repository\TranslateRepository;
 use App\UI\Admin\AdminPresenter;
@@ -11,7 +12,7 @@ use Nette\Application\UI\Multiplier;
 
 final class TranslationPresenter extends AdminPresenter
 {
-	/** @var list<array{id:int,slovak:string,german:string}> */
+	/** @var list<TranslationRow> */
 	private array $translations = [];
 
 	public function __construct(
@@ -46,13 +47,10 @@ final class TranslationPresenter extends AdminPresenter
 		});
 	}
 
-	/**
-	 * @return array{id:int,slovak:string,german:string}
-	 */
-	private function findTranslation(int $id): array
+	private function findTranslation(int $id): TranslationRow
 	{
 		foreach ($this->translations === [] ? $this->translateRepository->findRows() : $this->translations as $translation) {
-			if ($translation['id'] === $id) {
+			if ($translation->id === $id) {
 				return $translation;
 			}
 		}

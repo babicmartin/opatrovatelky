@@ -10,7 +10,6 @@ final readonly class MissingCalendarUser
 	public function __construct(
 		public int $id,
 		public string $name,
-		public string $acronym,
 		public string $color,
 		public string $imagePath,
 		public bool $canManage,

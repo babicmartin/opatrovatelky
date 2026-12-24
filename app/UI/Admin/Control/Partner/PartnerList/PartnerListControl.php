@@ -3,8 +3,9 @@
 namespace App\UI\Admin\Control\Partner\PartnerList;
 
 use App\Model\DTO\Company\CompanyListRow;
+use App\Model\Enum\Company\CompanyType;
 use App\Model\Query\Company\CompanyListFilter;
-use App\Model\Query\Partner\PartnerListQuery;
+use App\Model\Query\Company\CompanyListQuery;
 use Nette\Application\UI\Control;
 
 class PartnerListControl extends Control
@@ -15,7 +16,7 @@ class PartnerListControl extends Control
 	private ?array $rows = null;
 
 	public function __construct(
-		private readonly PartnerListQuery $partnerListQuery,
+		private readonly CompanyListQuery $companyListQuery,
 	) {
 		$this->filter = new CompanyListFilter();
 	}
@@ -40,6 +41,6 @@ class PartnerListControl extends Control
 	 */
 	private function getRows(): array
 	{
-		return $this->rows ??= $this->partnerListQuery->find($this->filter);
+		return $this->rows ??= $this->companyListQuery->find(CompanyType::PARTNER, $this->filter);
 	}
 }

@@ -17,6 +17,7 @@ services:
 	- App\Model\DataProvider\Directory\StorageDirProvider(userImages: %storageDir.userImages%, userImagesEmpty: %storageDir.userImagesEmpty%, countryImages: %storageDir.countryImages%, documents: %storageDir.documents%, privateDocuments: %storageDir.privateDocuments%, privateVideos: %storageDir.privateVideos%, replacedImages: %storageDir.replacedImages%, documentTypeImages: %storageDir.documentTypeImages%, babysitterPdf: %storageDir.babysitterPdf%)
 	- App\Model\DataProvider\UrlProvider\UrlProvider(appName: %url.appName%)
 	- App\Model\Service\Clock\ClockService
+	- App\Model\Service\ClientNumber\ClientNumberGenerator
 	- App\Model\Repository\ChangeLogRepository
 	- App\Model\Service\Audit\ChangeAuditLogger
 	- App\Model\Service\DeletedRecord\DeletedRecordRestoreService

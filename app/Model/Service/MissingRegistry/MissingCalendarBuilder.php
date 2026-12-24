@@ -8,9 +8,10 @@ use App\Model\DTO\MissingRegistry\Calendar\MissingCalendarDay;
 use App\Model\DTO\MissingRegistry\Calendar\MissingCalendarEntry;
 use App\Model\DTO\MissingRegistry\Calendar\MissingCalendarUser;
 use App\Model\DTO\MissingRegistry\MissingRegistryRecord;
+use App\Model\DTO\User\CalendarUserRow;
 use App\Model\Enum\MissingRegistry\MissingType;
+use App\Model\Query\User\UserListQuery;
 use App\Model\Repository\MissingRegistryRepository;
-use App\Model\Repository\UserRepository;
 use App\Model\Security\Authorization\MissingRegistryAccessPolicy;
 use App\Model\Utils\Date\DateService;
 use App\Model\Utils\Date\HolidayService;
@@ -30,7 +31,7 @@ final readonly class MissingCalendarBuilder
 
 	public function __construct(
 		private MissingRegistryRepository $missingRegistryRepository,
-		private UserRepository $userRepository,
+		private UserListQuery $userListQuery,
 		private MissingRegistryAccessPolicy $policy,
 		private MissingRegistryDayCounter $dayCounter,
 		private HolidayService $holidayService,
@@ -111,11 +112,11 @@ final readonly class MissingCalendarBuilder
 
 	/**
 	 * @param list<MissingRegistryRecord> $records
-	 * @return list<array{id: int, name: string, acronym: string, color: string, image: string}>
+	 * @return list<CalendarUserRow>
 	 */
 	private function findUserRows(array $records): array
 	{
-		return $this->userRepository->findCalendarUsers(array_values(array_unique(array_map(
+		return $this->userListQuery->findForCalendar(array_values(array_unique(array_map(
 			static fn (MissingRegistryRecord $record): int => $record->userId,
 			$records,
 		))));
@@ -130,15 +131,14 @@ final readonly class MissingCalendarBuilder
 		$rows = $this->findUserRows($records);
 		$manageableIds = $this->policy->filterManageableUserIds(array_column($rows, 'id'));
 
-		return array_map(fn (array $row): MissingCalendarUser => new MissingCalendarUser(
-			$row['id'],
-			$row['name'],
-			$row['acronym'],
-			preg_match(ColorValidator::PATTERN,$row['color']) === 1 ? $row['color'] : self::DEFAULT_USER_COLOR,
-			$row['image'] !== ''
-				? $this->storageDirProvider->getUserImages() . '/' . $row['image']
+		return array_map(fn (CalendarUserRow $row): MissingCalendarUser => new MissingCalendarUser(
+			$row->id,
+			$row->name,
+			preg_match(ColorValidator::PATTERN, $row->color) === 1 ? $row->color : self::DEFAULT_USER_COLOR,
+			$row->image !== ''
+				? $this->storageDirProvider->getUserImages() . '/' . $row->image
 				: $this->storageDirProvider->getUserImagesEmpty(),
-			in_array($row['id'], $manageableIds, true),
+			in_array($row->id, $manageableIds, true),
 		), $rows);
 	}
 

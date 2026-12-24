@@ -2,13 +2,13 @@
 
 namespace App\UI\Admin\Control\Turnus\UnpaidInvoicesWidget;
 
-use App\Model\Repository\TurnusRepository;
+use App\Model\Query\Turnus\UnpaidInvoiceQuery;
 use Nette\Application\UI\Control;
 
 class UnpaidInvoicesWidgetControl extends Control
 {
 	public function __construct(
-		private readonly TurnusRepository $turnusRepository,
+		private readonly UnpaidInvoiceQuery $unpaidInvoiceQuery,
 	) {
 	}
 
@@ -16,7 +16,7 @@ class UnpaidInvoicesWidgetControl extends Control
 	{
 		$template = $this->getTemplate();
 		$template->setFile(__DIR__ . '/templates/UnpaidInvoicesWidgetControl.latte');
-		$template->unpaidInvoices = $this->turnusRepository->findUnpaidInvoicesForHomepage();
+		$template->unpaidInvoices = $this->unpaidInvoiceQuery->find();
 		$template->render();
 	}
 }

@@ -2,6 +2,7 @@
 
 namespace App\UI\Admin\Form\Translation\TranslationUpdate;
 
+use App\Model\DTO\Translation\TranslationRow;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Form\Factory\BaseFormFactory;
 use Nette\Application\ForbiddenRequestException;
@@ -16,16 +17,13 @@ final class TranslationUpdateFormFactory
 	) {
 	}
 
-	/**
-	 * @param array{id:int,slovak:string,german:string} $translation
-	 */
-	public function create(array $translation): Form
+	public function create(TranslationRow $translation): Form
 	{
 		$this->assertAllowed();
 
-		$form = $this->baseFormFactory->createAutosave('translation-update-form', (int) $translation['id']);
-		$form->addText('german', $translation['slovak'])
-			->setDefaultValue($translation['german'])
+		$form = $this->baseFormFactory->createAutosave('translation-update-form', $translation->id);
+		$form->addText('german', $translation->slovak)
+			->setDefaultValue($translation->german)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 
 		return $form;

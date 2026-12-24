@@ -1,7 +1,7 @@
 {block pageTitle}Správa užívateľov{/block}
 
 {block content}
-{varType list<array{id:int,name:string,secondName:string,acronym:string,email:string,color:string,image:string,permission:int,permissionName:string,active:int,activeStatus:string}> $users}
+{varType App\Model\DTO\User\UserListRow[] $users}
 {varType list<int> $editableUserIds}
 {varType string $userImagesPath}
 {varType string $emptyUserImagePath}
@@ -35,18 +35,18 @@
 				<tr n:foreach="$users as $i => $row">
 					<td class="text-center">{$i + 1}.</td>
 					<td class="text-center">
-						<img src="{$basePath}/{$row['image'] !== '' ? $userImagesPath . '/' . $row['image'] : $emptyUserImagePath}" alt="" style="max-height:34px; max-width:34px;" class="rounded-circle">
+						<img src="{$basePath}/{$row->image !== '' ? $userImagesPath . '/' . $row->image : $emptyUserImagePath}" alt="" style="max-height:34px; max-width:34px;" class="rounded-circle">
 					</td>
-					<td>{trim($row['name'] . ' ' . $row['secondName'])}</td>
-					<td><span class="badge" style={['background-color' => $row['color']]}>{$row['acronym']}</span></td>
-					<td>{$row['email']}</td>
+					<td>{$row->name}</td>
+					<td><span class="badge" style={['background-color' => ($row->color|colorOrEmpty)]}>{$row->acronym}</span></td>
+					<td>{$row->email}</td>
 					<td class="tcenter">
-						<div n:if="$row['active'] === 1" style="width:16px; height:16px; background:green; border-radius:8px;">&nbsp;</div>
-						<div n:if="$row['active'] === 0" style="width:16px; height:16px; background:red; border-radius:8px;">&nbsp;</div>
+						<div n:if="$row->isActive" style="width:16px; height:16px; background:green; border-radius:8px;">&nbsp;</div>
+						<div n:if="!$row->isActive" style="width:16px; height:16px; background:red; border-radius:8px;">&nbsp;</div>
 					</td>
-					<td>{$row['permissionName']}</td>
+					<td>{$row->permissionName}</td>
 					<td>
-						<a n:if="$user->isAllowed('userManagement') && in_array($row['id'], $editableUserIds, true)" href="{plink :Admin:UserManagement:update, id: $row['id']}" class="btn btn-success btn-sm">Upraviť</a>
+						<a n:if="$user->isAllowed('userManagement') && in_array($row->id, $editableUserIds, true)" href="{plink :Admin:UserManagement:update, id: $row->id}" class="btn btn-success btn-sm">Upraviť</a>
 					</td>
 				</tr>
 			</tbody>

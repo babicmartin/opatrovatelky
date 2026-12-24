@@ -76,7 +76,7 @@ Register: `*Repository` a `*Query` sa registrujú samy cez `search` v `config/se
 ### Bezpečnosť
 
 16. Záznam sa načítava cez vlastníka, ak ho má: `findDocument($dir, $ownerId, $id)`. Pri presune sa podmienka nesmie stratiť.
-17. Obmedzenie viditeľnosti (`TodoClientRepository::VISIBLE_TO_USER_SQL`) je povinný argument Query, nie voliteľný filter.
+17. Obmedzenie viditeľnosti (`TodoViewer`) je povinný argument Query aj Repository, nie voliteľný filter. Vytvára ho iba policy z prihláseného používateľa a pravidlo je raz, v `TodoVisibilityConditionsFactory`.
 18. Repository ani Query sa nepýta na rolu. Právo overí vstupný bod a policy.
 
 ## Použité a zamietnuté vzory
@@ -87,10 +87,11 @@ Register: `*Repository` a `*Query` sa registrujú samy cez `search` v `config/se
 | Builder | Áno, iba `SqlConditions` pre `WHERE`. Skladanie celého `SELECT` by zakrylo jednoduché SQL. |
 | Query object | Áno, oddeľuje čítanie zoznamov od zápisu. |
 | DTO | Áno, pravidlá 1 až 7. |
+| Factory na DTO | Nie, ak sa iba prekladá riadok z databázy: `new` patrí k dopytu do `find()` alebo `createRow()`. Ak to isté DTO skladajú dve miesta z rovnakých stĺpcov, zlúči sa celý dopyt (`CompanyListQuery`). Áno, ak skladanie obsahuje pravidlo, výpočet alebo formátovanie: samostatná trieda bez prístupu do databázy v `app/Model/Service` (`HhsPresentationDataFactory`, `MissingCalendarBuilder`). |
 | Strategy | Iba kde sú skutočné varianty, napríklad popis záznamu podľa tabuľky v evidencii zmien. |
 | Univerzálny filter pre všetky tabuľky | Nie. Každý zoznam filtruje iné stĺpce a stratil by sa typ. |
 | Specification | Nie. Päť rovností spojených `AND` ju nepotrebuje. |
-| ORM, entity pre každú tabuľku | Nie. Databáza nemá cudzie kľúče a dnešnú vrstvu Entity aplikácia nepoužíva. |
+| ORM, entity pre každú tabuľku | Nie. Databáza nemá cudzie kľúče. Vrstva Entity + Factory bola 24. 12. 2026 odstránená, nahrádzajú ju DTO. |
 | Interface ku každému repozitáru | Nie. Implementácia je jedna a testy bežia nad skutočnou databázou. |
 
 ## Pred a po

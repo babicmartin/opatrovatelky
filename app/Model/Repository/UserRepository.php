@@ -2,25 +2,21 @@
 
 namespace App\Model\Repository;
 
-use App\Model\Entity\UserEntity;
 use App\Model\Enum\UserRole\UserRole;
-use App\Model\Factory\BaseFactory;
-use App\Model\Factory\UserFactory;
-use App\Model\Table\ActiveTableMap;
+use App\Model\Query\User\AssignableUserSelectionFactory;
 use App\Model\Table\PermissionTableMap;
 use App\Model\Table\UserTableMap;
 use App\Model\Utils\Date\DateService;
 use Nette\Database\Explorer;
 use Nette\Database\Row;
 use Nette\Database\Table\ActiveRow;
-use Nette\Database\Table\Selection;
 
 class UserRepository extends BaseRepository
 {
 	public function __construct(
 		Explorer $database,
 		DateService $dateService,
-		private readonly UserFactory $userFactory,
+		private readonly AssignableUserSelectionFactory $assignableUserSelectionFactory,
 	) {
 		parent::__construct($database, $dateService);
 	}
@@ -30,24 +26,9 @@ class UserRepository extends BaseRepository
 		return UserTableMap::TABLE_NAME;
 	}
 
-	protected function getFactory(): BaseFactory
+	public function findById(int $id): ?ActiveRow
 	{
-		return $this->userFactory;
-	}
-
-	/**
-	 * @return ($wrapToEntity is true ? UserEntity|null : ActiveRow|null)
-	 */
-	public function findById(int $id, bool $wrapToEntity = false): ActiveRow|UserEntity|null
-	{
-		$row = $this->getItem($id);
-
-		if ($row === null || !$wrapToEntity) {
-			return $row;
-		}
-
-		/** @var UserEntity */
-		return $this->userFactory->createFromActiveRow($row);
+		return $this->getItem($id);
 	}
 
 	/**
@@ -60,7 +41,7 @@ class UserRepository extends BaseRepository
 	public function findOptions(array $savedUserIds = []): array
 	{
 		$options = [0 => '---'];
-		$assignable = $this->findAssignable()
+		$assignable = $this->assignableUserSelectionFactory->create()
 			->where(UserTableMap::COL_ACTIVE, 1)
 			->order(UserTableMap::COL_NAME . ' ASC');
 		foreach ($assignable as $row) {
@@ -85,54 +66,9 @@ class UserRepository extends BaseRepository
 		return $options;
 	}
 
-	/**
-	 * People shown as columns of the absence calendar: active assignable users,
-	 * plus the users named in $extraUserIds (somebody with a record who was deactivated since).
-	 *
-	 * @param list<int> $extraUserIds
-	 * @return list<array{id: int, name: string, acronym: string, color: string, image: string}>
-	 */
-	public function findCalendarUsers(array $extraUserIds = []): array
-	{
-		$users = [];
-		foreach ($this->findAssignable() as $row) {
-			$id = (int) $row->id;
-			if ((int) $row->{UserTableMap::COL_ACTIVE} !== 1 && !in_array($id, $extraUserIds, true)) {
-				continue;
-			}
-
-			$users[] = [
-				'id' => $id,
-				'name' => $this->formatFullName($row),
-				'acronym' => (string) ($row->{UserTableMap::COL_ACRONYM} ?? ''),
-				'color' => (string) ($row->{UserTableMap::COL_COLOR} ?? ''),
-				'image' => (string) ($row->{UserTableMap::COL_IMAGE} ?? ''),
-			];
-		}
-
-		return $users;
-	}
-
-	/**
-	 * Users a record may be assigned to: everyone below the administrator, ordered by surname.
-	 *
-	 * @return Selection<ActiveRow>
-	 */
-	private function findAssignable(): Selection
-	{
-		return $this->findAll()
-			->where(UserTableMap::COL_PERMISSION . ' < ?', UserRole::ADMIN->getPermissionId())
-			->order(UserTableMap::COL_SECOND_NAME . ' ASC');
-	}
-
 	private function formatOption(ActiveRow $row): string
 	{
 		return trim($row->{UserTableMap::COL_SECOND_NAME} . ' ' . $row->{UserTableMap::COL_NAME});
-	}
-
-	private function formatFullName(ActiveRow $row): string
-	{
-		return trim((string) $row->{UserTableMap::COL_NAME} . ' ' . (string) $row->{UserTableMap::COL_SECOND_NAME});
 	}
 
 	public function lockPasswordState(int $userId): ?Row
@@ -164,52 +100,6 @@ class UserRepository extends BaseRepository
 		return $this->findAll()
 			->where(UserTableMap::COL_ID, $userId)
 			->update([UserTableMap::COL_IMAGE => $image]);
-	}
-
-	/**
-	 * @return list<array{id:int,name:string,secondName:string,acronym:string,email:string,color:string,image:string,permission:int,permissionName:string,active:int,activeStatus:string}>
-	 */
-	public function findManagementRows(): array
-	{
-		$u = UserTableMap::TABLE_NAME;
-		$p = PermissionTableMap::TABLE_NAME;
-		$a = ActiveTableMap::TABLE_NAME;
-
-		$rows = $this->database->query("
-			SELECT
-				u." . UserTableMap::COL_ID . " AS id,
-				u." . UserTableMap::COL_NAME . " AS name,
-				u." . UserTableMap::COL_SECOND_NAME . " AS second_name,
-				u." . UserTableMap::COL_ACRONYM . " AS acronym,
-				u." . UserTableMap::COL_EMAIL . " AS email,
-				u." . UserTableMap::COL_COLOR . " AS color,
-				u." . UserTableMap::COL_IMAGE . " AS image,
-				u." . UserTableMap::COL_PERMISSION . " AS permission,
-				COALESCE(p." . PermissionTableMap::COL_NAME . ", '') AS permission_name,
-				u." . UserTableMap::COL_ACTIVE . " AS active,
-				COALESCE(a." . ActiveTableMap::COL_STATUS . ", '') AS active_status
-			FROM $u u
-			LEFT JOIN $p p ON p." . PermissionTableMap::COL_PERMISSION . " = u." . UserTableMap::COL_PERMISSION . "
-			LEFT JOIN $a a ON a." . ActiveTableMap::COL_ID . " = u." . UserTableMap::COL_ACTIVE . "
-			ORDER BY u." . UserTableMap::COL_ID . " DESC
-		")->fetchAll();
-
-		return array_map(
-			fn (object $row): array => [
-				'id' => (int) $row->id,
-				'name' => (string) ($row->name ?? ''),
-				'secondName' => (string) ($row->second_name ?? ''),
-				'acronym' => (string) ($row->acronym ?? ''),
-				'email' => (string) ($row->email ?? ''),
-				'color' => (string) ($row->color ?? ''),
-				'image' => (string) ($row->image ?? ''),
-				'permission' => (int) ($row->permission ?? 0),
-				'permissionName' => (string) ($row->permission_name ?? ''),
-				'active' => (int) ($row->active ?? 0),
-				'activeStatus' => (string) ($row->active_status ?? ''),
-			],
-			$rows,
-		);
 	}
 
 	/**

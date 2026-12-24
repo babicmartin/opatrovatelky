@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Model\Repository;
 
-use App\Model\Factory\BaseFactory;
 use App\Model\Utils\Date\DateService;
 use Nette\Database\Explorer;
 use Nette\Database\Table\ActiveRow;
@@ -19,14 +18,6 @@ abstract class BaseRepository
     }
 
     abstract protected function getTableName(): string;
-
-    /**
-     * Override in subclass to enable entity wrapping.
-     */
-    protected function getFactory(): ?BaseFactory
-    {
-        return null;
-    }
 
     /**
      * @return Selection<ActiveRow>
@@ -70,19 +61,5 @@ abstract class BaseRepository
     protected function getItems(array $criteria = []): Selection
     {
         return $this->findAll()->where($criteria);
-    }
-
-    /**
-     * @param Selection<ActiveRow> $selection
-     * @return list<object>
-     */
-    protected function wrapToEntities(Selection $selection): array
-    {
-        $factory = $this->getFactory();
-        if ($factory === null) {
-            throw new \LogicException('Factory not set. Override getFactory() in ' . static::class);
-        }
-
-        return $factory->createEntitiesFromRows($selection);
     }
 }

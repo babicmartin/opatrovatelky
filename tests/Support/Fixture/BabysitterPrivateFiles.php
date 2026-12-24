@@ -2,6 +2,7 @@
 
 namespace Tests\Support\Fixture;
 
+use App\Model\DTO\Babysitter\VideoFile;
 use App\Model\Repository\BabysitterVideoRepository;
 use App\Model\Table\FileTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
@@ -51,17 +52,15 @@ final readonly class BabysitterPrivateFiles
 		$this->videoPath = $videoRoot . '/' . $dir . '/stored-' . $label . '.mp4';
 		$marker = 'Video content ' . $label;
 		$this->videoContents = $sampleVideo . pack('N', 8 + strlen($marker)) . 'free' . $marker;
-		$this->videoId = $videos->insertVideo([
-			'babysitterId' => $this->ownerId,
-			'originalName' => $this->videoName,
-			'storedName' => basename($this->videoPath),
-			'extension' => 'mp4',
-			'mimeType' => 'video/mp4',
-			'sizeBytes' => strlen($this->videoContents),
-			'durationSeconds' => 1,
-			'checksumSha256' => hash('sha256', $this->videoContents),
-			'uploadedByUserId' => $userId,
-		]);
+		$this->videoId = $videos->insertVideo($this->ownerId, new VideoFile(
+			originalName: $this->videoName,
+			storedName: basename($this->videoPath),
+			extension: 'mp4',
+			mimeType: 'video/mp4',
+			sizeBytes: strlen($this->videoContents),
+			durationSeconds: 1,
+			checksumSha256: hash('sha256', $this->videoContents),
+		), $userId);
 	}
 
 

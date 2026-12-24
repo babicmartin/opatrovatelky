@@ -12,10 +12,13 @@ use App\Model\Table\OpatrovatelkaTableMap;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Support\Database\TestDatabase;
+use Tests\Support\PHPUnit\ClientNumberRaceTrait;
 use Tests\Support\PHPUnit\DatabaseTestCase;
 
 final class BabysitterRepositoryTest extends DatabaseTestCase
 {
+	use ClientNumberRaceTrait;
+
 	public function testCreateEmptyBabysitterAndWorkerSetTypeActiveAndClientNumber(): void
 	{
 		$repository = $this->repository();
@@ -34,6 +37,39 @@ final class BabysitterRepositoryTest extends DatabaseTestCase
 		self::assertSame(1, (int) $worker->{OpatrovatelkaTableMap::COL_ACTIVE});
 		self::assertSame('OP' . date('y') . '001', $babysitter->{OpatrovatelkaTableMap::COL_CLIENT_NUMBER});
 		self::assertSame('OP' . date('y') . '002', $worker->{OpatrovatelkaTableMap::COL_CLIENT_NUMBER});
+	}
+
+	/** Numbers of inactive people and of other years count as they are, only a gap is filled. */
+	public function testClientNumberIsTheFirstFreeOneOfTheYear(): void
+	{
+		$year = date('y');
+		foreach (['001' => 1, '002' => 0, '004' => 1] as $number => $active) {
+			TestDatabase::createBabysitter([OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'OP' . $year . $number, OpatrovatelkaTableMap::COL_ACTIVE => $active]);
+		}
+		TestDatabase::createBabysitter([OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'OP00003']);
+		$repository = $this->repository();
+		$ids = [$repository->createEmptyBabysitter(), $repository->createEmptyWorker()];
+
+		self::assertSame(['OP' . $year . '003', 'OP' . $year . '005'], array_map($this->findClientNumber(...), $ids));
+
+		$repository->generateClientNumberIfMissing($ids[0]);
+		self::assertSame('OP' . $year . '003', $this->findClientNumber($ids[0]));
+	}
+
+	/** Somebody else saves the number after the used ones were read. */
+	public function testNumberTakenInTheMeantimeIsReplacedByTheNextFreeOne(): void
+	{
+		$prefix = 'OP' . date('y');
+		$id = 0;
+
+		$this->runWithNumberTaken(
+			static fn (): int => TestDatabase::createBabysitter([OpatrovatelkaTableMap::COL_CLIENT_NUMBER => $prefix . '001']),
+			function () use (&$id): void {
+				$id = $this->repository()->createEmptyBabysitter();
+			},
+		);
+
+		self::assertSame($prefix . '002', $this->findClientNumber($id));
 	}
 
 	/** Every value is different, so a swapped column cannot pass. */
@@ -295,25 +331,30 @@ final class BabysitterRepositoryTest extends DatabaseTestCase
 		self::assertSame($proposed, $repository->findOptionsForProposal(999_999));
 	}
 
-	public function testHhsColumnsPopulateBabysitterEntity(): void
+	/** The amounts and the contact come from the default values of the columns. */
+	public function testFindReadsTheDefaultHhsValuesOfANewCard(): void
 	{
 		$id = TestDatabase::createBabysitter([
 			OpatrovatelkaTableMap::COL_HHS_START_DATE => '2027-03-15',
 			OpatrovatelkaTableMap::COL_HHS_NIGHT_WORK => 0,
 			OpatrovatelkaTableMap::COL_HHS_ADDITIONAL_NOTES => 'Notes',
 		]);
-		$row = $this->getDatabase()->table(OpatrovatelkaTableMap::TABLE_NAME)->get($id);
-		self::assertNotNull($row);
-		$entity = (new \App\Model\Factory\OpatrovatelkaFactory())->createFromActiveRow($row);
-		self::assertInstanceOf(\App\Model\Entity\OpatrovatelkaEntity::class, $entity);
-		self::assertSame('2027-03-15', $entity->hhsStartDate?->format('Y-m-d'));
-		self::assertSame(0, $entity->hhsNightWork);
-		self::assertSame('Notes', $entity->hhsAdditionalNotes);
-		self::assertSame(3500.0, $entity->hhsMonthlyCosts);
-		self::assertSame(340.0, $entity->hhsTravelCosts);
-		self::assertSame('100%/Tag', $entity->hhsHolidaySupplement);
-		self::assertSame('Andrea Seyr', $entity->hhsCreatedByName);
-		self::assertSame('07134- 139 3 131', $entity->hhsContactPhone);
+		$detail = $this->repository()->find($id);
+
+		self::assertNotNull($detail);
+		self::assertSame('2027-03-15', $detail->hhsStartDate?->format('Y-m-d'));
+		self::assertSame(0, $detail->hhsNightWork);
+		self::assertSame('Notes', $detail->hhsAdditionalNotes);
+		self::assertSame(3500.0, $detail->hhsMonthlyCosts);
+		self::assertSame(340.0, $detail->hhsTravelCosts);
+		self::assertSame('100%/Tag', $detail->hhsHolidaySupplement);
+		self::assertSame('Andrea Seyr', $detail->hhsCreatedByName);
+		self::assertSame('07134- 139 3 131', $detail->hhsContactPhone);
+	}
+
+	private function findClientNumber(int $id): string
+	{
+		return (string) $this->getDatabase()->table(OpatrovatelkaTableMap::TABLE_NAME)->get($id)?->{OpatrovatelkaTableMap::COL_CLIENT_NUMBER};
 	}
 
 	private function repository(): BabysitterRepository

@@ -38,24 +38,6 @@ class Paginator
 		$this->routeParams = $routeParams;
 	}
 
-	/**
-	 * @param array<string, mixed> $routeParams
-	 */
-	public static function fromPageCount(
-		int $currentPage,
-		int $pageCount,
-		int $itemsPerPage,
-		string $route,
-		array $routeParams = [],
-	): self
-	{
-		$pageCount = max(1, $pageCount);
-		$itemsPerPage = max(1, $itemsPerPage);
-		$totalCount = $pageCount * $itemsPerPage;
-
-		return new self($currentPage, $totalCount, $itemsPerPage, $route, $routeParams);
-	}
-
 	public function getCurrentPage(): int
 	{
 		return $this->currentPage;

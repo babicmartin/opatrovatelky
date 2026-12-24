@@ -12,9 +12,8 @@
 app/
   Model/
     Table/       — TableMap classes for DB column mapping
-    Entity/      — entity classes (populated by BaseFactory with constructor args)
-    Factory/     — entity factory classes (BaseFactory pattern)
-    DTO/         — data transfer objects
+    Factory/     — PaginatorFactory
+    DTO/         — data transfer objects, what Repository and Query return
     Service/     — business logic services
     Repository/  — database repository classes
     Enum/        — enums (roles, ACL resources)
@@ -80,8 +79,8 @@ config/
 
 **Rules:**
 - Use **factory pattern** for all controls. Setter pattern **only** for pagination/filter controls.
-- Controls work with **ActiveRow directly**, not Entity — PHP 8.5 property hook visibility causes fatal errors in Latte templates when Entity properties are private.
-- Factory params: pass simple scalars (`userId: int`), never entity objects.
+- Controls pass **DTOs** from Repository and Query to templates ([docs/conventions/repository.md](docs/conventions/repository.md)). There is no entity layer, do not add one.
+- Factory params: pass simple scalars (`userId: int`), never whole records.
 - **No hardcoded paths** — use `StorageDirProvider` from `config/parameter.neon`.
 - Register ControlFactory interfaces manually in `config/control/*.neon` (not auto-discovered).
 
@@ -153,17 +152,20 @@ Utilities in `app/Model/Utils` provide an object-oriented interface for common t
 - **Paginator:** Logic for data pagination.
 - **TypeConverter/TypeChecker:** Safe type casting and checking.
 
-## Entity Property Conventions
+## DTO Property Conventions
 
 **Use plain public properties with constructor promotion, NOT private with hooks:**
 
 ✅ **Do this:**
 ```php
-public function __construct(
-    public readonly int $id,
-    public ?string $name,
-    public ?int $permission,
-) {}
+final readonly class UserDetail
+{
+    public function __construct(
+        public int $id,
+        public string $name,
+        public ?int $permission,
+    ) {}
+}
 ```
 
 ❌ **Never do this:**
@@ -174,7 +176,7 @@ public function __get($name) { ... }  // Latte can't read private props
 
 **Why:** PHP 8.5 property hook visibility is inherited from property visibility. Private property + private get hook = fatal error when Latte tries to read `{$item->name}` from a template.
 
-**When to use property hooks:** Only when there's real logic (validation, transformation, computed value). For immutability, use `public readonly` or `public private(set)`.
+**When to use property hooks:** Only when there's real logic (validation, transformation, computed value). For immutability, use a `readonly` class or `public private(set)`.
 
 ## Code Standards
 

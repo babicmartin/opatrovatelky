@@ -2,6 +2,7 @@
 
 namespace App\UI\Admin\Todo;
 
+use App\Model\DTO\Todo\TodoDetail;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Enum\Codelist\Codelist;
 use App\Model\Repository\BabysitterRepository;
@@ -25,8 +26,7 @@ class TodoPresenter extends AdminPresenter
 
 	private int $todoId = 0;
 
-	/** @var array<string, mixed>|null */
-	private ?array $todo = null;
+	private ?TodoDetail $todo = null;
 
 	public function __construct(
 		private readonly TodoClientRepository $todoClientRepository,
@@ -75,7 +75,7 @@ class TodoPresenter extends AdminPresenter
 		$this->template->id = $id;
 		$this->template->todo = $this->todo;
 		$this->template->canOpenFamily = $this->getUser()->isAllowed(Resource::FAMILY->value)
-			&& $this->familyRepository->exists((int) $this->todo['familyId']);
+			&& $this->familyRepository->exists($this->todo->familyId);
 		$this->template->canOpenBabysitter = $this->getUser()->isAllowed(Resource::BABYSITTER->value);
 	}
 
@@ -90,13 +90,9 @@ class TodoPresenter extends AdminPresenter
 
 		return $this->todoUpdateFormFactory->create(
 			$todo,
-			$this->familyRepository->findOptionsForTodo((int) $todo['familyId']),
-			$this->babysitterRepository->findOptionsForTodo((int) $todo['babysitterId']),
-			$this->userRepository->findOptions([
-				(int) $todo['todoFromUser'],
-				(int) $todo['todoToUser1'],
-				(int) $todo['todoToUser2'],
-			]),
+			$this->familyRepository->findOptionsForTodo($todo->familyId),
+			$this->babysitterRepository->findOptionsForTodo($todo->babysitterId),
+			$this->userRepository->findOptions([$todo->fromUserId, $todo->toUser1Id, $todo->toUser2Id]),
 			$this->optionRepository->findOptions(Codelist::TODO_STATUS, withEmpty: true),
 		);
 	}
@@ -138,10 +134,7 @@ class TodoPresenter extends AdminPresenter
 		}
 	}
 
-	/**
-	 * @return array<string, mixed>
-	 */
-	private function getTodo(): array
+	private function getTodo(): TodoDetail
 	{
 		if ($this->todo === null) {
 			$this->todo = $this->getAllowedTodo($this->todoId);
@@ -153,15 +146,8 @@ class TodoPresenter extends AdminPresenter
 		return $this->todo;
 	}
 
-	/**
-	 * @return array<string, mixed>|null
-	 */
-	private function getAllowedTodo(int $id): ?array
+	private function getAllowedTodo(int $id): ?TodoDetail
 	{
-		return $this->todoClientRepository->findUpdateRowForUser(
-			$id,
-			$this->policy->getCurrentUserId(),
-			$this->policy->canViewAll(),
-		);
+		return $this->todoClientRepository->find($id, $this->policy->getViewer());
 	}
 }

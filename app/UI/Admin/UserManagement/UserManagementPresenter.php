@@ -3,9 +3,11 @@
 namespace App\UI\Admin\UserManagement;
 
 use App\Model\DataProvider\Directory\StorageDirProvider;
+use App\Model\DTO\User\UserListRow;
 use App\Model\Enum\Codelist\Codelist;
 use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserEmailUpdateForm;
 use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserPasswordUpdateForm;
+use App\Model\Query\User\UserListQuery;
 use App\Model\Repository\OptionRepository;
 use App\Model\Repository\UserRepository;
 use App\Model\Security\AccountPasswordService;
@@ -16,7 +18,6 @@ use App\Model\Service\Image\ImageReplacement;
 use App\Model\Service\Image\ImageReplacementService;
 use App\Model\Service\Image\InvalidImageException;
 use App\Model\Table\UserTableMap;
-use App\Model\Utils\Validator\ColorValidator;
 use App\UI\Admin\AdminPresenter;
 use App\UI\Admin\Form\UserManagement\UserProfileUpdate\UserProfileUpdateFormFactory;
 use Nette\Application\UI\Form;
@@ -35,6 +36,7 @@ final class UserManagementPresenter extends AdminPresenter
 
 	public function __construct(
 		private readonly UserRepository $userRepository,
+		private readonly UserListQuery $userListQuery,
 		private readonly OptionRepository $optionRepository,
 		private readonly UserProfileUpdateFormFactory $userProfileUpdateFormFactory,
 		private readonly Passwords $passwords,
@@ -43,7 +45,6 @@ final class UserManagementPresenter extends AdminPresenter
 		private readonly ImageReplacementService $imageReplacementService,
 		private readonly ChangeAuditLogger $changeAuditLogger,
 		private readonly UserAccessPolicy $policy,
-		private readonly ColorValidator $colorValidator,
 		private readonly AutosaveFieldUpdateService $fieldUpdateService,
 	) {
 		parent::__construct();
@@ -64,14 +65,11 @@ final class UserManagementPresenter extends AdminPresenter
 			$this->error('Prístup zamietnutý', 403);
 		}
 
-		$users = array_map(
-			fn (array $row): array => ['color' => $this->colorValidator->colorOrEmpty($row['color'])] + $row,
-			$this->userRepository->findManagementRows(),
-		);
+		$users = $this->userListQuery->find();
 		$this->template->users = $users;
 		$this->template->editableUserIds = array_values(array_map(
-			fn (array $row): int => $row['id'],
-			array_filter($users, fn (array $row): bool => $this->policy->canEditProfile($row['id'], $row['permission'])),
+			static fn (UserListRow $row): int => $row->id,
+			array_filter($users, fn (UserListRow $row): bool => $this->policy->canEditProfile($row->id, $row->permissionId)),
 		));
 		$this->template->userImagesPath = $this->storageDirProvider->getUserImages();
 		$this->template->emptyUserImagePath = $this->storageDirProvider->getUserImagesEmpty();

@@ -2,6 +2,7 @@
 
 namespace App\UI\Admin\Form\Country\CountryUpdate;
 
+use App\Model\DTO\Country\CountryDetail;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Form\Factory\BaseFormFactory;
 use Nette\Application\ForbiddenRequestException;
@@ -19,20 +20,18 @@ final class CountryUpdateFormFactory
 
 	/**
 	 * Saved field by field, which also logs who changed what (SEC-038).
-	 *
-	 * @param array{id:int,name:string,german:string} $country
 	 */
-	public function create(array $country): Form
+	public function create(CountryDetail $country): Form
 	{
 		$this->assertAllowed();
 
-		$form = $this->baseFormFactory->createAutosave('country-update-form', $country['id']);
+		$form = $this->baseFormFactory->createAutosave('country-update-form', $country->id);
 
 		$form->addText('name', 'Názov krajiny')
-			->setDefaultValue($country['name'])
+			->setDefaultValue($country->name)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('german', 'Preklad')
-			->setDefaultValue($country['german'])
+			->setDefaultValue($country->german)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 
 		return $form;

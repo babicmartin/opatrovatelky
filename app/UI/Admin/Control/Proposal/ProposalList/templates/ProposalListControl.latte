@@ -1,16 +1,8 @@
-{varType array $rows}
+{varType App\Model\DTO\Proposal\ProposalListRow[] $rows}
 {varType App\Model\Utils\Paginator\Paginator $paginator}
 
-{define statusBadge, string $label, string $color}
-	{if $label !== ''}
-		<span class="badge" n:attr="style: $color !== '' ? 'background-color:' . $color">{$label}</span>
-	{/if}
-{/define}
-
-{define userBadge, string $label, string $color}
-	{if $label !== ''}
-		<span class="badge" n:attr="style: $color !== '' ? 'background-color:' . $color">{$label}</span>
-	{/if}
+{define badge, string $label, string $color}
+	<span n:if="$label !== ''" class="badge" style={['background-color' => $color]}>{$label}</span>
 {/define}
 
 <div class="col-md-12 mt-4">
@@ -34,24 +26,24 @@
 				</thead>
 				<tbody>
 					<tr n:foreach="$rows as $proposal">
-						<td class="tcenter">{include statusBadge, $proposal['status'], $proposal['statusColor']}</td>
-						<td class="tcenter">{$proposal['dateProposalSended']|date:'j.n.Y'}</td>
-						<td class="tcenter">{$proposal['dateStartingWork']|date:'j.n.Y'}</td>
+						<td class="tcenter">{include badge, $proposal->statusLabel, $proposal->statusColor}</td>
+						<td class="tcenter">{$proposal->dateSent|date:'j.n.Y'}</td>
+						<td class="tcenter">{$proposal->dateStart|date:'j.n.Y'}</td>
 						<td class="tcenter">
-							<a n:if="$proposal['familyId'] > 0 && !$proposal['isFamilyDeleted']" href="{plink :Admin:Family:update, id: $proposal['familyId']}" class="filterLink">{$proposal['familyName']}</a>
-							<span n:if="$proposal['familyId'] <= 0 || $proposal['isFamilyDeleted']">{$proposal['familyName']}</span>
+							<a n:if="$proposal->familyId > 0 && !$proposal->isFamilyDeleted" href="{plink :Admin:Family:update, id: $proposal->familyId}" class="filterLink">{$proposal->familyName}</a>
+							<span n:if="$proposal->familyId <= 0 || $proposal->isFamilyDeleted">{$proposal->familyName}</span>
 						</td>
 						<td class="tcenter">
-							<a n:if="$proposal['babysitterId'] > 0" href="{plink :Admin:Babysitter:update, id: $proposal['babysitterId']}" class="filterLink">{$proposal['babysitterName']}</a>
-							<span n:if="$proposal['babysitterId'] <= 0">{$proposal['babysitterName']}</span>
+							<a n:if="$proposal->babysitterId > 0" href="{plink :Admin:Babysitter:update, id: $proposal->babysitterId}" class="filterLink">{$proposal->babysitterName}</a>
+							<span n:if="$proposal->babysitterId <= 0">{$proposal->babysitterName}</span>
 						</td>
-						<td class="tcenter">{include userBadge, $proposal['userAcronym'], $proposal['userColor']}</td>
+						<td class="tcenter">{include badge, $proposal->userAcronym, ($proposal->userColor|colorOrEmpty)}</td>
 						<td class="tcenter">
-							<a n:if="$proposal['partnerId'] > 0" href="{plink :Admin:Partner:update, id: $proposal['partnerId']}" class="filterLink">{$proposal['partnerName']}</a>
-							<span n:if="$proposal['partnerId'] <= 0">{$proposal['partnerName']}</span>
+							<a n:if="$proposal->partnerId > 0" href="{plink :Admin:Partner:update, id: $proposal->partnerId}" class="filterLink">{$proposal->partnerName}</a>
+							<span n:if="$proposal->partnerId <= 0">{$proposal->partnerName}</span>
 						</td>
 						<td class="tcenter">
-							<a href="{plink :Admin:Proposal:update, id: $proposal['id']}" class="btn btn-success btn-sm">&gt;</a>
+							<a href="{plink :Admin:Proposal:update, id: $proposal->id}" class="btn btn-success btn-sm">&gt;</a>
 						</td>
 					</tr>
 					<tr n:if="$rows === []">

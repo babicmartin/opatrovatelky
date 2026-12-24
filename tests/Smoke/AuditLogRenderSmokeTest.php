@@ -151,20 +151,21 @@ final class AuditLogRenderSmokeTest extends DatabaseTestCase
 	public function testRecordThatCannotBeOpenedHasNoLink(): void
 	{
 		$familyId = $this->createFamily([FamilyTableMap::COL_DELETED => 1]);
-		$livingFamilyId = $this->createFamily();
+		$livingFamilyId = $this->createFamily([FamilyTableMap::COL_CLIENT_NUMBER => 'F-2']);
 		$babysitterId = $this->createBabysitter([OpatrovatelkaTableMap::COL_ACTIVE => 0]);
 		$turnusId = TestDatabase::createTurnus([TurnusTableMap::COL_FAMILY_ID => $livingFamilyId, TurnusTableMap::COL_DELETED => 1]);
 		$livingTurnusId = TestDatabase::createTurnus([TurnusTableMap::COL_FAMILY_ID => $familyId]);
 		$proposalId = $this->createProposal($livingFamilyId, 0, [FamilyProposalTableMap::COL_DELETED => 1]);
 
 		$family = 'Rodinová Mária (F-1)';
+		$livingFamily = 'Rodinová Mária (F-2)';
 		$period = '(01.06.2026 - 30.06.2026)';
 		$expected = [
 			$this->logChange('family.info', FamilyTableMap::TABLE_NAME, $familyId, 'Rodiny', 'Základné informácie', $family, null),
 			$this->logDocument('documents.family', "families-orders/$familyId", 'Rodiny', $family, null),
 			$this->logChange('babysitter.main', OpatrovatelkaTableMap::TABLE_NAME, $babysitterId, 'Opatrovateľky / pracovníci', 'Úvod', 'Nová Eva (B-1)', null),
-			$this->logChange('turnus.update', TurnusTableMap::TABLE_NAME, $turnusId, 'Evidencia / turnusy', 'Turnus', "Turnus #$turnusId: $family / Opatrovateľka neuvedená $period", null),
-			$this->logChange('proposal.update', FamilyProposalTableMap::TABLE_NAME, $proposalId, 'Návrhy', 'Návrh', "Návrh #$proposalId: $family / Opatrovateľka neuvedená", null),
+			$this->logChange('turnus.update', TurnusTableMap::TABLE_NAME, $turnusId, 'Evidencia / turnusy', 'Turnus', "Turnus #$turnusId: $livingFamily / Opatrovateľka neuvedená $period", null),
+			$this->logChange('proposal.update', FamilyProposalTableMap::TABLE_NAME, $proposalId, 'Návrhy', 'Návrh', "Návrh #$proposalId: $livingFamily / Opatrovateľka neuvedená", null),
 			// The turnus of a deleted family opens.
 			$this->logChange('turnus.update', TurnusTableMap::TABLE_NAME, $livingTurnusId, 'Evidencia / turnusy', 'Turnus', "Turnus #$livingTurnusId: $family / Opatrovateľka neuvedená $period", "/turnus/update/$livingTurnusId"),
 		];

@@ -3,6 +3,7 @@
 namespace App\UI\Admin\Country;
 
 use App\Model\DataProvider\Directory\StorageDirProvider;
+use App\Model\DTO\Country\CountryDetail;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Repository\CountryRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
@@ -18,8 +19,7 @@ use Nette\Utils\ArrayHash;
 
 final class CountryPresenter extends AdminPresenter
 {
-	/** @var array{id:int,name:string,german:string,image:string,active:int}|null */
-	private ?array $country = null;
+	private ?CountryDetail $country = null;
 
 	public function __construct(
 		private readonly CountryRepository $countryRepository,
@@ -38,20 +38,19 @@ final class CountryPresenter extends AdminPresenter
 
 	public function actionDefault(): void
 	{
-		$this->template->countries = $this->countryRepository->findActiveRows();
+		$this->template->countries = $this->countryRepository->findActive();
 	}
 
 	public function actionUpdate(int $id): void
 	{
-		$country = $this->countryRepository->findRowById($id);
+		$country = $this->countryRepository->find($id);
 		if ($country === null) {
 			$this->error('Krajina neexistuje.', 404);
 		}
 
 		$this->country = $country;
-		$this->template->country = $country;
-		$this->template->imagePath = $country['image'] !== ''
-			? $this->storageDirProvider->getCountryImages() . '/' . $country['image']
+		$this->template->imagePath = $country->image !== ''
+			? $this->storageDirProvider->getCountryImages() . '/' . $country->image
 			: null;
 	}
 
@@ -112,11 +111,11 @@ final class CountryPresenter extends AdminPresenter
 			$this->imageReplacementService->replace($upload, new ImageReplacement(
 				context: 'country.image',
 				entityTable: CountryTableMap::TABLE_NAME,
-				entityId: $country['id'],
+				entityId: $country->id,
 				directory: $directory,
-				filePrefix: 'country-' . $country['id'],
-				currentPath: $country['image'] === '' ? null : $directory . '/' . $country['image'],
-			), fn (string $fileName) => $this->countryRepository->updateImage($country['id'], $fileName));
+				filePrefix: 'country-' . $country->id,
+				currentPath: $country->image === '' ? null : $directory . '/' . $country->image,
+			), fn (string $fileName) => $this->countryRepository->updateImage($country->id, $fileName));
 		} catch (InvalidImageException $e) {
 			$form->addError($e->getMessage());
 			return;
@@ -126,14 +125,11 @@ final class CountryPresenter extends AdminPresenter
 		$this->redirect('this');
 	}
 
-	/**
-	 * @return array{id:int,name:string,german:string,image:string,active:int}
-	 */
-	private function getCountry(): array
+	private function getCountry(): CountryDetail
 	{
 		if ($this->country === null) {
 			$id = $this->getParameter('id');
-			$this->country = is_numeric($id) ? $this->countryRepository->findRowById((int) $id) : null;
+			$this->country = is_numeric($id) ? $this->countryRepository->find((int) $id) : null;
 		}
 
 		if ($this->country === null) {

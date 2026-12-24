@@ -13,14 +13,14 @@ use Tests\Support\PHPUnit\DatabaseTestCase;
 
 final class RelatedTurnusQueryTest extends DatabaseTestCase
 {
-	private const int Austria = 2;
+	private const int Germany = 2;
 
 	public function testFindForFamilyReturnsTheWholeTurnus(): void
 	{
 		$familyId = TestDatabase::createFamily([
 			FamilyTableMap::COL_NAME => 'Maria',
 			FamilyTableMap::COL_SURNAME => 'Turnusova',
-			FamilyTableMap::COL_STATE => self::Austria,
+			FamilyTableMap::COL_STATE => self::Germany,
 			FamilyTableMap::COL_DE_PROJECT_NUMBER => 'DE-TURNUS',
 		]);
 		$babysitterId = TestDatabase::createBabysitter([
@@ -51,7 +51,7 @@ final class RelatedTurnusQueryTest extends DatabaseTestCase
 				babysitterName: 'Anna Care',
 				workPosition: 'Opatrovanie',
 				invoiceStatusLabel: 'Neuhradená',
-				// Austria counts the same as Germany, see TurnusInvoicePaymentStatusService.
+				// Germany counts the same as Austria, see TurnusInvoicePaymentStatusService.
 				isInvoiceUnpaid: true,
 			),
 		], $this->query()->findForFamily($familyId));
@@ -60,7 +60,7 @@ final class RelatedTurnusQueryTest extends DatabaseTestCase
 	/** A turnus without a babysitter, a status and dates must not disappear. */
 	public function testFindForFamilyReturnsABareTurnusWithEmptyValues(): void
 	{
-		$familyId = TestDatabase::createFamily([FamilyTableMap::COL_STATE => self::Austria, FamilyTableMap::COL_DELETED => 1]);
+		$familyId = TestDatabase::createFamily([FamilyTableMap::COL_STATE => self::Germany, FamilyTableMap::COL_DELETED => 1]);
 		$id = TestDatabase::createTurnus([
 			TurnusTableMap::COL_FAMILY_ID => $familyId,
 			TurnusTableMap::COL_STATUS => 0,
@@ -100,7 +100,7 @@ final class RelatedTurnusQueryTest extends DatabaseTestCase
 	/** The card of a babysitter marks a turnus by the same rule as the turnus list. */
 	public function testFindForBabysitterReturnsItsTurnusesAndMarksTheUnpaidOnes(): void
 	{
-		$familyId = TestDatabase::createFamily([FamilyTableMap::COL_STATE => self::Austria]);
+		$familyId = TestDatabase::createFamily([FamilyTableMap::COL_STATE => self::Germany]);
 		$slovakFamilyId = TestDatabase::createFamily([FamilyTableMap::COL_STATE => 1]);
 		$babysitterId = TestDatabase::createBabysitter();
 		$create = static fn (array $values = []): int => TestDatabase::createTurnus($values + [

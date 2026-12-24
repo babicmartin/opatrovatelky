@@ -135,7 +135,7 @@ final class DeletedFamilyLinkSmokeTest extends DatabaseTestCase
 	{
 		$families = $this->getDatabase()->table(FamilyTableMap::TABLE_NAME);
 		$livingId = TestDatabase::createFamily([FamilyTableMap::COL_CLIENT_NUMBER => '']);
-		$deletedId = TestDatabase::createFamily([FamilyTableMap::COL_CLIENT_NUMBER => '', FamilyTableMap::COL_DELETED => 1]);
+		$deletedId = TestDatabase::createFamily([FamilyTableMap::COL_CLIENT_NUMBER => null, FamilyTableMap::COL_DELETED => 1]);
 		$before = $families->get($deletedId)?->toArray();
 
 		$this->renderPresenter('Admin:Family', ['action' => 'update', 'id' => $livingId]);
@@ -156,7 +156,6 @@ final class DeletedFamilyLinkSmokeTest extends DatabaseTestCase
 		$familyId = TestDatabase::createFamily([
 			FamilyTableMap::COL_NAME => 'Maria',
 			FamilyTableMap::COL_SURNAME => $surname,
-			// The monthly list shows only the families from Austria.
 			FamilyTableMap::COL_STATE => 2,
 			FamilyTableMap::COL_DELETED => $deleted,
 		]);

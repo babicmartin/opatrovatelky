@@ -17,7 +17,7 @@ final class TurnusFilterOptionQueryTest extends DatabaseTestCase
 	 */
 	public function testOptionsFollowTheListButNotTheirOwnChoice(): void
 	{
-		$austrianId = TestDatabase::createFamily([FamilyTableMap::COL_STATE => 2]);
+		$germanId = TestDatabase::createFamily([FamilyTableMap::COL_STATE => 2]);
 		$slovakId = TestDatabase::createFamily([FamilyTableMap::COL_STATE => 1]);
 		$alfaId = TestDatabase::createAgency([AgencyTableMap::COL_NAME => 'Alfa']);
 		$betaId = TestDatabase::createAgency([AgencyTableMap::COL_NAME => 'Beta']);
@@ -28,8 +28,8 @@ final class TurnusFilterOptionQueryTest extends DatabaseTestCase
 			TurnusTableMap::COL_STATUS => 1,
 			TurnusTableMap::COL_DELETED => $deleted,
 		]);
-		$create($austrianId, $betaId);
-		$create($austrianId, $betaId);
+		$create($germanId, $betaId);
+		$create($germanId, $betaId);
 		$create($slovakId, $alfaId);
 		$create($slovakId, $deletedOnlyId, 1);
 
@@ -43,12 +43,12 @@ final class TurnusFilterOptionQueryTest extends DatabaseTestCase
 		);
 
 		$all = $filter(null, null);
-		self::assertSame([2 => 'Rakúsko', 1 => 'Slovensko'], $query->findCountries($all));
+		self::assertSame([2 => 'Nemecko', 1 => 'Slovensko'], $query->findCountries($all));
 		self::assertSame([$alfaId => 'Alfa', $betaId => 'Beta'], $query->findAgencies($all));
 
-		$austria = $filter(2, null);
-		self::assertSame([2 => 'Rakúsko', 1 => 'Slovensko'], $query->findCountries($austria));
-		self::assertSame([$betaId => 'Beta'], $query->findAgencies($austria));
+		$germany = $filter(2, null);
+		self::assertSame([2 => 'Nemecko', 1 => 'Slovensko'], $query->findCountries($germany));
+		self::assertSame([$betaId => 'Beta'], $query->findAgencies($germany));
 
 		$alfa = $filter(null, $alfaId);
 		self::assertSame([1 => 'Slovensko'], $query->findCountries($alfa));

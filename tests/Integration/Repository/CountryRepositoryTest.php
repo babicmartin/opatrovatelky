@@ -2,6 +2,7 @@
 
 namespace Tests\Integration\Repository;
 
+use App\Model\DTO\Country\CountryDetail;
 use App\Model\Repository\CountryRepository;
 use App\Model\Table\CountryTableMap;
 use Tests\Support\PHPUnit\DatabaseTestCase;
@@ -19,15 +20,23 @@ final class CountryRepositoryTest extends DatabaseTestCase
 		]);
 		$repository->updateImage($countryId, 'cz.png');
 
-		$row = $repository->findRowById($countryId);
-		$activeRows = $repository->findActiveRows();
+		$expected = new CountryDetail($countryId, 'Cesko', 'Tschechien', 'cz.png');
 
-		self::assertNotNull($row);
-		self::assertSame('Cesko', $row['name']);
-		self::assertSame('Tschechien', $row['german']);
-		self::assertSame('cz.png', $row['image']);
-		self::assertSame(1, $row['active']);
-		self::assertSame($countryId, $activeRows[0]['id']);
-		self::assertSame('Cesko', $activeRows[0]['name']);
+		self::assertEquals($expected, $repository->find($countryId));
+		self::assertEquals($expected, $repository->findActive()[0]);
+	}
+
+	public function testInactiveCountryIsFoundByIdButNotListed(): void
+	{
+		$repository = $this->getContainer()->getByType(CountryRepository::class);
+		$inactiveId = $repository->createEmpty();
+		$activeId = $repository->createEmpty();
+		$this->getDatabase()->table(CountryTableMap::TABLE_NAME)->wherePrimary($inactiveId)->update([CountryTableMap::COL_ACTIVE => 0]);
+
+		$ids = array_column($repository->findActive(), 'id');
+		self::assertSame($activeId, $ids[0]);
+		self::assertNotContains($inactiveId, $ids);
+		self::assertSame($inactiveId, $repository->find($inactiveId)?->id);
+		self::assertNull($repository->find(999_999));
 	}
 }

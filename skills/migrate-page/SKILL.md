@@ -45,7 +45,7 @@ Before starting, invoke the Nette skills: `nette-architecture`, `nette-forms`, `
    - **Relations**: `renderJoinColumn()` calls indicate FK joins -> repository methods needed
    - **File uploads**: `uploadFile`/`uploadImage` usage -> FileService/ImageService integration
    - **Permissions**: `$user->permission >= N` -> map to `Resource` enum + `UserRole`
-4. Check which TableMap, Entity, Factory, Repository classes already exist in the project
+4. Check which TableMap, DTO, Repository, Query classes already exist in the project
 5. Present analysis summary to user. Ask what to include/exclude before proceeding.
 
 ---
@@ -73,7 +73,7 @@ Each control = 4 files in `app/UI/Admin/Control/{Domain}/{ControlName}/`:
 - Form that appears in multiple places -> separate FormControl
 
 **Factory pattern rules:**
-- Factory `create()` params: only simple values (`int $id`, `int $page`), never entities
+- Factory `create()` params: only simple values (`int $id`, `int $page`), never whole records
 - Setter pattern ONLY for `page` and `filter` values on list controls
 - All other dependencies via constructor (DI container)
 
@@ -84,12 +84,13 @@ Location: `app/UI/Admin/Form/{Domain}/{FormName}/`
 - Old inline AJAX editing -> convert to a Nette form inside the detail control
 - Old modal forms -> separate FormFactory
 
-### Repository / TableMap / Entity / Factory
+### Repository / Query / TableMap / DTO
 - Check existing files first! Only create if missing.
+- Binding rules: `docs/conventions/repository.md`. There is no entity layer, do not add one.
 - Repository: `app/Model/Repository/{Domain}Repository.php` extends `BaseRepository`
 - TableMap: `app/Model/Table/{Domain}TableMap.php` extends `BaseTableMap`
-- Entity: `app/Model/Entity/{Domain}Entity.php` extends `BaseEntity`
-- Factory: `app/Model/Factory/{Domain}Factory.php` extends `BaseFactory`
+- Query (lists, counts): `app/Model/Query/{Domain}/{Domain}ListQuery.php`
+- DTO: `app/Model/DTO/{Domain}/{Domain}Detail.php`, `{Domain}ListRow.php`, `final readonly class`
 
 ### Service (if needed)
 - Location: `app/Model/Service/{Domain}/{ServiceName}Service.php`
@@ -98,7 +99,7 @@ Location: `app/UI/Admin/Form/{Domain}/{FormName}/`
 ### Config registration
 - Each ControlFactory -> `config/control/{controlName}.neon` with `implement:` directive
 - Add include line to `config/includes.neon`
-- Repository/Factory/TableMap are AUTO-DISCOVERED (no manual .neon needed)
+- Repository/Query/Factory/TableMap are AUTO-DISCOVERED (no manual .neon needed)
 - FormFactory is AUTO-DISCOVERED (matches `*Factory` pattern)
 
 ### ACL
@@ -121,9 +122,9 @@ Present file list to user. Confirm before creating.
 1. Read [patterns.md](references/patterns.md) for exact code templates
 2. Create files in dependency order:
    1. TableMap (if new)
-   2. Entity (if new)
-   3. Factory (if new)
-   4. Repository (if new)
+   2. DTO (if new)
+   3. Repository (if new)
+   4. Query (if new)
    5. Service (if needed)
    6. Control files (all 4 per control)
    7. Form files (FormFactory + DTO)
@@ -140,7 +141,7 @@ Present file list to user. Confirm before creating.
 - **Controls**: Use ActiveRow, NEVER Explorer directly. Explorer only in Repository.
 - **StorageDirProvider**: Never hardcode paths. If new paths needed, add to `StorageDirProvider` + `config/parameter.neon`
 - **Namespaces**: Follow exact project namespace pattern `App\UI\Admin\Control\{Theme}\{Name}`
-- **PHP 8.5**: Use property hooks in entities (`private ?string $field { get; set; }`)
+- **DTO**: `final readonly class`, public typed properties in the constructor, no property hooks
 - **Forms**: Use `BaseFormFactory::create()` as base, add protection + novalidate
 - **Inline edit migration**: Old `inputAjax(label, table, column, value, id)` -> Nette text input in form. Old `selectAjax(...)` -> Nette select. Group related fields into logical forms.
 - **Filter migration**: Old `$_GET['country']` -> presenter action param `?int $country = null`, pass to control via setter

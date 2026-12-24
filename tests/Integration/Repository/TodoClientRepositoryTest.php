@@ -2,35 +2,35 @@
 
 namespace Tests\Integration\Repository;
 
+use App\Model\DTO\Todo\TodoDetail;
+use App\Model\Query\Todo\TodoViewer;
 use App\Model\Repository\TodoClientRepository;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
 use App\Model\Table\TodoClientTableMap;
-use App\Model\Table\UserTableMap;
+use DateTimeImmutable;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\PHPUnit\DatabaseTestCase;
 
+/**
+ * Who may see which task is in TodoListQueryTest, the rule is one for the lists and for the detail.
+ */
 final class TodoClientRepositoryTest extends DatabaseTestCase
 {
-	public function testTodoRepositoryFiltersVisibilityAndMapsRows(): void
+	private const int Me = 71;
+	private const int Colleague = 72;
+
+	private TodoClientRepository $repository;
+
+	protected function setUp(): void
 	{
-		$repository = $this->getContainer()->getByType(TodoClientRepository::class);
-		$userId = TestDatabase::createUser([
-			UserTableMap::COL_NAME => 'Todo',
-			UserTableMap::COL_SECOND_NAME => 'Owner',
-			UserTableMap::COL_ACRONYM => 'TO',
-			UserTableMap::COL_EMAIL => 'todo.owner@example.test',
-			UserTableMap::COL_PERMISSION => 3,
-			UserTableMap::COL_COLOR => '#111111',
-		]);
-		$otherUserId = TestDatabase::createUser([
-			UserTableMap::COL_NAME => 'Todo',
-			UserTableMap::COL_SECOND_NAME => 'Other',
-			UserTableMap::COL_ACRONYM => 'TT',
-			UserTableMap::COL_EMAIL => 'todo.other@example.test',
-			UserTableMap::COL_PERMISSION => 3,
-			UserTableMap::COL_COLOR => '#222222',
-		]);
+		parent::setUp();
+
+		$this->repository = $this->getContainer()->getByType(TodoClientRepository::class);
+	}
+
+	public function testDetailHasEveryValueOfTheTask(): void
+	{
 		$familyId = TestDatabase::createFamily([
 			FamilyTableMap::COL_NAME => 'Maria',
 			FamilyTableMap::COL_SURNAME => 'Todo',
@@ -41,11 +41,12 @@ final class TodoClientRepositoryTest extends DatabaseTestCase
 			OpatrovatelkaTableMap::COL_SURNAME => 'Todo',
 			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-TODO',
 		]);
-		$visibleTodoId = TestDatabase::insert(TodoClientTableMap::TABLE_NAME, [
+		$id = TestDatabase::insert(TodoClientTableMap::TABLE_NAME, [
 			TodoClientTableMap::COL_FAMILY_ID => $familyId,
 			TodoClientTableMap::COL_BABYSITTER_ID => $babysitterId,
-			TodoClientTableMap::COL_TODO_FROM_USER => $userId,
-			TodoClientTableMap::COL_TODO_TO_USER_1 => $otherUserId,
+			TodoClientTableMap::COL_TODO_FROM_USER => self::Me,
+			TodoClientTableMap::COL_TODO_TO_USER_1 => self::Colleague,
+			TodoClientTableMap::COL_TODO_TO_USER_2 => 73,
 			TodoClientTableMap::COL_TODO_CREATED => '2026-06-01',
 			TodoClientTableMap::COL_TODO_DEADLINE => '2026-06-10',
 			TodoClientTableMap::COL_TITLE => 'Visible todo',
@@ -53,44 +54,49 @@ final class TodoClientRepositoryTest extends DatabaseTestCase
 			TodoClientTableMap::COL_ANSWER => 'Visible answer',
 			TodoClientTableMap::COL_STATUS => 2,
 		]);
-		$publicTodoId = TestDatabase::insert(TodoClientTableMap::TABLE_NAME, [
-			TodoClientTableMap::COL_TITLE => 'Public todo',
-			TodoClientTableMap::COL_STATUS => 2,
-		]);
-		$hiddenTodoId = TestDatabase::insert(TodoClientTableMap::TABLE_NAME, [
-			TodoClientTableMap::COL_TITLE => 'Hidden todo',
-			TodoClientTableMap::COL_TODO_FROM_USER => $otherUserId,
-			TodoClientTableMap::COL_STATUS => 2,
-		]);
-		$doneTodoId = TestDatabase::insert(TodoClientTableMap::TABLE_NAME, [
-			TodoClientTableMap::COL_TITLE => 'Done todo',
-			TodoClientTableMap::COL_TODO_FROM_USER => $userId,
-			TodoClientTableMap::COL_STATUS => 1,
-		]);
 
-		$activeRows = $repository->findActiveTodoRows($userId, false, null);
-		$pageCount = 0;
-		$doneRows = $repository->findDoneTodoRows(1, 1, $userId, false, null, $pageCount);
-		$updateRow = $repository->findUpdateRowForUser($visibleTodoId, $userId, false);
+		self::assertEquals(new TodoDetail(
+			id: $id,
+			familyId: $familyId,
+			familyName: 'Maria Todo F-TODO',
+			babysitterId: $babysitterId,
+			babysitterName: 'Anna Todo B-TODO',
+			fromUserId: self::Me,
+			toUser1Id: self::Colleague,
+			toUser2Id: 73,
+			dateCreated: new DateTimeImmutable('2026-06-01'),
+			deadline: new DateTimeImmutable('2026-06-10'),
+			title: 'Visible todo',
+			description: 'Visible description',
+			answer: 'Visible answer',
+			statusId: 2,
+		), $this->repository->find($id, new TodoViewer(self::Me, false)));
+	}
 
-		$createdTodoId = $repository->createEmptyTodo($userId);
-		$createdTodo = $this->getDatabase()->table(TodoClientTableMap::TABLE_NAME)->get($createdTodoId);
+	public function testTaskWithoutValuesHasEmptyOnes(): void
+	{
+		$id = TestDatabase::insert(TodoClientTableMap::TABLE_NAME, [TodoClientTableMap::COL_FAMILY_ID => 999, TodoClientTableMap::COL_BABYSITTER_ID => 998]);
 
-		$activeIds = array_column($activeRows, 'id');
-		self::assertContains($visibleTodoId, $activeIds);
-		self::assertContains($publicTodoId, $activeIds);
-		self::assertNotContains($hiddenTodoId, $activeIds);
-		self::assertNotContains($doneTodoId, $activeIds);
-		self::assertSame(1, $pageCount);
-		self::assertCount(1, $doneRows);
-		self::assertSame($doneTodoId, $doneRows[0]['id']);
-		self::assertNotNull($updateRow);
-		self::assertSame('Maria Todo F-TODO', $updateRow['familyName']);
-		self::assertSame('Anna Todo B-TODO', $updateRow['babysitterName']);
-		self::assertNull($repository->getItemForUser($hiddenTodoId, $userId, false));
+		self::assertEquals(
+			new TodoDetail($id, 999, '', 998, '', 0, 0, 0, null, null, '', '', '', 0),
+			$this->repository->find($id, new TodoViewer(self::Me, false)),
+		);
+	}
 
-		self::assertNotNull($createdTodo);
-		self::assertSame($userId, (int) $createdTodo->{TodoClientTableMap::COL_TODO_FROM_USER});
-		self::assertSame(date('Y-m-d'), $createdTodo->{TodoClientTableMap::COL_TODO_CREATED}->format('Y-m-d'));
+	public function testTaskThatDoesNotExistIsNotFound(): void
+	{
+		$viewer = new TodoViewer(self::Me, true);
+
+		self::assertNull($this->repository->find(999_999, $viewer));
+		self::assertFalse($this->repository->isVisible(999_999, $viewer));
+	}
+
+	public function testNewTaskBelongsToItsAuthorAndIsCreatedToday(): void
+	{
+		$task = $this->repository->find($this->repository->createEmptyTodo(self::Me), new TodoViewer(self::Me, false));
+
+		self::assertNotNull($task);
+		self::assertSame(self::Me, $task->fromUserId);
+		self::assertSame(date('Y-m-d'), $task->dateCreated?->format('Y-m-d'));
 	}
 }

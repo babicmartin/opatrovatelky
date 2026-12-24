@@ -26,11 +26,11 @@ final class StatsQueryTest extends DatabaseTestCase
 			StatusBabysitterTableMap::COL_STATUS => 'Bez opatrovateľky',
 			StatusBabysitterTableMap::COL_COLOR => '#000000',
 		]);
-		$germanyId = TestDatabase::createCountry([
-			CountryTableMap::COL_NAME => 'Nemecko',
-			CountryTableMap::COL_IMAGE => 'de.svg',
+		$austriaId = TestDatabase::createCountry([
+			CountryTableMap::COL_NAME => 'Rakúsko',
+			CountryTableMap::COL_IMAGE => 'at.svg',
 		]);
-		TestDatabase::createBabysitter([OpatrovatelkaTableMap::COL_COUNTRY => $germanyId]);
+		TestDatabase::createBabysitter([OpatrovatelkaTableMap::COL_COUNTRY => $austriaId]);
 		TestDatabase::createBabysitter([
 			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-002',
 			OpatrovatelkaTableMap::COL_COUNTRY => 1,
@@ -43,7 +43,7 @@ final class StatsQueryTest extends DatabaseTestCase
 			$query->countByStatus(StatsSubject::BABYSITTER),
 		);
 		self::assertEquals(
-			[new CountryCount(1, 'Slovensko', '', 1), new CountryCount($germanyId, 'Nemecko', 'de.svg', 1)],
+			[new CountryCount(1, 'Slovensko', '', 1), new CountryCount($austriaId, 'Rakúsko', 'at.svg', 1)],
 			$query->countByCountry(StatsSubject::BABYSITTER),
 		);
 	}

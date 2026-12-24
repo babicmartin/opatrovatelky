@@ -26,9 +26,4 @@ class BabysitterDocumentsControl extends DocumentsControl
 	{
 		return 'babysitter-document-form';
 	}
-
-	protected function getTemplateFile(): string
-	{
-		return __DIR__ . '/templates/BabysitterDocumentsControl.latte';
-	}
 }

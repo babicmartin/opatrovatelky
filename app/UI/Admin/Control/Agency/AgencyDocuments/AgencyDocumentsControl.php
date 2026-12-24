@@ -26,9 +26,4 @@ class AgencyDocumentsControl extends DocumentsControl
 	{
 		return 'agency-document-form';
 	}
-
-	protected function getTemplateFile(): string
-	{
-		return __DIR__ . '/templates/AgencyDocumentsControl.latte';
-	}
 }

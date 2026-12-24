@@ -2,8 +2,8 @@
 
 namespace Tests\Api;
 
+use App\Model\Enum\Search\SearchType;
 use App\Model\Enum\UserRole\UserRole;
-use App\Model\Repository\SearchRepository;
 use App\Model\Table\AgencyTableMap;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\PartnerTableMap;
@@ -11,18 +11,12 @@ use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use Monolog\LogRecord;
 use Nette\Application\BadRequestException;
-use Nette\Application\IPresenterFactory;
-use Nette\Application\Request as ApplicationRequest;
-use Nette\Application\Responses\JsonResponse;
-use Nette\Application\UI\Presenter;
-use Nette\Http\Helpers;
 use Nette\Http\IResponse;
-use Nette\Http\Request as HttpRequest;
-use Nette\Http\UrlScript;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\PHPUnit\DatabaseTestCase;
 use Tests\Support\PHPUnit\PresenterWorkflowTrait;
+use Tests\Support\PHPUnit\SearchSignalTrait;
 
 /**
  * JSON contract for the shared Search component signal (`search-search`).
@@ -31,6 +25,7 @@ use Tests\Support\PHPUnit\PresenterWorkflowTrait;
 final class SearchSignalContractTest extends DatabaseTestCase
 {
 	use PresenterWorkflowTrait;
+	use SearchSignalTrait;
 
 	public function testSearchSignalReturnsRenderedRowsForMatchingTerm(): void
 	{
@@ -40,7 +35,7 @@ final class SearchSignalContractTest extends DatabaseTestCase
 			FamilyTableMap::COL_SURNAME => 'Hladana',
 		]);
 
-		$payload = $this->dispatchSearch(SearchRepository::TYPE_FAMILY, 'Hladana');
+		$payload = $this->dispatchSearch(SearchType::FAMILY->value, 'Hladana');
 
 		self::assertArrayHasKey('html', $payload);
 		self::assertStringContainsString('Výsledky vyhľadávania - rodiny', $payload['html']);
@@ -52,11 +47,25 @@ final class SearchSignalContractTest extends DatabaseTestCase
 		$this->loginAs(UserRole::ADMIN);
 		TestDatabase::createFamily([FamilyTableMap::COL_SURNAME => 'Hladana']);
 
-		$payload = $this->dispatchSearch(SearchRepository::TYPE_FAMILY, 'ab');
+		$payload = $this->dispatchSearch(SearchType::FAMILY->value, 'ab');
 
 		self::assertArrayHasKey('html', $payload);
 		self::assertIsString($payload['html']);
 		self::assertSame('', trim($payload['html']));
+	}
+
+	public function testUnknownTypeSearchesFamilies(): void
+	{
+		$this->loginAs(UserRole::ADMIN);
+		TestDatabase::createFamily([FamilyTableMap::COL_SURNAME => 'Hladana']);
+
+		foreach ([0, 6, -1] as $type) {
+			self::assertStringContainsString('Výsledky vyhľadávania - rodiny', $this->dispatchSearch($type, 'Hladana')['html']);
+			self::assertSame(
+				[SearchType::FAMILY->value => 1],
+				$this->dispatchSearch($type, 'Hladana', signal: 'search-searchMobile')['counts'],
+			);
+		}
 	}
 
 	public function testMobileSearchWithoutTypeReturnsEveryTypeForAdmin(): void
@@ -68,13 +77,13 @@ final class SearchSignalContractTest extends DatabaseTestCase
 
 		self::assertIsArray($payload['counts']);
 		self::assertSame([
-			SearchRepository::TYPE_BABYSITTER,
-			SearchRepository::TYPE_FAMILY,
-			SearchRepository::TYPE_FAMILY_CONTACT,
-			SearchRepository::TYPE_PARTNER,
-			SearchRepository::TYPE_AGENCY,
+			SearchType::BABYSITTER->value,
+			SearchType::FAMILY->value,
+			SearchType::FAMILY_CONTACT->value,
+			SearchType::PARTNER->value,
+			SearchType::AGENCY->value,
 		], array_keys($payload['counts']));
-		self::assertSame(1, $payload['counts'][SearchRepository::TYPE_FAMILY]);
+		self::assertSame(1, $payload['counts'][SearchType::FAMILY->value]);
 		self::assertStringContainsString('Hladana', $payload['html']);
 	}
 
@@ -102,10 +111,10 @@ final class SearchSignalContractTest extends DatabaseTestCase
 	 */
 	public static function provideSearchesDeniedToDealerJunior(): iterable
 	{
-		yield 'desktop search of partners' => ['search-search', SearchRepository::TYPE_PARTNER];
-		yield 'desktop search of agencies' => ['search-search', SearchRepository::TYPE_AGENCY];
-		yield 'mobile search of partners' => ['search-searchMobile', SearchRepository::TYPE_PARTNER];
-		yield 'mobile search of agencies' => ['search-searchMobile', SearchRepository::TYPE_AGENCY];
+		yield 'desktop search of partners' => ['search-search', SearchType::PARTNER->value];
+		yield 'desktop search of agencies' => ['search-search', SearchType::AGENCY->value];
+		yield 'mobile search of partners' => ['search-searchMobile', SearchType::PARTNER->value];
+		yield 'mobile search of agencies' => ['search-searchMobile', SearchType::AGENCY->value];
 	}
 
 	public function testMobileSearchOfAllTypesSkipsModulesTheRoleMayNotOpen(): void
@@ -119,11 +128,11 @@ final class SearchSignalContractTest extends DatabaseTestCase
 
 		self::assertIsArray($payload['counts']);
 		self::assertSame([
-			SearchRepository::TYPE_BABYSITTER,
-			SearchRepository::TYPE_FAMILY,
-			SearchRepository::TYPE_FAMILY_CONTACT,
+			SearchType::BABYSITTER->value,
+			SearchType::FAMILY->value,
+			SearchType::FAMILY_CONTACT->value,
 		], array_keys($payload['counts']));
-		self::assertSame(1, $payload['counts'][SearchRepository::TYPE_FAMILY]);
+		self::assertSame(1, $payload['counts'][SearchType::FAMILY->value]);
 		self::assertStringNotContainsString('Hladanapartner', $payload['html']);
 		self::assertStringNotContainsString('Hladanaagentura', $payload['html']);
 	}
@@ -137,7 +146,7 @@ final class SearchSignalContractTest extends DatabaseTestCase
 		$logger->pushHandler($log);
 
 		try {
-			$this->dispatchSearch(SearchRepository::TYPE_FAMILY, 'Hladana');
+			$this->dispatchSearch(SearchType::FAMILY->value, 'Hladana');
 			$this->dispatchSearch(null, 'Hladana', 'Admin:Home', 'search-searchMobile');
 		} finally {
 			$logger->popHandler();
@@ -145,7 +154,7 @@ final class SearchSignalContractTest extends DatabaseTestCase
 
 		$contexts = array_map(static fn (LogRecord $record): array => $record->context, $log->getRecords());
 		self::assertSame([
-			['type' => SearchRepository::TYPE_FAMILY, 'termLength' => 7, 'results' => 1],
+			['type' => SearchType::FAMILY->value, 'termLength' => 7, 'results' => 1],
 			['type' => 'all', 'termLength' => 7, 'results' => 1],
 		], $contexts);
 		foreach ($log->getRecords() as $record) {
@@ -161,8 +170,8 @@ final class SearchSignalContractTest extends DatabaseTestCase
 
 		$payload = $this->dispatchSearch(null, 'Hladana', 'Admin:Home', 'search-searchMobile');
 
-		self::assertSame(1, $payload['counts'][SearchRepository::TYPE_PARTNER]);
-		self::assertSame(1, $payload['counts'][SearchRepository::TYPE_AGENCY]);
+		self::assertSame(1, $payload['counts'][SearchType::PARTNER->value]);
+		self::assertSame(1, $payload['counts'][SearchType::AGENCY->value]);
 		self::assertStringContainsString('Hladanapartner', $payload['html']);
 		self::assertStringContainsString('Hladanaagentura', $payload['html']);
 	}
@@ -172,8 +181,8 @@ final class SearchSignalContractTest extends DatabaseTestCase
 	 */
 	public static function provideSearchSignals(): iterable
 	{
-		yield 'desktop search' => ['search-search', SearchRepository::TYPE_FAMILY];
-		yield 'mobile search of one type' => ['search-searchMobile', SearchRepository::TYPE_FAMILY];
+		yield 'desktop search' => ['search-search', SearchType::FAMILY->value];
+		yield 'mobile search of one type' => ['search-searchMobile', SearchType::FAMILY->value];
 		yield 'mobile search of all types' => ['search-searchMobile', null];
 	}
 
@@ -190,52 +199,10 @@ final class SearchSignalContractTest extends DatabaseTestCase
 		self::fail('Search signal ' . $signal . ' on ' . $presenterName . ' must be rejected.');
 	}
 
-	/**
-	 * @return array<string, mixed>
-	 */
-	private function dispatchSearch(
-		?int $type,
-		string $term,
-		string $presenterName = 'Admin:Home',
-		string $signal = 'search-search',
-	): array
-	{
-		$request = new HttpRequest(
-			new UrlScript('https://opatrovatelky.local/'),
-			[],
-			[],
-			[Helpers::StrictCookieName => '1'],
-			['X-Requested-With' => 'XMLHttpRequest'],
-			'GET',
-		);
-
-		$container = $this->getContainer();
-		$container->removeService('http.request');
-		$container->addService('http.request', $request);
-		$container->getByType(IResponse::class)->setCode(IResponse::S200_OK);
-
-		$presenter = $container->getByType(IPresenterFactory::class)->createPresenter($presenterName);
-		self::assertInstanceOf(Presenter::class, $presenter);
-		$presenter->autoCanonicalize = false;
-
-		$response = $presenter->run(new ApplicationRequest($presenterName, 'GET', [
-			'action' => 'default',
-			Presenter::SignalKey => $signal,
-			'search-type' => $type,
-			'search-term' => $term,
-		]));
-
-		self::assertInstanceOf(JsonResponse::class, $response);
-		$payload = $response->getPayload();
-		self::assertIsArray($payload);
-
-		return $payload;
-	}
-
 	protected function tearDown(): void
 	{
 		$this->logout();
-		$this->getContainer()->removeService('http.request');
+		$this->removeSearchRequest();
 
 		parent::tearDown();
 	}

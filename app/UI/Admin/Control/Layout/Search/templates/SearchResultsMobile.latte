@@ -1,4 +1,4 @@
-{varType list<array{type: int, label: string, rows: array, count: int}> $sections}
+{varType list<array{type: App\Model\Enum\Search\SearchType, label: string, rows: array, imagePaths: array<int, string>, count: int}> $sections}
 {varType bool $allMode}
 {varType string $term}
 {varType int $previewLimit}
@@ -8,64 +8,64 @@
 {/define}
 
 {define badge, string $label, string $color}
-	<span n:if="$label !== ''" class="badge" n:attr="style: $color !== '' ? 'background-color:' . $color">{$label}</span>
+	<span n:if="$label !== ''" class="badge" style={['background-color' => $color]}>{$label}</span>
 {/define}
 
-{define companyActions, array $row}
-	<div n:if="$row['phone'] !== '' || $row['email'] !== ''" class="msearch-actions">
-		<a n:if="$row['phone'] !== ''" href="tel:{$row['phone']|replace:' ',''}"><i class="fas fa-phone"></i> {$row['phone']}</a>
-		<a n:if="$row['email'] !== ''" href="mailto:{$row['email']}"><i class="fas fa-envelope"></i> {$row['email']}</a>
+{define companyActions, App\Model\DTO\Company\CompanyListRow $row}
+	<div n:if="$row->phone !== '' || $row->email !== ''" class="msearch-actions">
+		<a n:if="$row->phone !== ''" href="tel:{$row->phone|replace:' ',''}"><i class="fas fa-phone"></i> {$row->phone}</a>
+		<a n:if="$row->email !== ''" href="mailto:{$row->email}"><i class="fas fa-envelope"></i> {$row->email}</a>
 	</div>
 {/define}
 
-{define card, int $type, array $row}
+{define card, App\Model\Enum\Search\SearchType $type, object $row, array $imagePaths}
 	<div class="msearch-card">
-		{if $type === 1}
-			<a href="{plink :Admin:Babysitter:update, id: $row['id']}" class="msearch-card-main">
-				<img src="{$basePath}/{$row['imagePath']}" alt="" class="msearch-avatar">
+		{if $type === App\Model\Enum\Search\SearchType::BABYSITTER}
+			<a href="{plink :Admin:Babysitter:update, id: $row->id}" class="msearch-card-main">
+				<img src="{$basePath}/{$imagePaths[$row->id]}" alt="" class="msearch-avatar">
 				<span class="msearch-card-text">
-					<strong>{$row['surname']} {$row['name']}</strong>
+					<strong>{$row->surname} {$row->name}</strong>
 					<span class="msearch-meta">
-						<span n:if="$row['clientNumber'] !== ''">#{$row['clientNumber']}</span>
-						<span n:if="$row['age'] !== '-'">{$row['age']} r.</span>
-						{include flag, $row['countryImage']}
-						{include badge, $row['statusLabel'], $row['statusColor']}
+						<span n:if="$row->clientNumber !== ''">#{$row->clientNumber}</span>
+						<span n:if="$row->age !== null">{$row->age} r.</span>
+						{include flag, $row->countryImage}
+						{include badge, $row->statusLabel, $row->statusColor}
 					</span>
-					<span n:if="$row['agencyName'] !== ''" class="msearch-sub">{$row['agencyName']}</span>
+					<span n:if="$row->agencyName !== ''" class="msearch-sub">{$row->agencyName}</span>
 				</span>
 			</a>
-		{elseif $type === 2}
-			<a href="{plink :Admin:Family:update, id: $row['id']}" class="msearch-card-main">
+		{elseif $type === App\Model\Enum\Search\SearchType::FAMILY}
+			<a href="{plink :Admin:Family:update, id: $row->id}" class="msearch-card-main">
 				<span class="msearch-card-text">
-					<strong>{$row['surname']} {$row['name']}</strong>
+					<strong>{$row->surname} {$row->name}</strong>
 					<span class="msearch-meta">
-						<span n:if="$row['clientNumber'] !== ''">#{$row['clientNumber']}</span>
-						{include flag, $row['countryImage']}
-						{include badge, $row['statusLabel'], $row['statusColor']}
-						{include badge, $row['userAcronym'], $row['userColor']}
+						<span n:if="$row->clientNumber !== ''">#{$row->clientNumber}</span>
+						{include flag, $row->countryImage}
+						{include badge, $row->statusLabel, $row->statusColor}
+						{include badge, $row->userAcronym, ($row->userColor|colorOrEmpty)}
 					</span>
-					<span n:if="$row['partnerName'] !== ''" class="msearch-sub">{$row['partnerName']}</span>
+					<span n:if="$row->partnerName !== ''" class="msearch-sub">{$row->partnerName}</span>
 				</span>
 			</a>
-		{elseif $type === 5}
-			<a href="{plink :Admin:Family:update, id: $row['id']}" class="msearch-card-main">
+		{elseif $type === App\Model\Enum\Search\SearchType::FAMILY_CONTACT}
+			<a href="{plink :Admin:Family:update, id: $row->id}" class="msearch-card-main">
 				<span class="msearch-card-text">
-					<strong>{$row['personSurname']} {$row['personName']}</strong>
+					<strong>{$row->personSurname} {$row->personName}</strong>
 					<span class="msearch-meta">
-						<span>Rodina: {$row['surname']} {$row['name']}</span>
-						<span n:if="$row['clientNumber'] !== ''">#{$row['clientNumber']}</span>
-						{include badge, $row['statusLabel'], $row['statusColor']}
+						<span>Rodina: {$row->surname} {$row->name}</span>
+						<span n:if="$row->clientNumber !== ''">#{$row->clientNumber}</span>
+						{include badge, $row->statusLabel, $row->statusColor}
 					</span>
 				</span>
 			</a>
-		{elseif $type === 3 || $type === 4}
-			{var $destination = $type === 3 ? ':Admin:Partner:update' : ':Admin:Agency:update'}
-			<a href="{plink $destination, id: $row['id']}" class="msearch-card-main">
+		{elseif $type === App\Model\Enum\Search\SearchType::PARTNER || $type === App\Model\Enum\Search\SearchType::AGENCY}
+			{var $destination = $type === App\Model\Enum\Search\SearchType::PARTNER ? ':Admin:Partner:update' : ':Admin:Agency:update'}
+			<a href="{plink $destination, id: $row->id}" class="msearch-card-main">
 				<span class="msearch-card-text">
-					<strong>{$row['name']}</strong>
+					<strong>{$row->name}</strong>
 					<span class="msearch-meta">
-						{include flag, $row['countryImage']}
-						{include badge, $row['statusLabel'], $row['statusColor']}
+						{include flag, $row->countryImage}
+						{include badge, $row->statusLabel, $row->statusColor}
 					</span>
 				</span>
 			</a>
@@ -83,9 +83,9 @@
 		<section n:if="$section['count'] > 0" class="msearch-section">
 			<h2 class="msearch-section-title">{$section['label']} <span>{$section['count']}</span></h2>
 			{foreach array_slice($section['rows'], 0, $previewLimit) as $row}
-				{include card, $section['type'], $row}
+				{include card, $section['type'], $row, $section['imagePaths']}
 			{/foreach}
-			<button n:if="$section['count'] > $previewLimit" type="button" class="msearch-more" data-show-type="{$section['type']}">
+			<button n:if="$section['count'] > $previewLimit" type="button" class="msearch-more" data-show-type="{$section['type']->value}">
 				Zobraziť všetky ({$section['count']}) <i class="fas fa-arrow-right"></i>
 			</button>
 		</section>
@@ -93,7 +93,7 @@
 {else}
 	{foreach $sections as $section}
 		{foreach $section['rows'] as $row}
-			{include card, $section['type'], $row}
+			{include card, $section['type'], $row, $section['imagePaths']}
 		{/foreach}
 	{/foreach}
 {/if}

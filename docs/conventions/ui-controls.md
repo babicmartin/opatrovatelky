@@ -60,7 +60,7 @@ interface MenuControlFactory
 ```
 
 - Vsetky zavislosti sa injektuju cez constructor (DI container)
-- Metoda `create()` nema parametre (vynimka: entity ako `UserEntity $userEntity`)
+- Metoda `create()` nema parametre (vynimka: jednoducha hodnota ako `int $userId`, nikdy cely zaznam)
 
 ### 3. Presenter Trait
 
@@ -129,40 +129,27 @@ class DataGridControl extends Control
 
 Pre bezne layout controls (menu, user profil, search, toolbar) sa setter pattern **nepouziva**.
 
-## Entity v factory
+## ID vo factory
 
-Ak control potrebuje pracovat s entitou, posle sa cez factory parameter:
+Ak control potrebuje konkretny zaznam, dostane cez factory parameter jeho ID:
 
 ```php
 // Factory interface
 interface UserProfileImageControlFactory
 {
-    public function create(UserEntity $userEntity): UserProfileImageControl;
+    public function create(int $userId): UserProfileImageControl;
 }
 
 // V presenter traite
 protected function createComponentUserProfileImage(): UserProfileImageControl
 {
-    $userEntity = $this->userRepository->findById($userId, wrapToEntity: true);
-    return $this->factory->create($userEntity);
+    $userId = $this->getUser()->getId();
+
+    return $this->userProfileImageControlFactory->create(is_int($userId) ? $userId : 0);
 }
 ```
 
-Control nikdy nesmie sam ziskavat identity alebo queryovat DB pre zakladne data.
-
-## Repository wrapToEntity pattern
-
-Repositories podporuju automaticke wrapping do entit:
-
-```php
-// Vrati Selection (ActiveRow)
-$rows = $pageRepository->findMenuItems($permission);
-
-// Vrati array entit
-$entities = $pageRepository->findMenuItems($permission, wrapToEntity: true);
-```
-
-Entity wrapping je implementovane v `BaseRepository::wrapToEntities()` a `BaseFactory::createEntitiesFromRows()`.
+Zaznam si control nacita cez Repository alebo Query, nikdy cez `Explorer`. Tie vracaju DTO, pravidla su v [repository.md](repository.md).
 
 ## StorageDirProvider
 

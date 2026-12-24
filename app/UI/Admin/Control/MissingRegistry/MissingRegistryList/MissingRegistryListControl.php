@@ -6,6 +6,8 @@ use App\Model\DTO\MissingRegistry\MissingRegistryInput;
 use App\Model\DTO\MissingRegistry\MissingRegistryRecord;
 use App\Model\Enum\MissingRegistry\MissingType;
 use App\Model\Factory\PaginatorFactory;
+use App\Model\Query\PagedResult;
+use App\Model\Query\PageRequest;
 use App\Model\Repository\MissingRegistryRepository;
 use App\Model\Repository\UserRepository;
 use App\Model\Security\Authorization\MissingRegistryAccessPolicy;
@@ -33,10 +35,8 @@ class MissingRegistryListControl extends Control
 
 	private int $page = 1;
 
-	private int $pageCount = 1;
-
-	/** @var list<MissingRegistryRecord>|null */
-	private ?array $rows = null;
+	/** @var PagedResult<MissingRegistryRecord>|null */
+	private ?PagedResult $result = null;
 
 	private MissingRegistryRecord|false|null $newRow = false;
 
@@ -69,7 +69,7 @@ class MissingRegistryListControl extends Control
 		$template = $this->getTemplate();
 		$template->setFile(__DIR__ . '/templates/MissingRegistryListControl.latte');
 		$template->newRow = $this->getNewRow();
-		$template->rows = $this->getRows();
+		$template->rows = $this->getResult()->items;
 		$template->paginator = $this->createPaginator();
 		$template->types = MissingType::cases();
 		$template->userNames = $this->getUserOptions();
@@ -195,26 +195,14 @@ class MissingRegistryListControl extends Control
 	}
 
 	/**
-	 * @return list<MissingRegistryRecord>
+	 * @return PagedResult<MissingRegistryRecord>
 	 */
-	private function getRows(): array
+	private function getResult(): PagedResult
 	{
-		if ($this->rows === null) {
-			/** @var int<1, max> $itemsPerPage */
-			$itemsPerPage = self::ITEMS_PER_PAGE;
-			/** @var int<1, max> $page */
-			$page = max(1, $this->page);
-			$pageCount = 1;
-			$this->rows = $this->missingRegistryRepository->findVisibleRows(
-				$page,
-				$itemsPerPage,
-				$this->getNewRow()?->id,
-				$pageCount,
-			);
-			$this->pageCount = max(1, $pageCount);
-		}
-
-		return $this->rows;
+		return $this->result ??= $this->missingRegistryRepository->findVisibleRows(
+			new PageRequest($this->page, self::ITEMS_PER_PAGE),
+			$this->getNewRow()?->id,
+		);
 	}
 
 	/**
@@ -237,7 +225,7 @@ class MissingRegistryListControl extends Control
 	private function getEditableIds(): array
 	{
 		$ids = [];
-		foreach ([$this->getNewRow(), ...$this->getRows()] as $record) {
+		foreach ([$this->getNewRow(), ...$this->getResult()->items] as $record) {
 			if ($record !== null && $this->policy->canEdit($record)) {
 				$ids[$record->id] = true;
 			}
@@ -253,17 +241,15 @@ class MissingRegistryListControl extends Control
 	{
 		return $this->userOptions ??= $this->userRepository->findOptions(array_map(
 			static fn (MissingRegistryRecord $record): int => $record->userId,
-			$this->getRows(),
+			$this->getResult()->items,
 		));
 	}
 
 	private function createPaginator(): Paginator
 	{
-		$this->getRows();
-
-		return $this->paginatorFactory->createFromPageCount(
+		return $this->paginatorFactory->create(
 			$this->page,
-			$this->pageCount,
+			$this->getResult()->totalCount,
 			self::ITEMS_PER_PAGE,
 			'this',
 		);

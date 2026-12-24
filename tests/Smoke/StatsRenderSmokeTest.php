@@ -38,9 +38,9 @@ final class StatsRenderSmokeTest extends DatabaseTestCase
 	private const int StatusPaused = 2;
 
 	private const int Slovakia = 1;
-	private const int Austria = 2;
+	private const int Germany = 2;
 
-	private int $germanyId;
+	private int $austriaId;
 	private int $partnerId;
 	private int $emptyPartnerId;
 	private int $firstFamilyId;
@@ -83,7 +83,7 @@ final class StatsRenderSmokeTest extends DatabaseTestCase
 		], $this->readStatusItems($statuses));
 		self::assertSame([
 			['Slovensko', '1', null, $this->listLink('family', ['country' => self::Slovakia])],
-			['Nemecko', '2', 'de.svg', $this->listLink('family', ['country' => $this->germanyId])],
+			['Rakúsko', '2', 'at.svg', $this->listLink('family', ['country' => $this->austriaId])],
 		], $this->readCountryItems($countries));
 	}
 
@@ -104,7 +104,7 @@ final class StatsRenderSmokeTest extends DatabaseTestCase
 			['Aktívna', '1', '#198754', $this->listLink('project', ['status' => self::StatusActive])],
 		], $this->readStatusItems($statuses));
 		self::assertSame([
-			['Nemecko', '1', 'de.svg', $this->listLink('project', ['country' => $this->germanyId])],
+			['Rakúsko', '1', 'at.svg', $this->listLink('project', ['country' => $this->austriaId])],
 		], $this->readCountryItems($countries));
 	}
 
@@ -158,7 +158,7 @@ final class StatsRenderSmokeTest extends DatabaseTestCase
 				],
 				[
 					['Slovensko', '1', null, $this->listLink('family', ['country' => self::Slovakia])],
-					['Nemecko', '2', 'de.svg', $this->listLink('family', ['country' => $this->germanyId])],
+					['Rakúsko', '2', 'at.svg', $this->listLink('family', ['country' => $this->austriaId])],
 				],
 			],
 			[
@@ -167,7 +167,7 @@ final class StatsRenderSmokeTest extends DatabaseTestCase
 			],
 			[
 				[['Aktívny', '1', '#198754', $this->listLink('agency', ['status' => 1])]],
-				[['Rakúsko', '1', null, $this->listLink('agency', ['country' => self::Austria])]],
+				[['Nemecko', '1', null, $this->listLink('agency', ['country' => self::Germany])]],
 			],
 		], $items);
 	}
@@ -201,10 +201,10 @@ final class StatsRenderSmokeTest extends DatabaseTestCase
 
 	private function createLookups(): void
 	{
-		$this->germanyId = TestDatabase::createCountry([
-			CountryTableMap::COL_NAME => 'Nemecko',
+		$this->austriaId = TestDatabase::createCountry([
+			CountryTableMap::COL_NAME => 'Rakúsko',
 			CountryTableMap::COL_COUNTRY => 'DE',
-			CountryTableMap::COL_IMAGE => 'de.svg',
+			CountryTableMap::COL_IMAGE => 'at.svg',
 		]);
 		TestDatabase::insert(StatusFamilyTableMap::TABLE_NAME, [
 			StatusFamilyTableMap::COL_ID => self::StatusPaused,
@@ -224,12 +224,12 @@ final class StatsRenderSmokeTest extends DatabaseTestCase
 		$this->adelaId = $this->createManager('Adela', 'Spravkyna');
 		$this->partnerId = TestDatabase::createPartner([PartnerTableMap::COL_NAME => 'Partner s rodinou']);
 		$this->emptyPartnerId = TestDatabase::createPartner([PartnerTableMap::COL_NAME => 'Partner bez rodiny']);
-		TestDatabase::createAgency([AgencyTableMap::COL_STATE => self::Austria]);
+		TestDatabase::createAgency([AgencyTableMap::COL_STATE => self::Germany]);
 		TestDatabase::createBabysitter();
 		TestDatabase::createBabysitter([
 			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'W-001',
 			OpatrovatelkaTableMap::COL_TYPE => PersonType::WORKER->value,
-			OpatrovatelkaTableMap::COL_COUNTRY => $this->germanyId,
+			OpatrovatelkaTableMap::COL_COUNTRY => $this->austriaId,
 		]);
 
 		$this->firstFamilyId = TestDatabase::createFamily([
@@ -242,14 +242,14 @@ final class StatsRenderSmokeTest extends DatabaseTestCase
 			FamilyTableMap::COL_NAME => 'Dana',
 			FamilyTableMap::COL_SURNAME => 'Druha',
 			FamilyTableMap::COL_STATUS => self::StatusPaused,
-			FamilyTableMap::COL_STATE => $this->germanyId,
+			FamilyTableMap::COL_STATE => $this->austriaId,
 			FamilyTableMap::COL_PARTNER_ID => $this->partnerId,
 			FamilyTableMap::COL_USER_ID => $this->adelaId,
 		]);
 		$this->thirdFamilyId = TestDatabase::createFamily([
 			FamilyTableMap::COL_NAME => 'Tamara',
 			FamilyTableMap::COL_SURNAME => 'Tretia',
-			FamilyTableMap::COL_STATE => $this->germanyId,
+			FamilyTableMap::COL_STATE => $this->austriaId,
 		]);
 		TestDatabase::createFamily([
 			FamilyTableMap::COL_NAME => 'Zita',
@@ -262,7 +262,7 @@ final class StatsRenderSmokeTest extends DatabaseTestCase
 			FamilyTableMap::COL_NAME => 'Pavla',
 			FamilyTableMap::COL_SURNAME => 'Projektova',
 			FamilyTableMap::COL_TYPE => FamilyType::PROJECT->value,
-			FamilyTableMap::COL_STATE => $this->germanyId,
+			FamilyTableMap::COL_STATE => $this->austriaId,
 			FamilyTableMap::COL_PARTNER_ID => $this->partnerId,
 			FamilyTableMap::COL_USER_ID => $this->borisId,
 		]);

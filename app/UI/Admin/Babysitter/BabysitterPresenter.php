@@ -10,6 +10,7 @@ use App\Model\Form\Factory\BaseFormFactory;
 use App\Model\Query\Turnus\RelatedTurnusQuery;
 use App\Model\Repository\BabysitterRepository;
 use App\Model\Repository\OptionRepository;
+use App\Model\Repository\TurnusRepository;
 use App\Model\Repository\UserRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
 use App\Model\Service\Hhs\HhsPresentationService;
@@ -54,6 +55,7 @@ class BabysitterPresenter extends AdminPresenter
 
 	public function __construct(
 		private readonly BabysitterRepository $babysitterRepository,
+		private readonly TurnusRepository $turnusRepository,
 		private readonly RelatedTurnusQuery $relatedTurnusQuery,
 		private readonly OptionRepository $optionRepository,
 		private readonly UserRepository $userRepository,
@@ -452,7 +454,7 @@ class BabysitterPresenter extends AdminPresenter
 	{
 		$this->assertCanManage();
 
-		$id = $this->babysitterRepository->createTurnusForBabysitter($this->babysitterId, (int) $this->getUser()->getId());
+		$id = $this->turnusRepository->createForBabysitter($this->getBabysitter(), (int) $this->getUser()->getId());
 		$this->changeAuditLogger->logCreated('turnus.update', TurnusTableMap::TABLE_NAME, $id, 'Turnus', [
 			'created_from' => 'babysitter',
 			'babysitter_id' => $this->babysitterId,

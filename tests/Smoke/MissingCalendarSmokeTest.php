@@ -85,6 +85,74 @@ final class MissingCalendarSmokeTest extends DatabaseTestCase
 		);
 	}
 
+	/**
+	 * Columns are the active people below the administrator by surname, and somebody deactivated only
+	 * in a year with a record. The administrator has no column, not even with a record.
+	 */
+	public function testColumnsArePeopleBelowTheAdministratorAndThoseDeactivatedWithARecord(): void
+	{
+		$create = static fn (string $surname, array $values = []): int => TestDatabase::createUser($values + [
+			UserTableMap::COL_NAME => 'Jana',
+			UserTableMap::COL_SECOND_NAME => $surname,
+			UserTableMap::COL_EMAIL => $surname . '@example.test',
+			UserTableMap::COL_PERMISSION => UserRole::DEALER->getPermissionId(),
+		]);
+		$lastId = $create('Zelená', [UserTableMap::COL_COLOR => 'red;zoom:9', UserTableMap::COL_IMAGE => null]);
+		$leftId = $create('Bývalá', [UserTableMap::COL_ACTIVE => 0, UserTableMap::COL_COLOR => 'blue', UserTableMap::COL_IMAGE => 'jana.jpg']);
+		$leftEarlierId = $create('Dávna', [UserTableMap::COL_ACTIVE => 0]);
+		$create('Odišla', [UserTableMap::COL_ACTIVE => 0]);
+		$adminId = $create('Adminová', [UserTableMap::COL_PERMISSION => UserRole::ADMIN->getPermissionId()]);
+		// Another month of the same year is enough, another year is not.
+		$this->insertRecord($leftId, '2026-02-03', '2026-02-03', MissingRegistryTableMap::COL_TYPE_DOVOLENKA, '');
+		$this->insertRecord($leftEarlierId, '2025-11-04', '2025-11-04', MissingRegistryTableMap::COL_TYPE_DOVOLENKA, '');
+		$this->insertRecord($adminId, '2026-11-04', '2026-11-04', MissingRegistryTableMap::COL_TYPE_DOVOLENKA, '');
+		$ceoId = $this->loginAs(UserRole::CEO);
+
+		$dom = HTMLDocument::createFromString($this->renderPresenter(self::Presenter, self::November), LIBXML_NOERROR, 'UTF-8');
+
+		$columns = [];
+		$cells = $dom->querySelectorAll('.mc-sheet tbody tr:first-child .mc-cell');
+		foreach ($dom->querySelectorAll('.mc-sheet .mc-user-col') as $index => $column) {
+			$photo = $column->querySelector('img');
+			$columns[] = [
+				(int) $cells[$index]?->getAttribute('data-user-id'),
+				trim((string) $column->querySelector('.mc-user-name')?->textContent),
+				$photo?->getAttribute('src'),
+				$photo?->getAttribute('style'),
+			];
+		}
+		self::assertSame([
+			[$leftId, 'Jana Bývalá', '/img/users/jana.jpg', 'border-color:blue'],
+			[$ceoId, 'Test User', '/img/users/empty.jpg', 'border-color:#8A2062'],
+			[$lastId, 'Jana Zelená', '/img/users/empty.jpg', 'border-color:#8A2062'],
+		], $columns);
+
+		$offered = [];
+		foreach ($dom->querySelectorAll('.js-mc-entry-form [name="userId"] option') as $option) {
+			$offered[] = trim((string) $option->textContent);
+		}
+		self::assertSame(['User Test', 'Zelená Jana', 'Bývalá Jana'], array_values(array_diff($offered, ['---', ''])));
+	}
+
+	public function testCalendarOfAYearWithoutRecordsShowsTheActivePeople(): void
+	{
+		$this->loginAs(UserRole::DEALER_JUNIOR);
+		$this->createColleague();
+		TestDatabase::createUser([
+			UserTableMap::COL_EMAIL => 'odisla@example.test',
+			UserTableMap::COL_PERMISSION => UserRole::DEALER->getPermissionId(),
+			UserTableMap::COL_ACTIVE => 0,
+		]);
+
+		$dom = HTMLDocument::createFromString($this->renderPresenter(self::Presenter, self::FutureNovember), LIBXML_NOERROR, 'UTF-8');
+
+		$names = [];
+		foreach ($dom->querySelectorAll('.mc-sheet .mc-user-name') as $name) {
+			$names[] = trim((string) $name->textContent);
+		}
+		self::assertSame(['Jana Kolegyňa', 'Test User'], $names);
+	}
+
 	public function testUserAddsOnlyToTheOwnColumn(): void
 	{
 		$actorId = $this->loginAs(UserRole::DEALER_JUNIOR);

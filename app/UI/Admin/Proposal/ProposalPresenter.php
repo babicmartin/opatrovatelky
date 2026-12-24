@@ -2,6 +2,7 @@
 
 namespace App\UI\Admin\Proposal;
 
+use App\Model\DTO\Proposal\ProposalDetail;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Enum\Codelist\Codelist;
 use App\Model\Repository\BabysitterRepository;
@@ -19,8 +20,7 @@ class ProposalPresenter extends AdminPresenter
 
 	private int $proposalId = 0;
 
-	/** @var array<string, mixed>|null */
-	private ?array $proposal = null;
+	private ?ProposalDetail $proposal = null;
 
 	public function __construct(
 		private readonly FamilyProposalRepository $familyProposalRepository,
@@ -44,19 +44,19 @@ class ProposalPresenter extends AdminPresenter
 	public function actionUpdate(int $id): void
 	{
 		$this->proposalId = $id;
-		$this->proposal = $this->familyProposalRepository->findUpdateRow($id);
+		$this->proposal = $this->familyProposalRepository->find($id);
 		if ($this->proposal === null) {
 			$this->error('Návrh neexistuje.');
 		}
 
 		$this->template->proposal = $this->proposal;
 		$this->template->canOpenFamily = $this->getUser()->isAllowed(Resource::FAMILY->value)
-			&& $this->familyRepository->exists((int) $this->proposal['familyId']);
+			&& $this->familyRepository->exists($this->proposal->familyId);
 	}
 
 	protected function createComponentProposalUpdateForm(): Form
 	{
-		$proposal = $this->proposal ?? $this->familyProposalRepository->findUpdateRow($this->proposalId);
+		$proposal = $this->proposal ?? $this->familyProposalRepository->find($this->proposalId);
 		if ($proposal === null) {
 			$this->error('Návrh neexistuje.');
 		}
@@ -64,7 +64,7 @@ class ProposalPresenter extends AdminPresenter
 		return $this->proposalUpdateFormFactory->create(
 			$proposal,
 			$this->optionRepository->findOptions(Codelist::PROPOSAL_STATUS, withEmpty: true),
-			$this->babysitterRepository->findOptionsForProposal((int) $proposal['babysitterId']),
+			$this->babysitterRepository->findOptionsForProposal($proposal->babysitterId),
 		);
 	}
 }

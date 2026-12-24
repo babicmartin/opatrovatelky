@@ -5,6 +5,7 @@ namespace Tests\Integration\Repository;
 use App\Model\DTO\MissingRegistry\MissingRegistryInput;
 use App\Model\DTO\MissingRegistry\MissingRegistryRecord;
 use App\Model\Enum\MissingRegistry\MissingType;
+use App\Model\Query\PageRequest;
 use App\Model\Repository\MissingRegistryRepository;
 use App\Model\Table\MissingRegistryTableMap;
 use App\Model\Table\UserTableMap;
@@ -24,8 +25,7 @@ final class MissingRegistryRepositoryTest extends DatabaseTestCase
 		$otherId = $this->insertRecord($userId, '2026-06-10', '2026-06-11');
 
 		$lastEmpty = $repository->findLastEmptyRow();
-		$pageCount = 0;
-		$visibleRows = $repository->findVisibleRows(1, 10, $emptyId, $pageCount);
+		$visible = $repository->findVisibleRows(new PageRequest(1, 10), $emptyId);
 
 		$updated = $repository->updateRecord($emptyId, $userId, new MissingRegistryInput(
 			$userId,
@@ -39,11 +39,10 @@ final class MissingRegistryRepositoryTest extends DatabaseTestCase
 		self::assertTrue($updated);
 		self::assertNotNull($lastEmpty);
 		self::assertSame($emptyId, $lastEmpty->id);
-		self::assertSame(1, $pageCount);
-		self::assertCount(1, $visibleRows);
-		self::assertSame($otherId, $visibleRows[0]->id);
+		self::assertSame(1, $visible->totalCount);
+		self::assertSame([$otherId], array_column($visible->items, 'id'));
 
-		$updatedRow = $repository->findVisibleRows(1, 10, null)[0];
+		$updatedRow = $repository->findVisibleRows(new PageRequest(1, 10), null)->items[0];
 		self::assertSame($emptyId, $updatedRow->id);
 		self::assertSame($userId, $updatedRow->userId);
 		self::assertSame('2026-07-01', $updatedRow->dateFrom?->format('Y-m-d'));
@@ -51,6 +50,21 @@ final class MissingRegistryRepositoryTest extends DatabaseTestCase
 		self::assertSame([MissingType::PN, MissingType::LEKAR, MissingType::ZASTUP, MissingType::DOVOLENKA], $updatedRow->types);
 		self::assertSame('Registry notice', $updatedRow->notice);
 		self::assertSame(1, (int) $this->getDatabase()->table(MissingRegistryTableMap::TABLE_NAME)->get($otherId)?->{MissingRegistryTableMap::COL_DELETED});
+	}
+
+	public function testVisibleRowsArePagedAndAPagePastTheEndShowsTheLastOne(): void
+	{
+		$repository = $this->repository();
+		$oldestId = $this->insertRecord(1, '2026-01-01', '2026-01-02');
+		$newestId = $this->insertRecord(1, '2026-03-01', '2026-03-02');
+		$middleId = $this->insertRecord(1, '2026-02-01', '2026-02-02');
+		$this->insertRecord(1, '2026-04-01', '2026-04-02', [MissingRegistryTableMap::COL_DELETED => 1]);
+
+		foreach ([1 => [$newestId, $middleId], 2 => [$oldestId], 9 => [$oldestId]] as $page => $ids) {
+			$result = $repository->findVisibleRows(new PageRequest($page, 2), null);
+			self::assertSame($ids, array_column($result->items, 'id'));
+			self::assertSame(3, $result->totalCount);
+		}
 	}
 
 	public function testDeletedRecordIsNeitherFoundNorChanged(): void

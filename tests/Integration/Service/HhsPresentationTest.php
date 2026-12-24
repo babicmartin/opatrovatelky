@@ -62,7 +62,7 @@ final class HhsPresentationTest extends DatabaseTestCase
 		self::assertNotNull($data);
 		self::assertSame(['01.04.2026 – 14.04.2026', '01.03.2026 – 14.03.2026'], array_column($data->positions, 'period'));
 		self::assertSame('Wien', $data->positions[0]['city']);
-		self::assertSame('Osterreich', $data->positions[0]['country']);
+		self::assertSame('Deutschland', $data->positions[0]['country']);
 		self::assertSame('0 €', $data->monthlyCosts);
 		self::assertSame('', $data->travelCosts);
 

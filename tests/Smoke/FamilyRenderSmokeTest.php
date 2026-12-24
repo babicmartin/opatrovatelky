@@ -36,7 +36,7 @@ final class FamilyRenderSmokeTest extends DatabaseTestCase
 	use HtmlReader;
 	use PresenterWorkflowTrait;
 
-	private const int Austria = 2;
+	private const int Germany = 2;
 	private const int Second = 2;
 	private const int PaidInvoice = 3;
 
@@ -45,16 +45,16 @@ final class FamilyRenderSmokeTest extends DatabaseTestCase
 	private const string Blue = '#123456';
 	private const string Highlight = '#d6f2fa';
 
-	private int $germanyId;
+	private int $austriaId;
 	private int $managerId;
 
 	protected function setUp(): void
 	{
 		parent::setUp();
 
-		$this->germanyId = TestDatabase::createCountry([
-			CountryTableMap::COL_NAME => 'Nemecko',
-			CountryTableMap::COL_IMAGE => 'de.svg',
+		$this->austriaId = TestDatabase::createCountry([
+			CountryTableMap::COL_NAME => 'Rakúsko',
+			CountryTableMap::COL_IMAGE => 'at.svg',
 		]);
 		TestDatabase::insert(StatusFamilyTableMap::TABLE_NAME, ['id' => self::Second, 'status' => 'Pauza', 'color' => self::Red]);
 		TestDatabase::insert(StatusDocumentTableMap::TABLE_NAME, ['id' => self::Second, 'status' => 'Odoslaný', 'color' => self::Red]);
@@ -101,7 +101,7 @@ final class FamilyRenderSmokeTest extends DatabaseTestCase
 			FamilyTableMap::COL_CLIENT_NUMBER => 'KN-2',
 			FamilyTableMap::COL_NAME => 'Eva & Ján',
 			FamilyTableMap::COL_SURNAME => 'Plná',
-			FamilyTableMap::COL_STATE => $this->germanyId,
+			FamilyTableMap::COL_STATE => $this->austriaId,
 			FamilyTableMap::COL_STATUS => self::Second,
 			FamilyTableMap::COL_PARTNER_ID => $partnerId,
 			FamilyTableMap::COL_USER_ID => $this->managerId,
@@ -114,7 +114,7 @@ final class FamilyRenderSmokeTest extends DatabaseTestCase
 		self::assertSame([
 			[
 				'KN-2', 'Plná Eva & Ján', '/family/update/' . $fullId,
-				'de.svg', $list . '?country=' . $this->germanyId,
+				'at.svg', $list . '?country=' . $this->austriaId,
 				'eva@example.test', 'mailto:eva@example.test',
 				'Partner s naozaj', $list . '?partner=' . $partnerId,
 				'JS', self::Blue, $list . '?user=' . $this->managerId,
@@ -138,7 +138,7 @@ final class FamilyRenderSmokeTest extends DatabaseTestCase
 		$partnerId = TestDatabase::createPartner();
 		$this->createRow($type, [
 			FamilyTableMap::COL_SURNAME => 'Hľadaná',
-			FamilyTableMap::COL_STATE => $this->germanyId,
+			FamilyTableMap::COL_STATE => $this->austriaId,
 			FamilyTableMap::COL_STATUS => self::Second,
 			FamilyTableMap::COL_PARTNER_ID => $partnerId,
 			FamilyTableMap::COL_USER_ID => $this->managerId,
@@ -147,12 +147,12 @@ final class FamilyRenderSmokeTest extends DatabaseTestCase
 		$this->createRow($type, [FamilyTableMap::COL_SURNAME => 'Ostatná', FamilyTableMap::COL_CITY => 'Wien']);
 
 		foreach ([
-			['country' => $this->germanyId],
+			['country' => $this->austriaId],
 			['status' => self::Second],
 			['partner' => $partnerId],
 			['user' => $this->managerId],
 			['city' => 'Graz'],
-			['country' => $this->germanyId, 'status' => self::Second, 'partner' => $partnerId, 'user' => $this->managerId, 'city' => 'Graz'],
+			['country' => $this->austriaId, 'status' => self::Second, 'partner' => $partnerId, 'user' => $this->managerId, 'city' => 'Graz'],
 		] as $filter) {
 			self::assertSame(['Hľadaná Maria'], $this->readNames($this->renderList($type, $filter)), implode(', ', array_keys($filter)));
 		}
@@ -160,7 +160,7 @@ final class FamilyRenderSmokeTest extends DatabaseTestCase
 		self::assertSame(['Ostatná Maria', 'Hľadaná Maria'], $this->readNames($this->renderList($type, ['city' => ''])));
 		// Zero is a filter too: rows without a partner.
 		self::assertSame(['Ostatná Maria'], $this->readNames($this->renderList($type, ['partner' => 0])));
-		self::assertSame([], $this->readNames($this->renderList($type, ['country' => $this->germanyId, 'city' => 'Wien'])));
+		self::assertSame([], $this->readNames($this->renderList($type, ['country' => $this->austriaId, 'city' => 'Wien'])));
 
 		$this->openAddress('first-letter=O');
 		self::assertSame(['Ostatná Maria'], $this->readNames($this->renderList($type)));
@@ -198,14 +198,14 @@ final class FamilyRenderSmokeTest extends DatabaseTestCase
 				FamilyTableMap::COL_TYPE => $type->value,
 				FamilyTableMap::COL_SURNAME => 'Rodina ' . $number,
 				FamilyTableMap::COL_NAME => 'Maria',
-				FamilyTableMap::COL_STATE => self::Austria,
+				FamilyTableMap::COL_STATE => self::Germany,
 				FamilyTableMap::COL_CITY => 'Bad Ischl',
 			];
 		}
 		$this->getDatabase()->table(FamilyTableMap::TABLE_NAME)->insert($rows);
 		$this->createRow($type, [FamilyTableMap::COL_CITY => 'Wien']);
 		$this->openAddress('first-letter=R');
-		$filter = ['country' => self::Austria, 'city' => 'Bad Ischl'];
+		$filter = ['country' => self::Germany, 'city' => 'Bad Ischl'];
 
 		$first = $this->renderList($type, $filter);
 		self::assertSame($this->listTitle($type) . ' (52)', $this->readTitle($first));
@@ -236,7 +236,7 @@ final class FamilyRenderSmokeTest extends DatabaseTestCase
 		self::assertSame($isProject ? 'Projekt' : 'Rodina', $this->text($document->querySelector('h1')));
 		self::assertSame(['Eva & Ján Plná', 'KN-7'], $this->readHeader($document));
 		self::assertSame(
-			['id' => (string) $id] + ($isProject ? ['deProjectNumber' => 'DE-77'] : []) + ['state' => (string) $this->germanyId],
+			['id' => (string) $id] + ($isProject ? ['deProjectNumber' => 'DE-77'] : []) + ['state' => (string) $this->austriaId],
 			$this->readForm($document, 'familyShortInfoForm'),
 		);
 		self::assertSame([
@@ -312,7 +312,7 @@ final class FamilyRenderSmokeTest extends DatabaseTestCase
 		$id = $this->createRow($type, [
 			FamilyTableMap::COL_NAME => 'Eva',
 			FamilyTableMap::COL_SURNAME => 'Plná',
-			FamilyTableMap::COL_STATE => $this->germanyId,
+			FamilyTableMap::COL_STATE => $this->austriaId,
 			FamilyTableMap::COL_DE_PROJECT_NUMBER => 'DE-77',
 		]);
 		$babysitterId = TestDatabase::createBabysitter([
@@ -498,7 +498,7 @@ final class FamilyRenderSmokeTest extends DatabaseTestCase
 			FamilyTableMap::COL_STREET_NUMBER => '12/A',
 			FamilyTableMap::COL_PSC => '81101',
 			FamilyTableMap::COL_CITY => 'Bratislava',
-			FamilyTableMap::COL_STATE => $this->germanyId,
+			FamilyTableMap::COL_STATE => $this->austriaId,
 			FamilyTableMap::COL_PHONE => '+421 900 111 222',
 			FamilyTableMap::COL_PERSON_EMAIL => 'klara@example.test',
 			FamilyTableMap::COL_DATE_START => '2026-02-20',
@@ -618,17 +618,6 @@ final class FamilyRenderSmokeTest extends DatabaseTestCase
 	}
 
 	/**
-	 * @return list<array{string, string|null}> label of the page and its address, null for the current one
-	 */
-	private function readPages(Element $document): array
-	{
-		return array_map(
-			fn (Element $page): array => [$this->text($page), $page->getAttribute('href')],
-			$this->findAll($document, '.pagination .page-link'),
-		);
-	}
-
-	/**
 	 * @return list<string> name and client number shown above the forms
 	 */
 	private function readHeader(Element $document): array
@@ -637,26 +626,6 @@ final class FamilyRenderSmokeTest extends DatabaseTestCase
 			static fn (Element $input): string => (string) $input->getAttribute('value'),
 			array_slice($this->findAll($document, '.divone input[disabled]'), 0, 2),
 		);
-	}
-
-	/**
-	 * @return array<string, string> controls of the form in the order of the page, without those Nette adds itself
-	 */
-	private function readForm(Element $document, string $name): array
-	{
-		$form = $document->querySelector('form#frm-' . $name);
-		self::assertNotNull($form, $name);
-
-		$values = ['id' => (string) $form->querySelector('input[name=id]')?->getAttribute('value')];
-		foreach ($this->findAll($form, 'input[type=text], select, textarea') as $control) {
-			$values[(string) $control->getAttribute('name')] = match (strtolower($control->localName)) {
-				'select' => (string) $control->querySelector('option[selected]')?->getAttribute('value'),
-				'textarea' => (string) $control->textContent,
-				default => (string) $control->getAttribute('value'),
-			};
-		}
-
-		return $values;
 	}
 
 	/**
@@ -697,10 +666,5 @@ final class FamilyRenderSmokeTest extends DatabaseTestCase
 				$this->readLink($button),
 			];
 		}, $this->findAll($table, 'tbody tr'));
-	}
-
-	private function readLink(Element $cell): ?string
-	{
-		return $cell->querySelector('a')?->getAttribute('href');
 	}
 }

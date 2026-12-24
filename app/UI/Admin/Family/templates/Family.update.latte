@@ -9,7 +9,7 @@
 {varType bool $canDeleteFamily}
 {varType App\Model\DTO\Turnus\RelatedTurnusRow[] $turnusRowsWithoutDate}
 {varType App\Model\DTO\Turnus\RelatedTurnusRow[] $turnusRowsWithDate}
-{varType array $proposalRows}
+{varType App\Model\DTO\Proposal\RelatedProposalRow[] $proposalRows}
 
 {block pageTitle}{$pageTitleText}{/block}
 
@@ -123,15 +123,15 @@
 								</thead>
 								<tbody>
 									<tr n:foreach="$proposalRows as $proposal">
-										<td class="tcenter"><span n:if="$proposal['status'] !== ''" class="badge" style={['background-color' => $proposal['statusColor']]}>{$proposal['status']}</span></td>
-										<td class="tcenter">{$proposal['dateProposalSended']|date:'j.n.Y'}</td>
-										<td class="tcenter">{$proposal['dateStartingWork']|date:'j.n.Y'}</td>
+										<td class="tcenter"><span n:if="$proposal->statusLabel !== ''" class="badge" style={['background-color' => $proposal->statusColor]}>{$proposal->statusLabel}</span></td>
+										<td class="tcenter">{$proposal->dateSent|date:'j.n.Y'}</td>
+										<td class="tcenter">{$proposal->dateStart|date:'j.n.Y'}</td>
 										<td class="tcenter">
-											<a n:if="$canOpenBabysitter && $proposal['babysitterId'] > 0" href="{plink :Admin:Babysitter:update, id: $proposal['babysitterId']}" class="filterLink">{$proposal['babysitterName']}</a>
-											<span n:if="!$canOpenBabysitter || $proposal['babysitterId'] <= 0">{$proposal['babysitterName']}</span>
+											<a n:if="$canOpenBabysitter && $proposal->babysitterId > 0" href="{plink :Admin:Babysitter:update, id: $proposal->babysitterId}" class="filterLink">{$proposal->babysitterName}</a>
+											<span n:if="!$canOpenBabysitter || $proposal->babysitterId <= 0">{$proposal->babysitterName}</span>
 										</td>
-										<td>{$proposal['notice']}</td>
-										<td class="tcenter"><a n:if="$canOpenProposal" href="{plink :Admin:Proposal:update, id: $proposal['id']}" class="btn btn-success btn-sm">&gt;</a></td>
+										<td>{$proposal->notice}</td>
+										<td class="tcenter"><a n:if="$canOpenProposal" href="{plink :Admin:Proposal:update, id: $proposal->id}" class="btn btn-success btn-sm">&gt;</a></td>
 									</tr>
 								</tbody>
 							</table>

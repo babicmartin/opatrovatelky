@@ -36,11 +36,11 @@ final class FamilyCountQueryTest extends DatabaseTestCase
 			$query->countByStatus(FamilyType::FAMILY),
 		);
 		self::assertEquals(
-			[new CountryCount(1, 'Slovensko', '', 1), new CountryCount(2, 'Rakúsko', '', 2)],
+			[new CountryCount(1, 'Slovensko', '', 1), new CountryCount(2, 'Nemecko', '', 2)],
 			$query->countByCountry(FamilyType::FAMILY),
 		);
 		self::assertEquals([new StatusCount(1, 'Aktívna', '#198754', 1)], $query->countByStatus(FamilyType::PROJECT));
-		self::assertEquals([new CountryCount(2, 'Rakúsko', '', 1)], $query->countByCountry(FamilyType::PROJECT));
+		self::assertEquals([new CountryCount(2, 'Nemecko', '', 1)], $query->countByCountry(FamilyType::PROJECT));
 	}
 
 	public function testEveryManagerBelowTheAdministratorIsListedByName(): void

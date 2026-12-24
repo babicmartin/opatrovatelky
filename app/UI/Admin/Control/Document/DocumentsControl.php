@@ -4,6 +4,8 @@ namespace App\UI\Admin\Control\Document;
 
 use App\Model\DataProvider\Directory\DirectoryProvider;
 use App\Model\DataProvider\Directory\StorageDirProvider;
+use App\Model\DTO\Document\DocumentInput;
+use App\Model\DTO\Document\DocumentRow;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Enum\Codelist\Codelist;
 use App\Model\Form\Factory\BaseFormFactory;
@@ -12,9 +14,9 @@ use App\Model\Repository\OptionRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
 use App\Model\Table\FileTableMap;
 use App\Model\Utils\Date\DateService;
-use App\Model\Utils\Validator\ColorValidator;
 use App\UI\Admin\AdminPresenter;
 use App\UI\Admin\Form\ConfirmedDeleteFormFactory;
+use DateTimeImmutable;
 use Nette\Application\Responses\FileResponse;
 use Nette\Application\UI\Control;
 use Nette\Application\UI\Form;
@@ -28,7 +30,8 @@ use Nette\Utils\Strings;
 
 /**
  * Documents of one record (a babysitter, a family, a partner, an agency, a turnus): list, download,
- * row form, upload and delete. A module adds only what differs: its permission, folder, audit context and template.
+ * row form, upload and delete. A module adds only what differs: its permission, folder and audit context,
+ * the turnus also its own template.
  *
  * Every entry point refuses a role without the permission and a page that did not load a record,
  * and reaches a document only through the record it belongs to.
@@ -51,7 +54,7 @@ abstract class DocumentsControl extends Control
 
 	private string $title = 'Dokumenty';
 
-	/** @var list<array<string, mixed>>|null */
+	/** @var list<DocumentRow>|null */
 	private ?array $documents = null;
 
 	/** @var array<int, string>|null */
@@ -67,7 +70,6 @@ abstract class DocumentsControl extends Control
 		private readonly User $user,
 		private readonly DateService $dateService,
 		private readonly ChangeAuditLogger $changeAuditLogger,
-		private readonly ColorValidator $colorValidator,
 	) {
 	}
 
@@ -80,7 +82,10 @@ abstract class DocumentsControl extends Control
 	/** CSS class of the row form; the autosave script and the styles select the form by it. */
 	abstract protected function getFormClass(): string;
 
-	abstract protected function getTemplateFile(): string;
+	protected function getTemplateFile(): string
+	{
+		return __DIR__ . '/templates/DocumentsControl.latte';
+	}
 
 	/** A module whose page offers no status for a document neither shows nor writes it. */
 	protected function hasStatus(): bool
@@ -115,7 +120,6 @@ abstract class DocumentsControl extends Control
 		$template->title = $this->title;
 		$template->documents = $this->getDocuments();
 		$template->typeImageBasePath = $this->storageDirProvider->getDocumentTypeImages();
-		$template->canManage = $this->user->isAllowed($this->getRequiredResource()->value);
 		$template->maxFileSize = self::MAX_FILE_SIZE;
 		$template->render();
 	}
@@ -124,13 +128,17 @@ abstract class DocumentsControl extends Control
 	{
 		$this->assertCanManage();
 
-		$document = $this->getDocument($id);
-		$path = $this->getPrivateDocumentDir() . '/' . $document['name'];
+		$document = $this->fileRepository->findDocument($this->dir, $this->ownerId, $id);
+		if ($document === null) {
+			$this->getPresenter()->error('Dokument neexistuje.', 404);
+		}
+
+		$path = $this->getPrivateDocumentDir() . '/' . $document->name;
 		if (!is_file($path)) {
 			$this->getPresenter()->error('Súbor neexistuje.', 404);
 		}
 
-		$this->getPresenter()->sendResponse(new FileResponse($path, (string) $document['name']));
+		$this->getPresenter()->sendResponse(new FileResponse($path, $document->name));
 	}
 
 	/**
@@ -146,21 +154,21 @@ abstract class DocumentsControl extends Control
 			$form = $this->baseFormFactory->create();
 			$form->getElementPrototype()->setAttribute('class', $this->getFormClass() . ' js-autosave-form');
 			// Carried for the autosave script only; the handler below never reads it.
-			$form->addHidden('id', (string) $document['id']);
-			$form->addText('notice', $document['upload'])
-				->setDefaultValue((string) $document['notice'])
+			$form->addHidden('id', (string) $document->id);
+			$form->addText('notice', $this->formatUploadedAt($document->uploadedAt))
+				->setDefaultValue($document->notice)
 				->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 			$form->addText('validFrom', 'Platnosť od')
-				->setDefaultValue($document['validFrom'] instanceof \DateTimeImmutable ? $document['validFrom']->format('d.m.Y') : '')
+				->setDefaultValue($document->validFrom?->format('d.m.Y') ?? '')
 				->setHtmlAttribute('class', 'form-control updateDate datepicker js-autosave-control')
 				->setHtmlAttribute('autocomplete', 'off');
 			$form->addText('validTo', 'Platnosť do')
-				->setDefaultValue($document['validTo'] instanceof \DateTimeImmutable ? $document['validTo']->format('d.m.Y') : '')
+				->setDefaultValue($document->validTo?->format('d.m.Y') ?? '')
 				->setHtmlAttribute('class', 'form-control updateDate datepicker js-autosave-control')
 				->setHtmlAttribute('autocomplete', 'off');
 			if ($this->hasStatus()) {
 				$form->addSelect('status', 'Status', $this->getStatusOptions())
-					->setDefaultValue((int) $document['status'])
+					->setDefaultValue($document->statusId)
 					->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 			}
 			$form->addSubmit('save', 'Uložiť')->setHtmlAttribute('class', 'd-none');
@@ -169,23 +177,19 @@ abstract class DocumentsControl extends Control
 			$form->onSuccess[] = function (Form $form, ArrayHash $values) use ($document): void {
 				$this->assertCanManage();
 
-				$documentId = (int) $document['id'];
 				$presenter = $this->getPresenter();
 				if ($presenter instanceof AdminPresenter) {
-					$presenter->tryHandleAutosavePartialRequest($documentId);
+					$presenter->tryHandleAutosavePartialRequest($document->id);
 				}
 
-				$changed = [
-					'notice' => (string) $values->notice,
-					'validFrom' => $this->dateService->tryCreateFromUserInput((string) $values->validFrom),
-					'validTo' => $this->dateService->tryCreateFromUserInput((string) $values->validTo),
-				];
-				if ($this->hasStatus()) {
-					$changed['status'] = (int) $values->status;
-				}
-
-				$this->fileRepository->updateDocument($documentId, $changed);
-				$this->logDocumentUpdated($document, $changed);
+				$input = new DocumentInput(
+					notice: (string) $values->notice,
+					validFrom: $this->dateService->tryCreateFromUserInput((string) $values->validFrom),
+					validTo: $this->dateService->tryCreateFromUserInput((string) $values->validTo),
+					statusId: $this->hasStatus() ? (int) $values->status : null,
+				);
+				$this->fileRepository->updateDocument($document->id, $input);
+				$this->logDocumentUpdated($document, $input);
 
 				if ($this->getPresenter()->isAjax()) {
 					$this->getPresenter()->sendJson(['success' => true]);
@@ -213,9 +217,8 @@ abstract class DocumentsControl extends Control
 			return $this->confirmedDeleteFormFactory->create($this->getDeleteConfirmMessage(), function () use ($document): void {
 				$this->assertCanManage();
 
-				$documentId = (int) $document['id'];
-				$this->fileRepository->softDelete($documentId);
-				$this->changeAuditLogger->logDocumentDeleted($this->getAuditContext(), $documentId, (string) $document['name'], $this->dir, $this->ownerId);
+				$this->fileRepository->softDelete($document->id);
+				$this->changeAuditLogger->logDocumentDeleted($this->getAuditContext(), $document->id, $document->name, $this->dir, $this->ownerId);
 				$this->redirect('this');
 			});
 		});
@@ -301,29 +304,22 @@ abstract class DocumentsControl extends Control
 	}
 
 	/**
-	 * Documents of the record. The colour of the uploader is free text of that user's profile,
-	 * so anything that is not a colour is dropped before it reaches a template.
+	 * Read once for the whole list; the forms of the rows are built from it.
 	 *
-	 * @return list<array<string, mixed>>
+	 * @return list<DocumentRow>
 	 */
 	private function getDocuments(): array
 	{
-		return $this->documents ??= array_map(function (array $document): array {
-			$document['userColor'] = $this->colorValidator->colorOrEmpty((string) $document['userColor']);
-
-			return $document;
-		}, $this->fileRepository->findDocuments($this->dir, $this->ownerId));
+		return $this->documents ??= $this->fileRepository->findDocuments($this->dir, $this->ownerId);
 	}
 
 	/**
 	 * A document is found only among the documents of the record; an ID of another record is a 404.
-	 *
-	 * @return array<string, mixed>
 	 */
-	private function getDocument(int $id): array
+	private function getDocument(int $id): DocumentRow
 	{
 		foreach ($this->getDocuments() as $document) {
-			if ((int) $document['id'] === $id) {
+			if ($document->id === $id) {
 				return $document;
 			}
 		}
@@ -331,29 +327,35 @@ abstract class DocumentsControl extends Control
 		$this->getPresenter()->error('Dokument neexistuje.', 404);
 	}
 
+	private function formatUploadedAt(?DateTimeImmutable $uploadedAt): string
+	{
+		return $uploadedAt === null ? 'Nahraté' : 'Nahraté ' . $uploadedAt->format('d.m.Y') . ' o ' . $uploadedAt->format('H:i');
+	}
+
 	/**
 	 * The whole form saved at once leaves the same kind of trace as a field saved by autosave.
-	 *
-	 * @param array<string, mixed> $before
-	 * @param array<string, mixed> $after
 	 */
-	private function logDocumentUpdated(array $before, array $after): void
+	private function logDocumentUpdated(DocumentRow $before, DocumentInput $after): void
 	{
-		$old = $this->describeDocument($before);
+		$old = $this->describeDocument(new DocumentInput(
+			$before->notice,
+			$before->validFrom,
+			$before->validTo,
+			$this->hasStatus() ? $before->statusId : null,
+		));
 		$new = $this->describeDocument($after);
 		if ($old === $new) {
 			return;
 		}
 
-		$documentId = (int) $before['id'];
 		$this->changeAuditLogger->logUpdated(
 			$this->getAuditContext(),
 			FileTableMap::TABLE_NAME,
-			$documentId,
+			$before->id,
 			$this->formatAuditLabel($old),
 			$this->formatAuditLabel($new),
 			[
-				'document_id' => $documentId,
+				'document_id' => $before->id,
 				'document_dir' => $this->dir,
 				'owner_id' => $this->ownerId,
 			],
@@ -361,18 +363,15 @@ abstract class DocumentsControl extends Control
 	}
 
 	/**
-	 * @param array<string, mixed> $values
 	 * @return array{notice: string, validFrom: string, validTo: string, status: string}
 	 */
-	private function describeDocument(array $values): array
+	private function describeDocument(DocumentInput $document): array
 	{
-		$formatDate = static fn (mixed $date): string => $date instanceof \DateTimeImmutable ? $date->format('d.m.Y') : '';
-
 		return [
-			'notice' => (string) ($values['notice'] ?? ''),
-			'validFrom' => $formatDate($values['validFrom'] ?? null),
-			'validTo' => $formatDate($values['validTo'] ?? null),
-			'status' => $this->hasStatus() ? (string) (int) ($values['status'] ?? 0) : '',
+			'notice' => $document->notice,
+			'validFrom' => $document->validFrom?->format('d.m.Y') ?? '',
+			'validTo' => $document->validTo?->format('d.m.Y') ?? '',
+			'status' => (string) $document->statusId,
 		];
 	}
 

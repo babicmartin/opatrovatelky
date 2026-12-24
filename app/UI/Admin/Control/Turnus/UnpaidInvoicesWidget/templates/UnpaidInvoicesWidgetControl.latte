@@ -1,4 +1,4 @@
-{varType array $unpaidInvoices}
+{varType App\Model\DTO\Turnus\UnpaidInvoiceRow[] $unpaidInvoices}
 
 {if $unpaidInvoices !== []}
 	<div class="tableone">
@@ -16,11 +16,11 @@
 				</thead>
 				<tbody>
 					<tr n:foreach="$unpaidInvoices as $invoice">
-						<td><a href="{plink :Admin:Turnus:update, id: $invoice['id']}" class="titleLink">{$invoice['babysitterName']}</a></td>
-						<td><a href="{plink :Admin:Turnus:update, id: $invoice['id']}" class="titleLink">{$invoice['preinvoiceNumber']}</a></td>
+						<td><a href="{plink :Admin:Turnus:update, id: $invoice->turnusId}" class="titleLink">{$invoice->babysitterName|substr:0,20}</a></td>
+						<td><a href="{plink :Admin:Turnus:update, id: $invoice->turnusId}" class="titleLink">{$invoice->preinvoiceNumber}</a></td>
 						<td class="tcenter">
-							<a href="{plink :Admin:Turnus:update, id: $invoice['id']}" class="filterLink">
-								<span class="badge" n:attr="style: $invoice['invoiceStatusColor'] !== '' ? 'background-color:' . $invoice['invoiceStatusColor']">{$invoice['invoiceStatus']}</span>
+							<a href="{plink :Admin:Turnus:update, id: $invoice->turnusId}" class="filterLink">
+								<span class="badge" style={['background-color' => $invoice->statusColor]}>{$invoice->statusLabel}</span>
 							</a>
 						</td>
 					</tr>

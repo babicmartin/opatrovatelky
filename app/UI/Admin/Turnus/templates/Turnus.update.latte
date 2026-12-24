@@ -1,6 +1,5 @@
 {varType int $id}
-{varType array $turnus}
-{varType bool $showWorkPosition}
+{varType App\Model\DTO\Turnus\TurnusDetail $turnus}
 {varType bool $canManageTurnus}
 {varType bool $canOpenFamily}
 {varType bool $canOpenBabysitter}
@@ -8,14 +7,14 @@
 {block pageTitle}Detail turnusu{/block}
 
 {block content}
-	<a n:if="$canOpenFamily && $turnus['familyId'] > 0" href="{plink :Admin:Family:update, id: $turnus['familyId']}" class="btn btn-success btn-sm">Zobraziť detail rodiny</a>
-	<a n:if="$canOpenBabysitter && $turnus['babysitterId'] > 0" href="{plink :Admin:Babysitter:update, id: $turnus['babysitterId']}" class="btn btn-success btn-sm">Zobraziť detail opatrovateľky</a>
+	<a n:if="$canOpenFamily && $turnus->familyId > 0" href="{plink :Admin:Family:update, id: $turnus->familyId}" class="btn btn-success btn-sm">Zobraziť detail rodiny</a>
+	<a n:if="$canOpenBabysitter && $turnus->babysitterId > 0" href="{plink :Admin:Babysitter:update, id: $turnus->babysitterId}" class="btn btn-success btn-sm">Zobraziť detail opatrovateľky</a>
 
 	<div class="space20"></div>
 
 	{form turnusUpdateForm}
 		{input id}
-		{if !$showWorkPosition}
+		{if !$turnus->isForWorker()}
 			{input workPositionId}
 		{/if}
 
@@ -62,12 +61,12 @@
 					<div>
 						<div class="mb10">
 							<div class="inputLabel">Turnus vytvoril</div>
-							<input type="text" class="form-control" disabled value="{$turnus['userCreatedName']}">
+							<input type="text" class="form-control" disabled value="{$turnus->createdByName}">
 						</div>
 						<div class="mb10">
 							<div class="inputLabel">Dátum vytvorenia</div>
-							{if $turnus['dateCreated'] !== null}
-								<input type="text" class="form-control" disabled value="{$turnus['dateCreated']|date:'d.m.Y'}">
+							{if $turnus->dateCreated !== null}
+								<input type="text" class="form-control" disabled value="{$turnus->dateCreated|date:'d.m.Y'}">
 							{else}
 								<input type="text" class="form-control" disabled value="">
 							{/if}
@@ -95,7 +94,7 @@
 							<div class="inputLabel">{label workingStatus /}</div>
 							{input workingStatus}
 						</div>
-						<div n:if="$showWorkPosition" class="mb10">
+						<div n:if="$turnus->isForWorker()" class="mb10">
 							<div class="inputLabel">{label workPositionId /}</div>
 							{input workPositionId}
 						</div>

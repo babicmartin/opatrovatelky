@@ -2,13 +2,9 @@
 
 namespace App\Model\Repository;
 
+use App\Model\DTO\Proposal\ProposalDetail;
 use App\Model\Table\FamilyProposalTableMap;
-use App\Model\Table\FamilyTableMap;
-use App\Model\Table\OpatrovatelkaTableMap;
-use App\Model\Table\PartnerTableMap;
-use App\Model\Table\StatusProposalTableMap;
-use App\Model\Table\UserTableMap;
-use Nette\Database\Row;
+use Nette\Database\Table\ActiveRow;
 
 class FamilyProposalRepository extends BaseRepository
 {
@@ -18,84 +14,24 @@ class FamilyProposalRepository extends BaseRepository
 	}
 
 	/**
-	 * @param int<1, max> $page
-	 * @param int<1, max> $itemsPerPage
-	 * @return list<array<string, mixed>>
+	 * Detail of a proposal; a deleted one is not found.
 	 */
-	public function findVisibleRows(int $page, int $itemsPerPage, ?int &$pageCount = null): array
-	{
-		$totalCount = (int) $this->findAll()
-			->where(FamilyProposalTableMap::COL_DELETED, 0)
-			->count('*');
-		$pageCount = max(1, (int) ceil($totalCount / $itemsPerPage));
-		$page = min(max(1, $page), $pageCount);
-		$offset = ($page - 1) * $itemsPerPage;
-
-		$p = FamilyProposalTableMap::TABLE_NAME;
-		$f = FamilyTableMap::TABLE_NAME;
-		$b = OpatrovatelkaTableMap::TABLE_NAME;
-		$partner = PartnerTableMap::TABLE_NAME;
-		$status = StatusProposalTableMap::TABLE_NAME;
-		$user = UserTableMap::TABLE_NAME;
-
-		$sql = "
-			SELECT
-				$p." . FamilyProposalTableMap::COL_ID . " AS id,
-				$p." . FamilyProposalTableMap::COL_FAMILY_ID . " AS family_id,
-				$p." . FamilyProposalTableMap::COL_BABYSITTER_ID . " AS babysitter_id,
-				$p." . FamilyProposalTableMap::COL_DATE_PROPOSAL_SENDED . " AS date_proposal_sended,
-				$p." . FamilyProposalTableMap::COL_DATE_STARTING_WORK . " AS date_starting_work,
-				$status." . StatusProposalTableMap::COL_STATUS . " AS proposal_status,
-				$status." . StatusProposalTableMap::COL_COLOR . " AS proposal_status_color,
-				$f." . FamilyTableMap::COL_NAME . " AS family_name,
-				$f." . FamilyTableMap::COL_SURNAME . " AS family_surname,
-				$f." . FamilyTableMap::COL_DELETED . " AS family_deleted,
-				$f." . FamilyTableMap::COL_PARTNER_ID . " AS partner_id,
-				$b." . OpatrovatelkaTableMap::COL_NAME . " AS babysitter_name,
-				$b." . OpatrovatelkaTableMap::COL_SURNAME . " AS babysitter_surname,
-				$user." . UserTableMap::COL_ACRONYM . " AS user_acronym,
-				$user." . UserTableMap::COL_COLOR . " AS user_color,
-				$partner." . PartnerTableMap::COL_NAME . " AS partner_name
-			FROM $p
-			LEFT JOIN $status ON $status." . StatusProposalTableMap::COL_ID . " = $p." . FamilyProposalTableMap::COL_STATUS . "
-			LEFT JOIN $f ON $f." . FamilyTableMap::COL_ID . " = $p." . FamilyProposalTableMap::COL_FAMILY_ID . "
-			LEFT JOIN $b ON $b." . OpatrovatelkaTableMap::COL_ID . " = $p." . FamilyProposalTableMap::COL_BABYSITTER_ID . "
-			LEFT JOIN $user ON $user." . UserTableMap::COL_ID . " = $p." . FamilyProposalTableMap::COL_USER_CREATED . "
-			LEFT JOIN $partner ON $partner." . PartnerTableMap::COL_ID . " = $f." . FamilyTableMap::COL_PARTNER_ID . "
-			WHERE $p." . FamilyProposalTableMap::COL_DELETED . " = 0
-			ORDER BY $p." . FamilyProposalTableMap::COL_ID . " DESC
-			LIMIT ? OFFSET ?
-		";
-
-		return array_map(
-			[$this, 'mapListRow'],
-			$this->database->query($sql, $itemsPerPage, $offset)->fetchAll(),
-		);
-	}
-
-	/**
-	 * @return array<string, mixed>|null
-	 */
-	public function findUpdateRow(int $id): ?array
+	public function find(int $id): ?ProposalDetail
 	{
 		$row = $this->findAll()
 			->where(FamilyProposalTableMap::COL_ID, $id)
 			->where(FamilyProposalTableMap::COL_DELETED, 0)
 			->fetch();
 
-		if ($row === null) {
-			return null;
-		}
-
-		return [
-			'id' => (int) $row->{FamilyProposalTableMap::COL_ID},
-			'familyId' => (int) ($row->{FamilyProposalTableMap::COL_FAMILY_ID} ?? 0),
-			'status' => (int) ($row->{FamilyProposalTableMap::COL_STATUS} ?? 0),
-			'babysitterId' => (int) ($row->{FamilyProposalTableMap::COL_BABYSITTER_ID} ?? 0),
-			'dateStartingWork' => $this->dateService->tryCreateFromDb((string) ($row->{FamilyProposalTableMap::COL_DATE_STARTING_WORK} ?? '')),
-			'dateProposalSended' => $this->dateService->tryCreateFromDb((string) ($row->{FamilyProposalTableMap::COL_DATE_PROPOSAL_SENDED} ?? '')),
-			'notice' => (string) ($row->{FamilyProposalTableMap::COL_NOTICE} ?? ''),
-		];
+		return $row === null ? null : new ProposalDetail(
+			id: (int) $row->{FamilyProposalTableMap::COL_ID},
+			familyId: (int) $row->{FamilyProposalTableMap::COL_FAMILY_ID},
+			babysitterId: (int) $row->{FamilyProposalTableMap::COL_BABYSITTER_ID},
+			statusId: (int) $row->{FamilyProposalTableMap::COL_STATUS},
+			dateSent: $this->dateService->tryCreateFromDb((string) $row->{FamilyProposalTableMap::COL_DATE_PROPOSAL_SENDED}),
+			dateStart: $this->dateService->tryCreateFromDb((string) $row->{FamilyProposalTableMap::COL_DATE_STARTING_WORK}),
+			notice: (string) $row->{FamilyProposalTableMap::COL_NOTICE},
+		);
 	}
 
 	public function createForFamily(int $familyId, int $userId): int
@@ -106,76 +42,10 @@ class FamilyProposalRepository extends BaseRepository
 			FamilyProposalTableMap::COL_USER_CREATED => $userId,
 		]);
 
-		if (!$row instanceof \Nette\Database\Table\ActiveRow) {
+		if (!$row instanceof ActiveRow) {
 			throw new \RuntimeException('Proposal row was not created.');
 		}
 
 		return (int) $row->{FamilyProposalTableMap::COL_ID};
-	}
-
-	/**
-	 * @return list<array<string, mixed>>
-	 */
-	public function findRowsByFamilyId(int $familyId): array
-	{
-		$p = FamilyProposalTableMap::TABLE_NAME;
-		$b = OpatrovatelkaTableMap::TABLE_NAME;
-		$status = StatusProposalTableMap::TABLE_NAME;
-
-		$sql = "
-			SELECT
-				$p." . FamilyProposalTableMap::COL_ID . " AS id,
-				$p." . FamilyProposalTableMap::COL_BABYSITTER_ID . " AS babysitter_id,
-				$p." . FamilyProposalTableMap::COL_DATE_PROPOSAL_SENDED . " AS date_proposal_sended,
-				$p." . FamilyProposalTableMap::COL_DATE_STARTING_WORK . " AS date_starting_work,
-				$p." . FamilyProposalTableMap::COL_NOTICE . " AS notice,
-				$status." . StatusProposalTableMap::COL_STATUS . " AS proposal_status,
-				$status." . StatusProposalTableMap::COL_COLOR . " AS proposal_status_color,
-				$b." . OpatrovatelkaTableMap::COL_NAME . " AS babysitter_name,
-				$b." . OpatrovatelkaTableMap::COL_SURNAME . " AS babysitter_surname
-			FROM $p
-			LEFT JOIN $status ON $status." . StatusProposalTableMap::COL_ID . " = $p." . FamilyProposalTableMap::COL_STATUS . "
-			LEFT JOIN $b ON $b." . OpatrovatelkaTableMap::COL_ID . " = $p." . FamilyProposalTableMap::COL_BABYSITTER_ID . "
-			WHERE $p." . FamilyProposalTableMap::COL_FAMILY_ID . " = ?
-				AND $p." . FamilyProposalTableMap::COL_DELETED . " = 0
-			ORDER BY $p." . FamilyProposalTableMap::COL_ID . " DESC
-		";
-
-		return array_map(
-			fn (Row $row): array => [
-				'id' => (int) $row->id,
-				'babysitterId' => (int) ($row->babysitter_id ?? 0),
-				'status' => (string) ($row->proposal_status ?? ''),
-				'statusColor' => (string) ($row->proposal_status_color ?? ''),
-				'dateProposalSended' => $this->dateService->tryCreateFromDb((string) ($row->date_proposal_sended ?? '')),
-				'dateStartingWork' => $this->dateService->tryCreateFromDb((string) ($row->date_starting_work ?? '')),
-				'babysitterName' => trim((string) ($row->babysitter_name ?? '') . ' ' . (string) ($row->babysitter_surname ?? '')),
-				'notice' => (string) ($row->notice ?? ''),
-			],
-			$this->database->query($sql, $familyId)->fetchAll(),
-		);
-	}
-
-	/**
-	 * @return array<string, mixed>
-	 */
-	private function mapListRow(Row $row): array
-	{
-		return [
-			'id' => (int) $row->id,
-			'familyId' => (int) ($row->family_id ?? 0),
-			'isFamilyDeleted' => (int) $row->family_deleted === 1,
-			'babysitterId' => (int) ($row->babysitter_id ?? 0),
-			'partnerId' => (int) ($row->partner_id ?? 0),
-			'status' => (string) ($row->proposal_status ?? ''),
-			'statusColor' => (string) ($row->proposal_status_color ?? ''),
-			'dateProposalSended' => $this->dateService->tryCreateFromDb((string) ($row->date_proposal_sended ?? '')),
-			'dateStartingWork' => $this->dateService->tryCreateFromDb((string) ($row->date_starting_work ?? '')),
-			'familyName' => trim((string) ($row->family_name ?? '') . ' ' . (string) ($row->family_surname ?? '')),
-			'babysitterName' => trim((string) ($row->babysitter_name ?? '') . ' ' . (string) ($row->babysitter_surname ?? '')),
-			'userAcronym' => (string) ($row->user_acronym ?? ''),
-			'userColor' => (string) ($row->user_color ?? ''),
-			'partnerName' => (string) ($row->partner_name ?? ''),
-		];
 	}
 }

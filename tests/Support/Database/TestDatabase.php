@@ -26,6 +26,9 @@ final class TestDatabase
 	/** One connection for the whole process; a new one for every write used up the ports of the computer. */
 	private static ?PDO $pdo = null;
 
+	/** Client numbers are unique in the database, so each record without its own one gets the next of these. */
+	private static int $lastClientNumber = 0;
+
 	public static function ensureSchema(): void
 	{
 		if (self::$schemaReady) {
@@ -49,6 +52,7 @@ final class TestDatabase
 		self::runSqlFile($databasePdo, dirname(__DIR__, 2) . '/../migrations/20261121_add_user_session_version.sql');
 		self::runSqlFile($databasePdo, dirname(__DIR__, 2) . '/../migrations/20261121_convert_crm_tables_to_innodb.sql');
 		self::runSqlFile($databasePdo, dirname(__DIR__, 2) . '/../migrations/20261128_add_missing_registry_time_and_doctor_note.sql');
+		self::runSqlFile($databasePdo, dirname(__DIR__, 2) . '/../migrations/20261224_add_unique_client_number.sql');
 		self::$schemaReady = true;
 	}
 
@@ -64,6 +68,7 @@ final class TestDatabase
 		$pdo->exec('SET FOREIGN_KEY_CHECKS=1');
 
 		self::seedLookupData();
+		self::$lastClientNumber = 0;
 	}
 
 	public static function truncateSecurityTables(): void
@@ -172,7 +177,7 @@ final class TestDatabase
 	public static function createBabysitter(array $overrides = []): int
 	{
 		return self::insert(OpatrovatelkaTableMap::TABLE_NAME, $overrides + [
-			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-001',
+			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-T' . ++self::$lastClientNumber,
 			OpatrovatelkaTableMap::COL_NAME => 'Anna',
 			OpatrovatelkaTableMap::COL_SURNAME => 'Testova',
 			OpatrovatelkaTableMap::COL_TYPE => 1,
@@ -188,7 +193,7 @@ final class TestDatabase
 	public static function createFamily(array $overrides = []): int
 	{
 		return self::insert(FamilyTableMap::TABLE_NAME, $overrides + [
-			FamilyTableMap::COL_CLIENT_NUMBER => 'F-001',
+			FamilyTableMap::COL_CLIENT_NUMBER => 'F-T' . ++self::$lastClientNumber,
 			FamilyTableMap::COL_NAME => 'Maria',
 			FamilyTableMap::COL_SURNAME => 'Rodina',
 			FamilyTableMap::COL_STATE => 1,
@@ -305,7 +310,7 @@ final class TestDatabase
 			],
 			'sn_country' => [
 				['id' => 1, 'name' => 'Slovensko', 'country' => 'SK', 'german' => 'Slowakei', 'active' => 1],
-				['id' => 2, 'name' => 'Rakúsko', 'country' => 'AT', 'german' => 'Osterreich', 'active' => 1],
+				['id' => 2, 'name' => 'Nemecko', 'country' => 'DE', 'german' => 'Deutschland', 'active' => 1],
 			],
 			'sn_select_yes_no' => [
 				['id' => 1, 'status' => 'Nie'],

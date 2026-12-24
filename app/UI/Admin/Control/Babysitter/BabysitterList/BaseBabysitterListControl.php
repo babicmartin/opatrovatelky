@@ -19,7 +19,6 @@ use Nette\Application\UI\Control;
 abstract class BaseBabysitterListControl extends Control
 {
 	private const int ITEMS_PER_PAGE = 50;
-	private const string EMPTY_IMAGE_PATH = 'img/empty.jpg';
 
 	private int $page = 1;
 
@@ -80,7 +79,7 @@ abstract class BaseBabysitterListControl extends Control
 	{
 		$paths = [];
 		foreach ($rows as $row) {
-			$paths[$row->id] = $this->babysitterPhotoFinder->find($row->image) ?? self::EMPTY_IMAGE_PATH;
+			$paths[$row->id] = $this->babysitterPhotoFinder->findOrPlaceholder($row->image);
 		}
 
 		return $paths;

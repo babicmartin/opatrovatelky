@@ -32,7 +32,7 @@ final class OptionRepositoryTest extends DatabaseTestCase
 		$repository = $this->repository();
 
 		self::assertSame([$firstId => 'Alfa', $secondId => 'Zeta'], $repository->findOptions(Codelist::AGENCY));
-		self::assertSame([2 => 'Rakúsko', 1 => 'Slovensko'], $repository->findOptions(Codelist::COUNTRY));
+		self::assertSame([2 => 'Nemecko', 1 => 'Slovensko'], $repository->findOptions(Codelist::COUNTRY));
 		self::assertSame([1 => 'Aktívny', 2 => 'Neaktívny'], $repository->findOptions(Codelist::USER_ACTIVITY));
 		self::assertSame([1 => 'Vybavené'], $repository->findOptions(Codelist::DOCUMENT_A1_STATUS));
 	}

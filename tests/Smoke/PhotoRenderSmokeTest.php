@@ -2,22 +2,15 @@
 
 namespace Tests\Smoke;
 
+use App\Model\Enum\Search\SearchType;
 use App\Model\Enum\UserRole\UserRole;
-use App\Model\Repository\SearchRepository;
 use App\Model\Table\OpatrovatelkaTableMap;
 use App\Model\Table\UserTableMap;
-use Nette\Application\IPresenterFactory;
-use Nette\Application\Request as ApplicationRequest;
-use Nette\Application\Responses\JsonResponse;
-use Nette\Application\UI\Presenter;
-use Nette\Http\Helpers;
-use Nette\Http\IResponse;
-use Nette\Http\Request as HttpRequest;
-use Nette\Http\UrlScript;
 use Nette\Utils\FileSystem;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\PHPUnit\DatabaseTestCase;
 use Tests\Support\PHPUnit\PresenterWorkflowTrait;
+use Tests\Support\PHPUnit\SearchSignalTrait;
 
 /**
  * Renders every Latte template that shows a personal photo and pins where the <img> points.
@@ -27,6 +20,7 @@ use Tests\Support\PHPUnit\PresenterWorkflowTrait;
 final class PhotoRenderSmokeTest extends DatabaseTestCase
 {
 	use PresenterWorkflowTrait;
+	use SearchSignalTrait;
 
 	private const string LegacyDir = 'img/opatrovatelka';
 	private const string UserDir = 'img/users';
@@ -56,7 +50,7 @@ final class PhotoRenderSmokeTest extends DatabaseTestCase
 			FileSystem::delete($file);
 		}
 		$this->logout();
-		$this->getContainer()->removeService('http.request');
+		$this->removeSearchRequest();
 
 		parent::tearDown();
 	}
@@ -118,13 +112,13 @@ final class PhotoRenderSmokeTest extends DatabaseTestCase
 		$this->createPerson('Hladanabez', '');
 		$this->loginAs(UserRole::ADMIN);
 
-		$desktop = $this->dispatchSearch('search-search', SearchRepository::TYPE_BABYSITTER, 'Hladana');
+		$desktop = $this->dispatchSearch(SearchType::BABYSITTER->value, 'Hladana');
 		self::assertIsString($desktop['html']);
 		self::assertSame('/' . self::LegacyDir . '/' . $this->legacyImage, $this->rowPhoto($desktop['html'], 'Hladanalegacy'));
 		self::assertSame('/' . self::UserDir . '/' . $this->userImage, $this->rowPhoto($desktop['html'], 'Hladanauser'));
 		self::assertSame(self::Placeholder, $this->rowPhoto($desktop['html'], 'Hladanabez'));
 
-		$mobile = $this->dispatchSearch('search-searchMobile', SearchRepository::TYPE_BABYSITTER, 'Hladana');
+		$mobile = $this->dispatchSearch(SearchType::BABYSITTER->value, 'Hladana', signal: 'search-searchMobile');
 		self::assertIsString($mobile['html']);
 		$sources = $this->imageSources($mobile['html']);
 		self::assertContains('/' . self::LegacyDir . '/' . $this->legacyImage, $sources);
@@ -147,7 +141,7 @@ final class PhotoRenderSmokeTest extends DatabaseTestCase
 		self::assertNotContains($userPhoto, $detail);
 		self::assertSame($photo, $this->rowPhoto($this->renderPresenter('Admin:Babysitter'), 'Rovnaka'));
 		self::assertSame($photo, $this->rowPhoto($this->renderPresenter('Admin:Worker'), 'Pracovnicka'));
-		$search = $this->dispatchSearch('search-search', SearchRepository::TYPE_BABYSITTER, 'Rovnaka');
+		$search = $this->dispatchSearch(SearchType::BABYSITTER->value, 'Rovnaka');
 		self::assertIsString($search['html']);
 		self::assertSame($photo, $this->rowPhoto($search['html'], 'Rovnaka'));
 	}
@@ -254,40 +248,5 @@ final class PhotoRenderSmokeTest extends DatabaseTestCase
 			static fn (string $source): bool => !in_array($source, $except, true)
 				&& (str_starts_with($source, '/' . self::LegacyDir . '/') || str_starts_with($source, '/' . self::UserDir . '/')),
 		));
-	}
-
-	/**
-	 * @return array<string, mixed>
-	 */
-	private function dispatchSearch(string $signal, int $type, string $term): array
-	{
-		$container = $this->getContainer();
-		$container->removeService('http.request');
-		$container->addService('http.request', new HttpRequest(
-			new UrlScript('https://opatrovatelky.local/'),
-			[],
-			[],
-			[Helpers::StrictCookieName => '1'],
-			['X-Requested-With' => 'XMLHttpRequest'],
-			'GET',
-		));
-		$container->getByType(IResponse::class)->setCode(IResponse::S200_OK);
-
-		$presenter = $container->getByType(IPresenterFactory::class)->createPresenter('Admin:Home');
-		self::assertInstanceOf(Presenter::class, $presenter);
-		$presenter->autoCanonicalize = false;
-
-		$response = $presenter->run(new ApplicationRequest('Admin:Home', 'GET', [
-			'action' => 'default',
-			Presenter::SignalKey => $signal,
-			'search-type' => $type,
-			'search-term' => $term,
-		]));
-
-		self::assertInstanceOf(JsonResponse::class, $response);
-		$payload = $response->getPayload();
-		self::assertIsArray($payload);
-
-		return $payload;
 	}
 }

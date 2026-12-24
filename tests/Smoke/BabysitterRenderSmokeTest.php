@@ -39,7 +39,7 @@ final class BabysitterRenderSmokeTest extends DatabaseTestCase
 	use HtmlReader;
 	use PresenterWorkflowTrait;
 
-	private const int Austria = 2;
+	private const int Germany = 2;
 	private const int PaidInvoice = 3;
 
 	/** Codelist => column with the label. They get items up to 9, so every field can hold a value of its own. */
@@ -59,7 +59,7 @@ final class BabysitterRenderSmokeTest extends DatabaseTestCase
 	private const string Green = '#198754';
 	private const string Highlight = '#d6f2fa';
 
-	private int $germanyId;
+	private int $austriaId;
 	private int $agencyId;
 	private int $contactUserId;
 
@@ -67,9 +67,9 @@ final class BabysitterRenderSmokeTest extends DatabaseTestCase
 	{
 		parent::setUp();
 
-		$this->germanyId = TestDatabase::createCountry([
-			CountryTableMap::COL_NAME => 'Nemecko',
-			CountryTableMap::COL_IMAGE => 'de.svg',
+		$this->austriaId = TestDatabase::createCountry([
+			CountryTableMap::COL_NAME => 'Rakúsko',
+			CountryTableMap::COL_IMAGE => 'at.svg',
 		]);
 		foreach (self::Codelists as $table => $labelColumn) {
 			$rows = [];
@@ -124,7 +124,7 @@ final class BabysitterRenderSmokeTest extends DatabaseTestCase
 			OpatrovatelkaTableMap::COL_SURNAME => 'Plná',
 			OpatrovatelkaTableMap::COL_BIRTHDAY => $birthday->format('Y-m-d'),
 			OpatrovatelkaTableMap::COL_POHLAVIE => 2,
-			OpatrovatelkaTableMap::COL_COUNTRY => $this->germanyId,
+			OpatrovatelkaTableMap::COL_COUNTRY => $this->austriaId,
 			OpatrovatelkaTableMap::COL_AGENCY_ID => $this->agencyId,
 			OpatrovatelkaTableMap::COL_STATUS => 2,
 		]);
@@ -135,7 +135,7 @@ final class BabysitterRenderSmokeTest extends DatabaseTestCase
 		$document = $this->renderList($type);
 
 		self::assertSame([
-			['OP-3', '/img/empty.jpg', 'Plná Eva & Ján', '/babysitter/update/' . $fullId, '40', 'Muž', '/img/country/de.svg', 'Agentúra s naozaj', 'Položka 2', self::Red],
+			['OP-3', '/img/empty.jpg', 'Plná Eva & Ján', '/babysitter/update/' . $fullId, '40', 'Muž', '/img/country/at.svg', 'Agentúra s naozaj', 'Položka 2', self::Red],
 			['OP-2', '/img/empty.jpg', 'Zajtra oslavuje Anna', '/babysitter/update/' . $youngerId, '39', '', '/img/empty.jpg', '', 'Aktívna', self::Green],
 			['OP-1', '/img/empty.jpg', 'Bez údajov Anna', '/babysitter/update/' . $bareId, '-', '', '/img/empty.jpg', '', '', null],
 		], $this->readList($document));
@@ -147,7 +147,7 @@ final class BabysitterRenderSmokeTest extends DatabaseTestCase
 	{
 		$this->createPerson($type, [
 			OpatrovatelkaTableMap::COL_SURNAME => 'Hľadaná',
-			OpatrovatelkaTableMap::COL_COUNTRY => $this->germanyId,
+			OpatrovatelkaTableMap::COL_COUNTRY => $this->austriaId,
 			OpatrovatelkaTableMap::COL_LANGUAGE_SKILLS => 4,
 			OpatrovatelkaTableMap::COL_WORKING_STATUS => 5,
 			OpatrovatelkaTableMap::COL_POHLAVIE => 6,
@@ -158,7 +158,7 @@ final class BabysitterRenderSmokeTest extends DatabaseTestCase
 		]);
 		$this->createPerson($type, [OpatrovatelkaTableMap::COL_SURNAME => 'Ostatná']);
 		$filters = [
-			'country' => $this->germanyId, 'language' => 4, 'gender' => 6, 'driver' => 7,
+			'country' => $this->austriaId, 'language' => 4, 'gender' => 6, 'driver' => 7,
 			'smoker' => 8, 'agency' => $this->agencyId, 'status' => 9,
 		];
 
@@ -208,14 +208,14 @@ final class BabysitterRenderSmokeTest extends DatabaseTestCase
 	#[DataProvider('types')]
 	public function testPagesKeepTheFilterAndThePageAfterTheLastOneShowsTheLast(PersonType $type): void
 	{
-		$filter = ['country' => self::Austria, 'language' => 4, 'gender' => 6, 'driver' => 7, 'smoker' => 0, 'agency' => $this->agencyId, 'status' => 9];
+		$filter = ['country' => self::Germany, 'language' => 4, 'gender' => 6, 'driver' => 7, 'smoker' => 0, 'agency' => $this->agencyId, 'status' => 9];
 		$rows = [];
 		foreach (range(1, 52) as $number) {
 			$rows[] = [
 				OpatrovatelkaTableMap::COL_TYPE => $type->value,
 				OpatrovatelkaTableMap::COL_NAME => 'Anna',
 				OpatrovatelkaTableMap::COL_SURNAME => 'Osoba ' . $number,
-				OpatrovatelkaTableMap::COL_COUNTRY => self::Austria,
+				OpatrovatelkaTableMap::COL_COUNTRY => self::Germany,
 				OpatrovatelkaTableMap::COL_LANGUAGE_SKILLS => 4,
 				OpatrovatelkaTableMap::COL_WORKING_STATUS => 5,
 				OpatrovatelkaTableMap::COL_POHLAVIE => 6,
@@ -282,7 +282,7 @@ final class BabysitterRenderSmokeTest extends DatabaseTestCase
 			'surname' => 'Plná',
 			'birthday' => '20.02.1981',
 			'pohlavie' => '5',
-			'country' => (string) $this->germanyId,
+			'country' => (string) $this->austriaId,
 			'city' => 'Bratislava',
 			'street' => 'Hlavná 12/A',
 			'postalCode' => '81101',
@@ -492,7 +492,7 @@ final class BabysitterRenderSmokeTest extends DatabaseTestCase
 		$family = [
 			FamilyTableMap::COL_NAME => 'Eva',
 			FamilyTableMap::COL_SURNAME => 'Rodinná',
-			FamilyTableMap::COL_STATE => $this->germanyId,
+			FamilyTableMap::COL_STATE => $this->austriaId,
 			FamilyTableMap::COL_DE_PROJECT_NUMBER => 'DE-77',
 		];
 		$familyId = TestDatabase::createFamily($family);
@@ -674,7 +674,7 @@ final class BabysitterRenderSmokeTest extends DatabaseTestCase
 			OpatrovatelkaTableMap::COL_NAME => 'Eva & Ján',
 			OpatrovatelkaTableMap::COL_SURNAME => 'Plná',
 			OpatrovatelkaTableMap::COL_POHLAVIE => 5,
-			OpatrovatelkaTableMap::COL_COUNTRY => $this->germanyId,
+			OpatrovatelkaTableMap::COL_COUNTRY => $this->austriaId,
 			OpatrovatelkaTableMap::COL_STATUS => 2,
 			OpatrovatelkaTableMap::COL_BIRTHDAY => '1981-02-20',
 			OpatrovatelkaTableMap::COL_SMOKER => 2,
@@ -805,17 +805,6 @@ final class BabysitterRenderSmokeTest extends DatabaseTestCase
 	}
 
 	/**
-	 * @return list<array{string, string|null}> label of the page and its address, null for the current one
-	 */
-	private function readPages(Element $document): array
-	{
-		return array_map(
-			fn (Element $page): array => [$this->text($page), $page->getAttribute('href')],
-			$this->findAll($document, '.pagination .page-link'),
-		);
-	}
-
-	/**
 	 * @return list<string>
 	 */
 	private function readTabs(Element $document, int $id): array
@@ -835,26 +824,6 @@ final class BabysitterRenderSmokeTest extends DatabaseTestCase
 	}
 
 	/**
-	 * @return array<string, string> controls of the form in the order of the page, without those Nette adds itself
-	 */
-	private function readForm(Element $document, string $name): array
-	{
-		$form = $document->querySelector('form#frm-' . $name);
-		self::assertNotNull($form, $name);
-
-		$values = ['id' => (string) $form->querySelector('input[name=id]')?->getAttribute('value')];
-		foreach ($this->findAll($form, 'input[type=text], input[type=date], input[type=tel], select, textarea') as $control) {
-			$values[(string) $control->getAttribute('name')] = match (strtolower($control->localName)) {
-				'select' => (string) $control->querySelector('option[selected]')?->getAttribute('value'),
-				'textarea' => (string) $control->textContent,
-				default => (string) $control->getAttribute('value'),
-			};
-		}
-
-		return $values;
-	}
-
-	/**
 	 * @return list<string> values of the checked items
 	 */
 	private function readChecked(Element $document, string $list): array
@@ -863,11 +832,6 @@ final class BabysitterRenderSmokeTest extends DatabaseTestCase
 			static fn (Element $input): string => (string) $input->getAttribute('value'),
 			$this->findAll($document, 'input[type=checkbox][name="' . $list . '[]"][checked]'),
 		);
-	}
-
-	private function readLink(Element $cell): ?string
-	{
-		return $cell->querySelector('a')?->getAttribute('href');
 	}
 
 	/**

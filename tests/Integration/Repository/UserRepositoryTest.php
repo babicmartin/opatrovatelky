@@ -2,7 +2,6 @@
 
 namespace Tests\Integration\Repository;
 
-use App\Model\Entity\UserEntity;
 use App\Model\Repository\UserRepository;
 use App\Model\Table\UserTableMap;
 use Tests\Support\Database\TestDatabase;
@@ -27,12 +26,6 @@ final class UserRepositoryTest extends DatabaseTestCase
 		$repository->updateImage($userId, 'avatar.png');
 
 		$userRow = $repository->findById($userId);
-		$userEntity = $repository->findById($userId, true);
-		$managementRows = $repository->findManagementRows();
-		$managementRow = array_values(array_filter(
-			$managementRows,
-			static fn (array $row): bool => $row['id'] === $userId,
-		))[0] ?? null;
 
 		self::assertNotNull($userRow);
 		self::assertSame('Agent', $userRow->{UserTableMap::COL_NAME});
@@ -43,14 +36,9 @@ final class UserRepositoryTest extends DatabaseTestCase
 		self::assertSame('avatar.png', $userRow->{UserTableMap::COL_IMAGE});
 		self::assertSame(5, (int) $userRow->{UserTableMap::COL_PERMISSION});
 		self::assertSame(2, (int) $userRow->{UserTableMap::COL_ACTIVE});
-		self::assertInstanceOf(UserEntity::class, $userEntity);
-		self::assertSame($userId, $userEntity->getId());
-		self::assertSame(1, $userEntity->sessionVersion);
+		self::assertSame(1, (int) $userRow->{UserTableMap::COL_SESSION_VERSION});
 		self::assertArrayNotHasKey(10, $repository->findPermissionOptions(false));
 		self::assertSame('CEO', $repository->findPermissionOptions(false)[5]);
-		self::assertNotNull($managementRow);
-		self::assertSame('CEO', $managementRow['permissionName']);
-		self::assertSame('Neaktívny', $managementRow['activeStatus']);
 	}
 
 	/**

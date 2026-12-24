@@ -4,6 +4,7 @@ namespace App\Model\Repository;
 
 use App\Model\DTO\Hhs\HhsPresentationData;
 use App\Model\Enum\Turnus\TurnusStatus;
+use App\Model\Service\Hhs\HhsPresentationDataFactory;
 use App\Model\Table\SelectDrivingLicenceTableMap;
 use App\Model\Table\SelectSmokerTableMap;
 use DateTimeImmutable;
@@ -16,6 +17,7 @@ final readonly class HhsPresentationRepository
 	public function __construct(
 		private BabysitterRepository $babysitters,
 		private Explorer $database,
+		private HhsPresentationDataFactory $dataFactory,
 	) {
 	}
 
@@ -27,38 +29,11 @@ final readonly class HhsPresentationRepository
 			return null;
 		}
 
-		return new HhsPresentationData(
-			fullName: trim($babysitter->name . ' ' . $babysitter->surname),
-			birthday: $babysitter->birthday?->format('d.m.Y') ?? '',
-			city: $babysitter->city,
-			phone: $babysitter->profilShowContact === 1 ? $babysitter->phone : '',
-			availableFrom: $babysitter->hhsStartDate?->format('d.m.Y') ?? '',
-			assessment: $babysitter->ratingAgency,
-			imageFilename: $babysitter->image,
-			smoker: $this->germanLabel(SelectSmokerTableMap::TABLE_NAME, $babysitter->smokerId),
-			drivingLicence: $this->germanLabel(SelectDrivingLicenceTableMap::TABLE_NAME, $babysitter->drivingLicenceId),
-			nightWork: match ($babysitter->hhsNightWork) {
-				1 => 'Ja',
-				0 => 'Nein',
-				default => '',
-			},
-			height: (float) $babysitter->height > 0 ? $babysitter->height . ' cm' : '',
-			weight: (float) $babysitter->weight > 0 ? $babysitter->weight . ' kg' : '',
-			positions: $this->findPositions($id, $generatedAt),
-			notes: (string) $babysitter->hhsAdditionalNotes,
-			germanGrade: match ($babysitter->languageSkillId) {
-				1, 2 => '2',
-				3, 6 => '3',
-				5 => '4',
-				4 => '5',
-				default => '',
-			},
-			otherLanguages: $babysitter->languageSkillsOther,
-			monthlyCosts: $this->formatEuros($babysitter->hhsMonthlyCosts),
-			travelCosts: $this->formatEuros($babysitter->hhsTravelCosts),
-			holidayRate: (string) $babysitter->hhsHolidaySupplement,
-			author: (string) $babysitter->hhsCreatedByName,
-			contactPhone: (string) $babysitter->hhsContactPhone,
+		return $this->dataFactory->create(
+			$babysitter,
+			$this->germanLabel(SelectSmokerTableMap::TABLE_NAME, $babysitter->smokerId),
+			$this->germanLabel(SelectDrivingLicenceTableMap::TABLE_NAME, $babysitter->drivingLicenceId),
+			$this->findPositions($id, $generatedAt),
 		);
 	}
 
@@ -66,16 +41,6 @@ final readonly class HhsPresentationRepository
 	private function germanLabel(string $table, int $id): string
 	{
 		return (string) ($this->database->table($table)->get($id)->german ?? '');
-	}
-
-
-	private function formatEuros(?float $amount): string
-	{
-		if ($amount === null) {
-			return '';
-		}
-
-		return str_replace(',00 €', ' €', number_format($amount, 2, ',', '') . ' €');
 	}
 
 

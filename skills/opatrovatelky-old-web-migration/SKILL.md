@@ -34,7 +34,7 @@ Before making changes, read only the references needed for the page:
 
 1. Identify the requested legacy page and map it in `references/old-web-map.md`.
 2. Read the old controller, template, update controller/template, subtemplates, JavaScript snippets, and model class if they exist.
-3. Inspect the new project for existing TableMap, Entity, Factory, Repository, Form, Control, Presenter, ACL, route, and config pieces. Prefer extending what exists.
+3. Inspect the new project for existing TableMap, DTO, Repository, Query, Form, Control, Presenter, ACL, route, and config pieces. Prefer extending what exists.
 4. Extract behavior from the old page:
    - list columns, filters, sorting, pagination, row actions
    - detail tabs and field groups
@@ -44,8 +44,8 @@ Before making changes, read only the references needed for the page:
    - DB tables, joins, lookup tables, and permission checks
 5. Present a short analysis before large edits when scope is unclear. Include files to create/change and any behavior deliberately deferred.
 6. Implement in dependency order:
-   - TableMap, Entity, Factory if missing
-   - Repository methods for all DB access
+   - TableMap and DTO if missing
+   - Repository and Query methods for all DB access, rules in `docs/conventions/repository.md`
    - Form DTO/FormFactory for editable data
    - Controls and control factories
    - Presenter and Latte templates

@@ -5,6 +5,8 @@ namespace App\Model\Repository;
 use App\Model\DTO\MissingRegistry\MissingRegistryInput;
 use App\Model\DTO\MissingRegistry\MissingRegistryRecord;
 use App\Model\Enum\MissingRegistry\MissingType;
+use App\Model\Query\PagedResult;
+use App\Model\Query\PageRequest;
 use App\Model\Table\MissingRegistryTableMap;
 use App\Model\Utils\Date\DateService;
 use App\Model\Utils\Time\TimeService;
@@ -29,11 +31,11 @@ class MissingRegistryRepository extends BaseRepository
 	}
 
 	/**
-	 * @param int<1, max> $page
-	 * @param int<1, max> $itemsPerPage
-	 * @return list<MissingRegistryRecord>
+	 * Records with the latest beginning first. A page past the end shows the last one.
+	 *
+	 * @return PagedResult<MissingRegistryRecord>
 	 */
-	public function findVisibleRows(int $page, int $itemsPerPage, ?int $excludeId, ?int &$pageCount = null): array
+	public function findVisibleRows(PageRequest $page, ?int $excludeId): PagedResult
 	{
 		$selection = $this->findNotDeleted()
 			->order(MissingRegistryTableMap::COL_DATE_FROM . ' DESC');
@@ -42,9 +44,10 @@ class MissingRegistryRepository extends BaseRepository
 			$selection->where(MissingRegistryTableMap::COL_ID . ' != ?', $excludeId);
 		}
 
-		$selection->page($page, $itemsPerPage, $pageCount);
+		$totalCount = $selection->count('*');
+		$selection->limit($page->itemsPerPage, $page->getOffset($totalCount));
 
-		return $this->mapRows($selection);
+		return new PagedResult($this->mapRows($selection), $totalCount);
 	}
 
 	/**

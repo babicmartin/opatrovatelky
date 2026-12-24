@@ -2,6 +2,7 @@
 
 namespace Tests\Integration\Repository;
 
+use App\Model\DTO\Translation\TranslationRow;
 use App\Model\Repository\TranslateRepository;
 use App\Model\Table\TranslateTableMap;
 use Tests\Support\Database\TestDatabase;
@@ -23,9 +24,9 @@ final class TranslateRepositoryTest extends DatabaseTestCase
 
 		$rows = $repository->findRows();
 
-		self::assertSame([$secondId, $firstId], array_column($rows, 'id'));
-		self::assertSame('Ďakujem', $rows[0]['slovak']);
-		self::assertSame('', $rows[0]['german']);
-		self::assertSame('Guten Tag', $rows[1]['german']);
+		self::assertEquals([
+			new TranslationRow($secondId, 'Ďakujem', ''),
+			new TranslationRow($firstId, 'Dobrý deň', 'Guten Tag'),
+		], $rows);
 	}
 }

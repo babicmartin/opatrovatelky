@@ -15,6 +15,7 @@ use App\Model\DataProvider\Directory\StorageDirProvider;
 final readonly class BabysitterPhotoFinder
 {
 	private const string OLD_PHOTOS_DIR = 'img/opatrovatelka';
+	private const string EMPTY_IMAGE_PATH = 'img/empty.jpg';
 
 	public function __construct(
 		private DirectoryProvider $directoryProvider,
@@ -39,5 +40,13 @@ final readonly class BabysitterPhotoFinder
 		}
 
 		return null;
+	}
+
+	/**
+	 * @return string path relative to the public folder, of the placeholder when the person has no photo
+	 */
+	public function findOrPlaceholder(string $image): string
+	{
+		return $this->find($image) ?? self::EMPTY_IMAGE_PATH;
 	}
 }

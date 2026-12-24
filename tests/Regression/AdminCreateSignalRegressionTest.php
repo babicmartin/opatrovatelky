@@ -13,6 +13,7 @@ use App\Model\Table\PartnerTableMap;
 use App\Model\Table\TodoClientTableMap;
 use App\Model\Table\TurnusTableMap;
 use App\Model\Table\UserTableMap;
+use Nette\Application\BadRequestException;
 use Nette\Application\Responses\RedirectResponse;
 use Nette\Application\Responses\TextResponse;
 use Nette\Application\UI\Presenter;
@@ -197,7 +198,12 @@ final class AdminCreateSignalRegressionTest extends DatabaseTestCase
 	public function testFamilyUpdateCreateTurnusRequiresConfirmedPostAndLegacyGetDoesNotCreate(): void
 	{
 		$adminId = $this->loginAs(UserRole::ADMIN);
-		$familyId = TestDatabase::createFamily();
+		$partnerId = TestDatabase::createPartner();
+		$managerId = TestDatabase::createUser([UserTableMap::COL_EMAIL => 'family.manager@example.test']);
+		$familyId = TestDatabase::createFamily([
+			FamilyTableMap::COL_PARTNER_ID => $partnerId,
+			FamilyTableMap::COL_USER_ID => $managerId,
+		]);
 		$flow = ['presenter' => 'Admin:Family'];
 
 		$response = $this->runFormRequest((string) $flow['presenter'], 'GET', [
@@ -240,6 +246,9 @@ final class AdminCreateSignalRegressionTest extends DatabaseTestCase
 		$createdRow = $this->fetchLatestRow(TurnusTableMap::TABLE_NAME);
 		self::assertSame($familyId, (int) $createdRow->{TurnusTableMap::COL_FAMILY_ID});
 		self::assertSame($adminId, (int) $createdRow->{TurnusTableMap::COL_USER_CREATED});
+		self::assertSame($partnerId, (int) $createdRow->{TurnusTableMap::COL_PARTNER_ID});
+		self::assertSame($managerId, (int) $createdRow->{TurnusTableMap::COL_USER_ID});
+		self::assertSame(date('Y-m-d'), $createdRow->{TurnusTableMap::COL_DATE_CREATED}->format('Y-m-d'));
 		$this->assertLatestChangeLog([
 			'auditContext' => 'turnus.update',
 			'auditTable' => TurnusTableMap::TABLE_NAME,
@@ -303,7 +312,8 @@ final class AdminCreateSignalRegressionTest extends DatabaseTestCase
 	public function testBabysitterUpdateCreateTurnusRequiresConfirmedPostAndLegacyGetDoesNotCreate(): void
 	{
 		$adminId = $this->loginAs(UserRole::ADMIN);
-		$babysitterId = TestDatabase::createBabysitter();
+		$agencyId = TestDatabase::createAgency();
+		$babysitterId = TestDatabase::createBabysitter([OpatrovatelkaTableMap::COL_AGENCY_ID => $agencyId]);
 		$flow = ['presenter' => 'Admin:Babysitter'];
 
 		$response = $this->runFormRequest((string) $flow['presenter'], 'GET', [
@@ -346,11 +356,44 @@ final class AdminCreateSignalRegressionTest extends DatabaseTestCase
 		$createdRow = $this->fetchLatestRow(TurnusTableMap::TABLE_NAME);
 		self::assertSame($babysitterId, (int) $createdRow->{TurnusTableMap::COL_BABYSITTER_ID});
 		self::assertSame($adminId, (int) $createdRow->{TurnusTableMap::COL_USER_CREATED});
+		self::assertSame($agencyId, (int) $createdRow->{TurnusTableMap::COL_AGENCY_ID});
+		self::assertSame(date('Y-m-d'), $createdRow->{TurnusTableMap::COL_DATE_CREATED}->format('Y-m-d'));
 		$this->assertLatestChangeLog([
 			'auditContext' => 'turnus.update',
 			'auditTable' => TurnusTableMap::TABLE_NAME,
 			'metadata' => ['action' => 'created', 'created_from' => 'babysitter', 'babysitter_id' => $babysitterId],
 		], (int) $createdRow->id);
+	}
+
+	/**
+	 * The form of the detail sent to the list, where no record is open.
+	 */
+	#[DataProvider('turnusSources')]
+	public function testTurnusIsNotCreatedWithoutAnOpenRecord(string $presenter, string $table): void
+	{
+		$this->loginAs(UserRole::ADMIN);
+		$id = $table === FamilyTableMap::TABLE_NAME ? TestDatabase::createFamily() : TestDatabase::createBabysitter();
+		$response = $this->runFormRequest($presenter, 'GET', ['action' => 'update', 'id' => $id, 'tab' => 'main']);
+		self::assertInstanceOf(TextResponse::class, $response);
+
+		try {
+			$this->submitConfirmedCreate($presenter, 'Vytvoriť novú evidenciu', ['action' => 'default'], $this->sendTextResponse($response));
+			self::fail('The request has to end with an error.');
+		} catch (BadRequestException $exception) {
+			self::assertSame(404, $exception->getHttpCode());
+		}
+
+		self::assertSame(0, $this->rowCount(TurnusTableMap::TABLE_NAME));
+		self::assertSame(0, $this->rowCount(ChangeLogTableMap::TABLE_NAME));
+	}
+
+	/**
+	 * @return iterable<string, array{string, string}>
+	 */
+	public static function turnusSources(): iterable
+	{
+		yield 'family' => ['Admin:Family', FamilyTableMap::TABLE_NAME];
+		yield 'babysitter' => ['Admin:Babysitter', OpatrovatelkaTableMap::TABLE_NAME];
 	}
 
 	/**

@@ -23,8 +23,8 @@
 | Form DTOs | `app/Model/Form/DTO/Admin/{Domain}/{FormName}/` |
 | Repositories | `app/Model/Repository/{Domain}Repository.php` |
 | Table maps | `app/Model/Table/{Domain}TableMap.php` |
-| Entities | `app/Model/Entity/{Domain}Entity.php` |
-| Entity factories | `app/Model/Factory/{Domain}Factory.php` |
+| DTOs returned by repositories and queries | `app/Model/DTO/{Domain}/` |
+| Lists, overviews and counts | `app/Model/Query/{Domain}/` |
 | Control DI config | `config/control/{controlName}.neon` |
 | Config includes | `config/includes.neon` |
 | Routes | `app/Router/RouterFactory.php` |
@@ -46,7 +46,7 @@ services:
         implement: App\UI\Admin\Control\{Domain}\{Name}\{Name}ControlFactory
 ```
 
-Entity classes use PHP 8.5 property hooks. Existing generated entities often type DB-backed scalar properties as nullable strings even for numeric columns. Match surrounding domain style unless a stronger type is already established.
+Repositories and queries return DTOs: `final readonly class` with public typed constructor properties. There is no entity layer. Binding rules: `docs/conventions/repository.md`.
 
 Table maps extend `BaseTableMap` and define:
 
@@ -55,8 +55,6 @@ public const string TABLE_NAME = 'sn_example';
 public const string TABLE_PREFIX = 'example_mapper';
 public const string COL_ID = 'id';
 ```
-
-Factories extend `BaseFactory` and return the entity class and table map class.
 
 Repositories extend `BaseRepository`. `findAll()`, `insert()`, `update()`, and `getItem()` are protected helpers. Expose explicit public methods needed by controls/forms, such as `findById()`, `findFiltered()`, `softDelete()`, or `updateFromDto()`.
 

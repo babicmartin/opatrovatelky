@@ -4,6 +4,8 @@ namespace App\UI\Admin\Control\Babysitter\BabysitterVideos;
 
 use App\Model\DataProvider\Directory\DirectoryProvider;
 use App\Model\DataProvider\Directory\StorageDirProvider;
+use App\Model\DTO\Babysitter\BabysitterVideoRow;
+use App\Model\DTO\Babysitter\VideoFile;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Form\Factory\BaseFormFactory;
 use App\Model\Repository\BabysitterVideoRepository;
@@ -11,7 +13,6 @@ use App\Model\Repository\ChangeLogRepository;
 use App\Model\Service\Video\VideoMetadataReader;
 use App\Model\Table\BabysitterVideoTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
-use App\Model\Utils\Validator\ColorValidator;
 use App\UI\Admin\Form\ConfirmedDeleteFormFactory;
 use App\UI\Admin\Response\InlineVideoResponse;
 use Nette\Application\Responses\FileResponse;
@@ -51,7 +52,6 @@ class BabysitterVideosControl extends Control
 		private readonly IRequest $httpRequest,
 		private readonly ChangeLogRepository $changeLogRepository,
 		private readonly ConfirmedDeleteFormFactory $confirmedDeleteFormFactory,
-		private readonly ColorValidator $colorValidator,
 	) {
 	}
 
@@ -68,10 +68,10 @@ class BabysitterVideosControl extends Control
 
 		$template = $this->getTemplate();
 		$template->setFile(__DIR__ . '/templates/BabysitterVideosControl.latte');
-		$template->videos = array_map(
-			fn (array $video): array => ['userColor' => $this->colorValidator->colorOrEmpty((string) $video['userColor'])] + $video,
-			$this->videoRepository->findForBabysitter($this->babysitterId),
-		);
+		$videos = $this->videoRepository->findForBabysitter($this->babysitterId);
+		$template->videos = $videos;
+		$template->durationLabels = $this->mapVideos($videos, fn (BabysitterVideoRow $video): string => $this->formatDuration($video->file->durationSeconds));
+		$template->sizeLabels = $this->mapVideos($videos, fn (BabysitterVideoRow $video): string => $this->formatBytes($video->file->sizeBytes, 2));
 		$template->canDeleteVideos = $this->canDeleteVideos();
 		$template->maxFileSize = $this->getEffectiveMaxFileSize();
 		$template->maxFileSizeLabel = $this->formatBytes($this->getEffectiveMaxFileSize());
@@ -94,7 +94,7 @@ class BabysitterVideosControl extends Control
 			$this->getPresenter()->error('Video súbor neexistuje.', 404);
 		}
 
-		$this->getPresenter()->sendResponse(new InlineVideoResponse($path, (string) $video['originalName'], (string) $video['mimeType']));
+		$this->getPresenter()->sendResponse(new InlineVideoResponse($path, $video->file->originalName, $video->file->mimeType));
 	}
 
 	public function handleDownload(int $id): void
@@ -107,7 +107,7 @@ class BabysitterVideosControl extends Control
 			$this->getPresenter()->error('Video súbor neexistuje.', 404);
 		}
 
-		$this->getPresenter()->sendResponse(new FileResponse($path, (string) $video['originalName'], (string) $video['mimeType']));
+		$this->getPresenter()->sendResponse(new FileResponse($path, $video->file->originalName, $video->file->mimeType));
 	}
 
 	/**
@@ -222,30 +222,20 @@ class BabysitterVideosControl extends Control
 				return;
 			}
 
+			$file = new VideoFile(
+				originalName: $originalName !== '' ? $originalName : $storedName,
+				storedName: $storedName,
+				extension: $extension,
+				mimeType: $metadata['mimeType'],
+				sizeBytes: $upload->getSize(),
+				durationSeconds: $metadata['durationSeconds'],
+				checksumSha256: $checksum,
+			);
+
 			try {
 				$upload->move($targetPath);
-				$videoId = $this->videoRepository->insertVideo([
-					'babysitterId' => $this->babysitterId,
-					'originalName' => $originalName !== '' ? $originalName : $storedName,
-					'storedName' => $storedName,
-					'extension' => $extension,
-					'mimeType' => $metadata['mimeType'],
-					'sizeBytes' => $upload->getSize(),
-					'durationSeconds' => $metadata['durationSeconds'],
-					'checksumSha256' => $checksum,
-					'uploadedByUserId' => (int) $this->user->getId(),
-				]);
-				$this->logVideoChange('uploaded', [
-					'id' => $videoId,
-					'babysitterId' => $this->babysitterId,
-					'originalName' => $originalName !== '' ? $originalName : $storedName,
-					'storedName' => $storedName,
-					'extension' => $extension,
-					'mimeType' => $metadata['mimeType'],
-					'sizeBytes' => $upload->getSize(),
-					'durationSeconds' => $metadata['durationSeconds'],
-					'checksumSha256' => $checksum,
-				]);
+				$videoId = $this->videoRepository->insertVideo($this->babysitterId, $file, (int) $this->user->getId());
+				$this->logVideoChange('uploaded', $videoId, $file);
 			} catch (\Throwable $e) {
 				if (is_file($targetPath)) {
 					FileSystem::delete($targetPath);
@@ -288,10 +278,7 @@ class BabysitterVideosControl extends Control
 		return $form;
 	}
 
-	/**
-	 * @return array<string, mixed>
-	 */
-	private function findVideoOrError(int $id): array
+	private function findVideoOrError(int $id): BabysitterVideoRow
 	{
 		$video = $this->videoRepository->findForBabysitterById($this->babysitterId, $id);
 		if ($video === null) {
@@ -305,10 +292,8 @@ class BabysitterVideosControl extends Control
 	 * The file is deleted for good, only the row and the change log remain. The file goes first: when it cannot
 	 * be deleted, the video stays in the list and deleting can be repeated, otherwise the file would stay on the
 	 * disk without anybody knowing.
-	 *
-	 * @param array<string, mixed> $video
 	 */
-	private function deleteVideo(array $video): void
+	private function deleteVideo(BabysitterVideoRow $video): void
 	{
 		$path = $this->getVideoPath($video);
 		if (is_file($path)) {
@@ -317,7 +302,7 @@ class BabysitterVideosControl extends Control
 			} catch (IOException $e) {
 				$this->logger->error('Babysitter video file could not be deleted.', [
 					'babysitterId' => $this->babysitterId,
-					'videoId' => (int) $video['id'],
+					'videoId' => $video->id,
 					'exceptionMessage' => $e->getMessage(),
 				]);
 				$this->getPresenter()->flashMessage('Video sa nepodarilo vymazať. Skúste to znova.', 'danger');
@@ -325,8 +310,8 @@ class BabysitterVideosControl extends Control
 			}
 		}
 
-		$this->videoRepository->softDelete((int) $video['id'], (int) $this->user->getId());
-		$this->logVideoChange('deleted', $video);
+		$this->videoRepository->softDelete($video->id, (int) $this->user->getId());
+		$this->logVideoChange('deleted', $video->id, $video->file);
 	}
 
 	private function assertCanManage(): void
@@ -459,14 +444,8 @@ class BabysitterVideosControl extends Control
 		};
 	}
 
-	/**
-	 * @param array<string, mixed> $video
-	 */
-	private function logVideoChange(string $action, array $video): void
+	private function logVideoChange(string $action, int $videoId, VideoFile $file): void
 	{
-		$videoId = (int) $video['id'];
-		$originalName = (string) $video['originalName'];
-
 		try {
 			$this->changeLogRepository->logChange([
 				'context' => 'babysitter.video',
@@ -477,21 +456,21 @@ class BabysitterVideosControl extends Control
 				'columnName' => null,
 				'valueType' => 'file',
 				'oldValueId' => $action === 'deleted' ? (string) $videoId : null,
-				'oldValueLabel' => $action === 'deleted' ? $originalName : null,
+				'oldValueLabel' => $action === 'deleted' ? $file->originalName : null,
 				'newValueId' => $action === 'uploaded' ? (string) $videoId : null,
-				'newValueLabel' => $action === 'uploaded' ? $originalName : null,
+				'newValueLabel' => $action === 'uploaded' ? $file->originalName : null,
 				'userId' => $this->user->isLoggedIn() && is_int($this->user->getId()) ? (int) $this->user->getId() : null,
 				'metadata' => [
 					'action' => $action,
 					'video_id' => $videoId,
 					'video_table' => BabysitterVideoTableMap::TABLE_NAME,
-					'original_name' => $originalName,
-					'stored_name' => (string) ($video['storedName'] ?? ''),
-					'extension' => (string) ($video['extension'] ?? ''),
-					'mime_type' => (string) ($video['mimeType'] ?? ''),
-					'size_bytes' => (int) ($video['sizeBytes'] ?? 0),
-					'duration_seconds' => $video['durationSeconds'] ?? null,
-					'checksum_sha256' => (string) ($video['checksumSha256'] ?? ''),
+					'original_name' => $file->originalName,
+					'stored_name' => $file->storedName,
+					'extension' => $file->extension,
+					'mime_type' => $file->mimeType,
+					'size_bytes' => $file->sizeBytes,
+					'duration_seconds' => $file->durationSeconds,
+					'checksum_sha256' => $file->checksumSha256,
 				],
 			]);
 		} catch (\Throwable $e) {
@@ -534,26 +513,47 @@ class BabysitterVideosControl extends Control
 		return $this->directoryProvider->getRootDir() . '/' . $this->storageDirProvider->getPrivateVideos() . '/' . self::DIR . '/' . $this->babysitterId;
 	}
 
+	private function getVideoPath(BabysitterVideoRow $video): string
+	{
+		return $this->getVideoDir() . '/' . basename($video->file->storedName);
+	}
+
 	/**
-	 * @param array<string, mixed> $video
+	 * @param list<BabysitterVideoRow> $videos
+	 * @param callable(BabysitterVideoRow): string $describe
+	 * @return array<int, string> ID of the video => what the table shows for it
 	 */
-	private function getVideoPath(array $video): string
+	private function mapVideos(array $videos, callable $describe): array
 	{
-		return $this->getVideoDir() . '/' . basename((string) $video['storedName']);
+		$labels = [];
+		foreach ($videos as $video) {
+			$labels[$video->id] = $describe($video);
+		}
+
+		return $labels;
 	}
 
-	private function formatBytes(int $bytes): string
+	private function formatBytes(int $bytes, int $decimals = 0): string
 	{
-		return $bytes >= 1_048_576
-			? number_format($bytes / 1_048_576, 0, ',', ' ') . ' MB'
-			: number_format($bytes / 1024, 0, ',', ' ') . ' kB';
+		return match (true) {
+			$bytes >= 1_073_741_824 => number_format($bytes / 1_073_741_824, $decimals, ',', ' ') . ' GB',
+			$bytes >= 1_048_576 => number_format($bytes / 1_048_576, $decimals, ',', ' ') . ' MB',
+			$bytes >= 1024 => number_format($bytes / 1024, $decimals, ',', ' ') . ' kB',
+			default => $bytes . ' B',
+		};
 	}
 
-	private function formatDuration(int $seconds): string
+	private function formatDuration(?int $seconds): string
 	{
-		$minutes = intdiv($seconds, 60);
-		$remainingSeconds = $seconds % 60;
+		if ($seconds === null || $seconds <= 0) {
+			return '-';
+		}
 
-		return sprintf('%d:%02d', $minutes, $remainingSeconds);
+		$hours = intdiv($seconds, 3600);
+		$minutes = intdiv($seconds % 3600, 60);
+
+		return $hours > 0
+			? sprintf('%d:%02d:%02d', $hours, $minutes, $seconds % 60)
+			: sprintf('%d:%02d', $minutes, $seconds % 60);
 	}
 }

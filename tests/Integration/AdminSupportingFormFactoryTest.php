@@ -3,9 +3,12 @@
 namespace Tests\Integration;
 
 use App\Model\DTO\Agency\AgencyDetail;
+use App\Model\DTO\Country\CountryDetail;
 use App\Model\DTO\MissingRegistry\MissingRegistryInput;
 use App\Model\DTO\MissingRegistry\MissingRegistryRecord;
 use App\Model\DTO\Partner\PartnerDetail;
+use App\Model\DTO\Proposal\ProposalDetail;
+use App\Model\DTO\Todo\TodoDetail;
 use App\Model\Enum\MissingRegistry\MissingType;
 use App\Model\Enum\UserRole\UserRole;
 use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserPasswordUpdateForm;
@@ -35,10 +38,10 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 		$this->loginAs(UserRole::ADMIN);
 		$agencyForm = $this->getContainer()
 			->getByType(AgencyUpdateFormFactory::class)
-			->create(new AgencyDetail(...$this->companyFormData(10, 'Agency default')), [1 => 'Slovensko', 2 => 'Rakúsko'], [1 => 'Aktívny']);
+			->create(new AgencyDetail(...$this->companyFormData(10, 'Agency default')), [1 => 'Slovensko', 2 => 'Nemecko'], [1 => 'Aktívny']);
 		$partnerForm = $this->getContainer()
 			->getByType(PartnerUpdateFormFactory::class)
-			->create(new PartnerDetail(...$this->companyFormData(11, 'Partner default')), [1 => 'Slovensko', 2 => 'Rakúsko'], [1 => 'Aktívny']);
+			->create(new PartnerDetail(...$this->companyFormData(11, 'Partner default')), [1 => 'Slovensko', 2 => 'Nemecko'], [1 => 'Aktívny']);
 
 		self::assertSame('agency-update-form js-autosave-form', $agencyForm->getElementPrototype()->class);
 		self::assertSame('10', $this->controlValue($agencyForm, 'id'));
@@ -63,30 +66,33 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 		]);
 		$todoForm = $this->getContainer()
 			->getByType(TodoUpdateFormFactory::class)
-			->create([
-				'id' => $todoId,
-				'familyId' => 1,
-				'babysitterId' => 2,
-				'todoFromUser' => 3,
-				'todoToUser1' => 4,
-				'todoToUser2' => 0,
-				'todoCreated' => new \DateTimeImmutable('2026-06-01'),
-				'todoDeadline' => new \DateTimeImmutable('2026-06-10'),
-				'status' => 2,
-				'title' => 'Todo default',
-				'description' => 'Description default',
-				'answer' => 'Answer default',
-			], [0 => '---', 1 => 'Family'], [0 => '---', 2 => 'Babysitter'], [0 => '---', 3 => 'From', 4 => 'To'], [2 => 'Status']);
+			->create(new TodoDetail(
+				id: $todoId,
+				familyId: 1,
+				familyName: 'Family',
+				babysitterId: 2,
+				babysitterName: 'Babysitter',
+				fromUserId: 3,
+				toUser1Id: 4,
+				toUser2Id: 0,
+				dateCreated: new \DateTimeImmutable('2026-06-01'),
+				deadline: new \DateTimeImmutable('2026-06-10'),
+				title: 'Todo default',
+				description: 'Description default',
+				answer: 'Answer default',
+				statusId: 2,
+			), [0 => '---', 1 => 'Family'], [0 => '---', 2 => 'Babysitter'], [0 => '---', 3 => 'From', 4 => 'To'], [2 => 'Status']);
 		$proposalForm = $this->getContainer()
 			->getByType(ProposalUpdateFormFactory::class)
-			->create([
-				'id' => 20,
-				'status' => 1,
-				'babysitterId' => 2,
-				'dateStartingWork' => new \DateTimeImmutable('2026-07-01'),
-				'dateProposalSended' => new \DateTimeImmutable('2026-07-15'),
-				'notice' => 'Proposal default',
-			], [1 => 'Nový'], [2 => 'Anna']);
+			->create(new ProposalDetail(
+				id: 20,
+				familyId: 0,
+				babysitterId: 2,
+				statusId: 1,
+				dateSent: new \DateTimeImmutable('2026-07-15'),
+				dateStart: new \DateTimeImmutable('2026-07-01'),
+				notice: 'Proposal default',
+			), [1 => 'Nový'], [2 => 'Anna']);
 		$missingPayload = null;
 		$missingForm = $this->getContainer()
 			->getByType(MissingRegistryFormFactory::class)
@@ -102,11 +108,7 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 			});
 		$countryForm = $this->getContainer()
 			->getByType(CountryUpdateFormFactory::class)
-			->create([
-				'id' => 40,
-				'name' => 'Country default',
-				'german' => 'German default',
-			]);
+			->create(new CountryDetail(40, 'Country default', 'German default', ''));
 
 		self::assertSame('Todo default', $this->controlValue($todoForm, 'title'));
 		self::assertSame('01.07.2026', $this->controlValue($proposalForm, 'dateStartingWork'));
@@ -201,20 +203,7 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 		$this->assertForbidden(function (): void {
 			$this->getContainer()
 				->getByType(TodoUpdateFormFactory::class)
-				->create([
-					'id' => 62,
-					'familyId' => 0,
-					'babysitterId' => 0,
-					'todoFromUser' => 0,
-					'todoToUser1' => 0,
-					'todoToUser2' => 0,
-					'todoCreated' => null,
-					'todoDeadline' => null,
-					'status' => 0,
-					'title' => '',
-					'description' => '',
-					'answer' => '',
-				], [0 => '---'], [0 => '---'], [0 => '---'], [0 => '---']);
+				->create(new TodoDetail(62, 0, '', 0, '', 0, 0, 0, null, null, '', '', '', 0), [0 => '---'], [0 => '---'], [0 => '---'], [0 => '---']);
 		});
 
 		// Agencies and partners start at DEALER.
@@ -237,7 +226,7 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 		$this->assertForbidden(function (): void {
 			$this->getContainer()
 				->getByType(CountryUpdateFormFactory::class)
-				->create(['id' => 63, 'name' => 'Denied country', 'german' => 'Denied']);
+				->create(new CountryDetail(63, 'Denied country', 'Denied', ''));
 		});
 		$this->assertForbidden(function (): void {
 			$this->getContainer()

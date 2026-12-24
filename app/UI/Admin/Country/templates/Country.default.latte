@@ -1,7 +1,7 @@
 {block pageTitle}Správa krajín{/block}
 
 {block content}
-{varType list<array{id:int,name:string,german:string,image:string,active:int}> $countries}
+{varType App\Model\DTO\Country\CountryDetail[] $countries}
 
 	{if $user->isAllowed('country')}
 		{form createCountryForm}
@@ -26,12 +26,12 @@
 			<tbody>
 				<tr n:foreach="$countries as $i => $country">
 					<td class="text-center">{$i + 1}.</td>
-					<td>{$country['name']}</td>
+					<td>{$country->name}</td>
 					<td class="text-center">
-						<img n:if="$country['image'] !== ''" src="{$basePath}/img/country/{$country['image']}" alt="" style="height:24px; width:auto;" class="rectangle">
+						<img n:if="$country->image !== ''" src="{$basePath}/img/country/{$country->image}" alt="" style="height:24px; width:auto;" class="rectangle">
 					</td>
 					<td>
-						<a n:if="$user->isAllowed('country')" href="{plink :Admin:Country:update, id: $country['id']}" class="btn btn-success btn-sm">Upraviť</a>
+						<a n:if="$user->isAllowed('country')" href="{plink :Admin:Country:update, id: $country->id}" class="btn btn-success btn-sm">Upraviť</a>
 					</td>
 				</tr>
 			</tbody>

@@ -52,6 +52,16 @@ class DateService
 		}
 	}
 
+	/**
+	 * Age in whole years today.
+	 *
+	 * @return int|null null = the date of birth is not known
+	 */
+	public function computeAge(?DateTimeImmutable $birthday): ?int
+	{
+		return $birthday?->diff(new DateTimeImmutable('today'))->y;
+	}
+
 	public function tryCreateFromDb(?string $value): ?DateTimeImmutable
 	{
 		if ($value === null) {

@@ -16,8 +16,7 @@ CRM application rebuilt from old web. Requires login before access to Admin.
   - app/UI/Admin/Control - shared controls
   - app/UI/Admin/Form - shared forms
   - app/Model/Table - database column mapping (TableMap classes)
-  - app/Model/Entity - entity classes
-  - app/Model/Factory - entity factories
+  - app/Model/DTO - what repositories and queries return (there is no entity layer)
   - config/development/ and config/production/ - environment-specific configs (database.neon, setup.neon)
 
 **Why:** Understanding the project layout speeds up future work.

@@ -26,9 +26,4 @@ class PartnerDocumentsControl extends DocumentsControl
 	{
 		return 'partner-document-form';
 	}
-
-	protected function getTemplateFile(): string
-	{
-		return __DIR__ . '/templates/PartnerDocumentsControl.latte';
-	}
 }

@@ -39,15 +39,15 @@ final class CompanyRenderSmokeTest extends DatabaseTestCase
 	private const string Green = '#198754';
 	private const string Red = '#dc3545';
 
-	private int $germanyId;
+	private int $austriaId;
 
 	protected function setUp(): void
 	{
 		parent::setUp();
 
-		$this->germanyId = TestDatabase::createCountry([
-			CountryTableMap::COL_NAME => 'Nemecko',
-			CountryTableMap::COL_IMAGE => 'de.svg',
+		$this->austriaId = TestDatabase::createCountry([
+			CountryTableMap::COL_NAME => 'Rakúsko',
+			CountryTableMap::COL_IMAGE => 'at.svg',
 		]);
 		foreach ([
 			StatusPartnerTableMap::TABLE_NAME => 'Bývalý',
@@ -82,14 +82,14 @@ final class CompanyRenderSmokeTest extends DatabaseTestCase
 		$bareId = $this->createCompany($module, [PartnerTableMap::COL_NAME => 'Bez kontaktu', PartnerTableMap::COL_STATUS => 0]);
 		$plainId = $this->createCompany($module, [
 			PartnerTableMap::COL_NAME => 'Zeta & syn',
-			PartnerTableMap::COL_STATE => $this->germanyId,
+			PartnerTableMap::COL_STATE => $this->austriaId,
 			PartnerTableMap::COL_WEB => 'zeta.example.test',
 			PartnerTableMap::COL_PHONE => '+421 900 111 222',
 			PartnerTableMap::COL_EMAIL => 'info@zeta.example.test',
 		]);
 		$namedId = $this->createCompany($module, [
 			PartnerTableMap::COL_NAME => 'Alfa',
-			PartnerTableMap::COL_STATE => $this->germanyId,
+			PartnerTableMap::COL_STATE => $this->austriaId,
 			PartnerTableMap::COL_WEB => 'https://alfa.example.test/?a=1&b=2',
 			PartnerTableMap::COL_EMAIL => 'Jana & Eva <jana@alfa.example.test>',
 			PartnerTableMap::COL_STATUS => self::Second,
@@ -98,13 +98,13 @@ final class CompanyRenderSmokeTest extends DatabaseTestCase
 
 		$bare = ['Bez kontaktu', $this->detailLink($module, $bareId), 'empty.jpg', null, null, '', null, null, '', null];
 		$plain = [
-			'Zeta & syn', $this->detailLink($module, $plainId), 'de.svg',
+			'Zeta & syn', $this->detailLink($module, $plainId), 'at.svg',
 			'zeta.example.test', 'http://zeta.example.test', '+421 900 111 222',
 			'info@zeta.example.test', 'mailto:info@zeta.example.test', 'Aktívny', self::Green,
 		];
 		// The address in angle brackets stays in the link only.
 		$named = [
-			'Alfa', $this->detailLink($module, $namedId), 'de.svg',
+			'Alfa', $this->detailLink($module, $namedId), 'at.svg',
 			'https://alfa.example.test/?a=1&b=2', 'https://alfa.example.test/?a=1&b=2', '',
 			'Jana & Eva', 'mailto:Jana & Eva <jana@alfa.example.test>', 'Bývalý', self::Red,
 		];
@@ -112,8 +112,8 @@ final class CompanyRenderSmokeTest extends DatabaseTestCase
 		self::assertSame([$named, $plain, $bare], $this->readCompanies($module));
 		self::assertSame([$plain], $this->readCompanies($module, ['status' => 1]));
 		// A chosen country sorts the list by name.
-		self::assertSame([$named, $plain], $this->readCompanies($module, ['country' => $this->germanyId]));
-		self::assertSame([$plain], $this->readCompanies($module, ['country' => $this->germanyId, 'status' => 1]));
+		self::assertSame([$named, $plain], $this->readCompanies($module, ['country' => $this->austriaId]));
+		self::assertSame([$plain], $this->readCompanies($module, ['country' => $this->austriaId, 'status' => 1]));
 	}
 
 	#[DataProvider('modules')]
@@ -144,7 +144,7 @@ final class CompanyRenderSmokeTest extends DatabaseTestCase
 			PartnerTableMap::COL_STREET_NUMBER => '12/A',
 			PartnerTableMap::COL_PSC => '81101',
 			PartnerTableMap::COL_CITY => 'Bratislava',
-			PartnerTableMap::COL_STATE => $this->germanyId,
+			PartnerTableMap::COL_STATE => $this->austriaId,
 			PartnerTableMap::COL_DATE_START => '2026-02-20',
 			PartnerTableMap::COL_PERSON_SURNAME => 'Kontaktná',
 			PartnerTableMap::COL_PERSON_NAME => 'Klára',
@@ -172,7 +172,7 @@ final class CompanyRenderSmokeTest extends DatabaseTestCase
 			'web' => 'firma.example.test',
 			'phone' => '+421 900 333 444',
 			'email' => 'Firma <firma@example.test>',
-			'state' => (string) $this->germanyId,
+			'state' => (string) $this->austriaId,
 			'status' => '2',
 			'notice' => 'Poznámka k firme',
 		], $this->readForm($module, $id));
@@ -196,7 +196,7 @@ final class CompanyRenderSmokeTest extends DatabaseTestCase
 			FamilyTableMap::COL_NAME => 'Anna',
 			FamilyTableMap::COL_SURNAME => 'Zemanova',
 			FamilyTableMap::COL_PARTNER_ID => $partnerId,
-			FamilyTableMap::COL_STATE => $this->germanyId,
+			FamilyTableMap::COL_STATE => $this->austriaId,
 			FamilyTableMap::COL_STATUS => self::Second,
 		]);
 		TestDatabase::createFamily([FamilyTableMap::COL_PARTNER_ID => $partnerId, FamilyTableMap::COL_DELETED => 1]);
@@ -205,7 +205,7 @@ final class CompanyRenderSmokeTest extends DatabaseTestCase
 		$document = $this->renderDetail(self::Partner, $partnerId);
 
 		self::assertSame([
-			['Zemanova Anna', $this->detailLink('family', $annaId), 'de.svg', 'Pauza', self::Red, 'Upraviť'],
+			['Zemanova Anna', $this->detailLink('family', $annaId), 'at.svg', 'Pauza', self::Red, 'Upraviť'],
 			['Adamova Zora', $this->detailLink('family', $zoraId), 'empty.jpg', 'Aktívna', self::Green, 'Upraviť'],
 		], $this->readPeople($document, 'Zoznam rodín'));
 		// The status of a family is a link too.
@@ -222,7 +222,7 @@ final class CompanyRenderSmokeTest extends DatabaseTestCase
 		$annaId = TestDatabase::createFamily([
 			FamilyTableMap::COL_NAME => 'Anna',
 			FamilyTableMap::COL_SURNAME => 'Zemanova',
-			FamilyTableMap::COL_STATE => $this->germanyId,
+			FamilyTableMap::COL_STATE => $this->austriaId,
 			FamilyTableMap::COL_STATUS => self::Second,
 		]);
 		foreach ([$annaId, $zoraId, $zoraId] as $familyId) {
@@ -237,7 +237,7 @@ final class CompanyRenderSmokeTest extends DatabaseTestCase
 			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-002',
 			OpatrovatelkaTableMap::COL_NAME => 'Beata',
 			OpatrovatelkaTableMap::COL_SURNAME => 'Zelena',
-			OpatrovatelkaTableMap::COL_COUNTRY => $this->germanyId,
+			OpatrovatelkaTableMap::COL_COUNTRY => $this->austriaId,
 			OpatrovatelkaTableMap::COL_STATUS => self::Second,
 			OpatrovatelkaTableMap::COL_AGENCY_ID => $agencyId,
 		]);
@@ -246,10 +246,10 @@ final class CompanyRenderSmokeTest extends DatabaseTestCase
 
 		self::assertSame([
 			['Adamova Zora', $this->detailLink('family', $zoraId), 'empty.jpg', 'Aktívna', self::Green, 'Upraviť'],
-			['Zemanova Anna', $this->detailLink('family', $annaId), 'de.svg', 'Pauza', self::Red, 'Upraviť'],
+			['Zemanova Anna', $this->detailLink('family', $annaId), 'at.svg', 'Pauza', self::Red, 'Upraviť'],
 		], $this->readPeople($document, 'Zoznam rodín'));
 		self::assertSame([
-			['Zelena Beata', $this->detailLink('babysitter', $beataId), 'de.svg', 'Výpoveď', self::Red, 'Detail'],
+			['Zelena Beata', $this->detailLink('babysitter', $beataId), 'at.svg', 'Výpoveď', self::Red, 'Detail'],
 			['Adamska Edita', $this->detailLink('babysitter', $editaId), 'empty.jpg', 'Aktívna', self::Green, 'Detail'],
 		], $this->readPeople($document, 'Zoznam opatrovateliek'));
 	}

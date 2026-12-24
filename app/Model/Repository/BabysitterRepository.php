@@ -4,16 +4,28 @@ namespace App\Model\Repository;
 
 use App\Model\DTO\Babysitter\BabysitterDetail;
 use App\Model\Enum\Babysitter\PersonType;
+use App\Model\Service\ClientNumber\ClientNumberGenerator;
 use App\Model\Table\BabysitterDiseaseTableMap;
 use App\Model\Table\BabysitterPositionPreferenceTableMap;
 use App\Model\Table\BabysitterQualificationTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
-use App\Model\Table\TurnusTableMap;
+use App\Model\Utils\Date\DateService;
+use Nette\Database\Explorer;
 use Nette\Database\Table\ActiveRow;
 use Nette\Database\Table\Selection;
 
 class BabysitterRepository extends BaseRepository
 {
+	private const string CLIENT_NUMBER_MODULE = 'OP';
+
+	public function __construct(
+		Explorer $database,
+		DateService $dateService,
+		private readonly ClientNumberGenerator $clientNumberGenerator,
+	) {
+		parent::__construct($database, $dateService);
+	}
+
 	protected function getTableName(): string
 	{
 		return OpatrovatelkaTableMap::TABLE_NAME;
@@ -60,19 +72,13 @@ class BabysitterRepository extends BaseRepository
 			return;
 		}
 
-		$prefix = 'OP' . date('y');
-		$index = 1;
-		do {
-			$clientNumber = $prefix . str_pad((string) $index, 3, '0', STR_PAD_LEFT);
-			$exists = $this->findAll()
-				->where(OpatrovatelkaTableMap::COL_CLIENT_NUMBER, $clientNumber)
-				->fetch() !== null;
-			$index++;
-		} while ($exists);
-
-		$this->update($id, [
-			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => $clientNumber,
-		]);
+		$this->clientNumberGenerator->assign(
+			self::CLIENT_NUMBER_MODULE,
+			fn (string $prefix): array => $this->findAll()
+				->where(OpatrovatelkaTableMap::COL_CLIENT_NUMBER . ' LIKE ?', $prefix . '%')
+				->fetchPairs(null, OpatrovatelkaTableMap::COL_CLIENT_NUMBER),
+			fn (string $number): int => $this->update($id, [OpatrovatelkaTableMap::COL_CLIENT_NUMBER => $number]),
+		);
 	}
 
 	public function countActiveWorkers(): int
@@ -187,27 +193,6 @@ class BabysitterRepository extends BaseRepository
 		$this->update($id, [
 			OpatrovatelkaTableMap::COL_IMAGE => $image,
 		]);
-	}
-
-	public function createTurnusForBabysitter(int $babysitterId, int $userId): int
-	{
-		$babysitter = $this->getItem($babysitterId);
-		if ($babysitter === null) {
-			throw new \RuntimeException('Babysitter row was not found.');
-		}
-
-		$row = $this->database->table(TurnusTableMap::TABLE_NAME)->insert([
-			TurnusTableMap::COL_BABYSITTER_ID => $babysitterId,
-			TurnusTableMap::COL_AGENCY_ID => (int) ($babysitter->{OpatrovatelkaTableMap::COL_AGENCY_ID} ?? 0),
-			TurnusTableMap::COL_DATE_CREATED => date('Y-m-d'),
-			TurnusTableMap::COL_USER_CREATED => $userId,
-		]);
-
-		if (!$row instanceof \Nette\Database\Table\ActiveRow) {
-			throw new \RuntimeException('Turnus row was not created.');
-		}
-
-		return (int) $row->{TurnusTableMap::COL_ID};
 	}
 
 	/**

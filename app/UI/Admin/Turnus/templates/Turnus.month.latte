@@ -1,10 +1,12 @@
+{import '../../templates/components/countryFlag.latte'}
+
 {block pageTitle}Mesačný prehľad turnusov{/block}
 
 {block content}
 	{varType int $year}
 	{varType int $month}
 	{varType string $monthName}
-	{varType array $turnuses}
+	{varType App\Model\DTO\Turnus\MonthlyTurnusRow[] $turnuses}
 
 	<div class="mb-3 fw-bold">
 		Dátum: {$monthName} {$year}
@@ -34,26 +36,29 @@
 					<tbody>
 						<tr n:foreach="$turnuses as $turnus">
 							<td class="tcenter">
-								<a href="{link default, status: $turnus['statusId']}">
-									{if $turnus['status'] !== ''}
-										<span class="badge" n:attr="style: $turnus['statusColor'] !== '' ? 'background-color:' . $turnus['statusColor']">{$turnus['status']}</span>
+								<a href="{link default, status: $turnus->statusId}">
+									{if $turnus->statusLabel !== ''}
+										<span class="badge" style={['background-color' => $turnus->statusColor]}>{$turnus->statusLabel}</span>
 									{/if}
 								</a>
 							</td>
-							<td class="tcenter">{$turnus['dateFrom']|date:'j.n.Y'}</td>
-							<td class="tcenter">{$turnus['dateTo']|date:'j.n.Y'}</td>
-							<td class="tcenter">
-								<a n:tag-if="!$turnus['isFamilyDeleted']" href="{plink :Admin:Family:update, id: $turnus['familyId']}" class="filterLink">{$turnus['familyName']}</a>
+							<td class="tcenter">{$turnus->dateFrom|date:'j.n.Y'}</td>
+							<td class="tcenter">{$turnus->dateTo|date:'j.n.Y'}</td>
+							<td class="ps-4">
+								<a n:tag-if="!$turnus->isFamilyDeleted" href="{plink :Admin:Family:update, id: $turnus->familyId}" class="filterLink">
+									{include countryFlag, $turnus->countryImage}
+									{$turnus->familyName}
+								</a>
 							</td>
 							<td class="tcenter">
-								<a href="{plink :Admin:Babysitter:update, id: $turnus['babysitterId']}" class="filterLink">{$turnus['babysitterName']}</a>
+								<a href="{plink :Admin:Babysitter:update, id: $turnus->babysitterId}" class="filterLink">{$turnus->babysitterName}</a>
 							</td>
-							<td class="tcenter">{$turnus['fee']} €</td>
-							<td class="tcenter">{$turnus['travelCostsArrival']} €</td>
-							<td class="tcenter">{$turnus['travelCostsDeparture']} €</td>
-							<td class="tcenter">{$turnus['holiday']} €</td>
+							<td class="tcenter">{$turnus->fee} €</td>
+							<td class="tcenter">{$turnus->travelCostsArrival} €</td>
+							<td class="tcenter">{$turnus->travelCostsDeparture} €</td>
+							<td class="tcenter">{$turnus->holiday} €</td>
 							<td class="tcenter">
-								<a href="{plink :Admin:Turnus:update, id: $turnus['id']}" class="btn btn-success btn-sm" style="margin:0 20px 0 10px;">Upraviť</a>
+								<a href="{plink :Admin:Turnus:update, id: $turnus->id}" class="btn btn-success btn-sm" style="margin:0 20px 0 10px;">Upraviť</a>
 							</td>
 						</tr>
 					</tbody>

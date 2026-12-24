@@ -43,7 +43,7 @@
 					<td class="tcenter"><a href="{plink $listLink, country: $row->countryId}">{include countryImage, $row->countryImage}</a></td>
 					<td class="tcenter"><a href="mailto:{$row->personEmail}" class="filterLink">{$row->personEmail}</a></td>
 					<td class="tcenter"><a href="{plink $listLink, partner: $row->partnerId}" class="filterLink">{$row->partnerName|truncate:20,''}</a></td>
-					<td class="tcenter"><a href="{plink $listLink, user: $row->userId}" class="filterLink">{include badge, $row->userAcronym, $row->userColor}</a></td>
+					<td class="tcenter"><a href="{plink $listLink, user: $row->userId}" class="filterLink">{include badge, $row->userAcronym, ($row->userColor|colorOrEmpty)}</a></td>
 					<td class="tcenter"><a href="{plink $listLink, status: $row->statusId}" class="filterLink">{include badge, $row->statusLabel, $row->statusColor}</a></td>
 					<td class="tcenter"><a href="{plink :Admin:Family:update, id: $row->id}" class="btn btn-success btn-sm">Upraviť</a></td>
 				</tr>

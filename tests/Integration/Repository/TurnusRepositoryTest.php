@@ -2,11 +2,13 @@
 
 namespace Tests\Integration\Repository;
 
+use App\Model\DTO\Turnus\TurnusDetail;
+use App\Model\Enum\Babysitter\PersonType;
+use App\Model\Repository\BabysitterRepository;
+use App\Model\Repository\FamilyRepository;
 use App\Model\Repository\TurnusRepository;
-use App\Model\Table\AgencyTableMap;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
-use App\Model\Table\PartnerTableMap;
 use App\Model\Table\TurnusTableMap;
 use App\Model\Table\UserTableMap;
 use Tests\Support\Database\TestDatabase;
@@ -34,7 +36,47 @@ final class TurnusRepositoryTest extends DatabaseTestCase
 		self::assertSame(0, (int) $row->{TurnusTableMap::COL_DELETED});
 	}
 
-	public function testFindUpdateRowReturnsStoredTurnusFields(): void
+	public function testCreateForFamilyTakesOverItsPartnerAndManager(): void
+	{
+		$creatorId = TestDatabase::createUser([UserTableMap::COL_EMAIL => 'turnus.creator@example.test']);
+		$managerId = TestDatabase::createUser([UserTableMap::COL_EMAIL => 'turnus.manager@example.test']);
+		$partnerId = TestDatabase::createPartner();
+		$familyId = TestDatabase::createFamily([
+			FamilyTableMap::COL_PARTNER_ID => $partnerId,
+			FamilyTableMap::COL_USER_ID => $managerId,
+		]);
+		$family = $this->getContainer()->getByType(FamilyRepository::class)->find($familyId);
+		self::assertNotNull($family);
+
+		$this->assertCreated([
+			TurnusTableMap::COL_FAMILY_ID => $familyId,
+			TurnusTableMap::COL_PARTNER_ID => $partnerId,
+			TurnusTableMap::COL_USER_ID => $managerId,
+			TurnusTableMap::COL_USER_CREATED => $creatorId,
+			TurnusTableMap::COL_BABYSITTER_ID => 0,
+			TurnusTableMap::COL_AGENCY_ID => 0,
+		], $this->repository()->createForFamily($family, $creatorId));
+	}
+
+	public function testCreateForBabysitterTakesOverTheAgency(): void
+	{
+		$creatorId = TestDatabase::createUser([UserTableMap::COL_EMAIL => 'turnus.creator@example.test']);
+		$agencyId = TestDatabase::createAgency();
+		$babysitterId = TestDatabase::createBabysitter([OpatrovatelkaTableMap::COL_AGENCY_ID => $agencyId]);
+		$babysitter = $this->getContainer()->getByType(BabysitterRepository::class)->find($babysitterId);
+		self::assertNotNull($babysitter);
+
+		$this->assertCreated([
+			TurnusTableMap::COL_BABYSITTER_ID => $babysitterId,
+			TurnusTableMap::COL_AGENCY_ID => $agencyId,
+			TurnusTableMap::COL_USER_CREATED => $creatorId,
+			TurnusTableMap::COL_USER_ID => 0,
+			TurnusTableMap::COL_FAMILY_ID => 0,
+			TurnusTableMap::COL_PARTNER_ID => 0,
+		], $this->repository()->createForBabysitter($babysitter, $creatorId));
+	}
+
+	public function testFindReturnsTheStoredFields(): void
 	{
 		$userId = TestDatabase::createUser([
 			UserTableMap::COL_EMAIL => 'agent4.turnus.update@example.test',
@@ -55,6 +97,7 @@ final class TurnusRepositoryTest extends DatabaseTestCase
 			TurnusTableMap::COL_DATE_FROM => '2026-06-15',
 			TurnusTableMap::COL_DATE_TO => '2026-07-15',
 			TurnusTableMap::COL_USER_ID => $userId,
+			TurnusTableMap::COL_USER_CREATED => $userId,
 			TurnusTableMap::COL_AGENCY_ID => $agencyId,
 			TurnusTableMap::COL_PARTNER_ID => $partnerId,
 			TurnusTableMap::COL_PREINVOICE_NUMBER => 'PRE-AG4',
@@ -65,146 +108,46 @@ final class TurnusRepositoryTest extends DatabaseTestCase
 			TurnusTableMap::COL_COMPLAINT => 'Complaint text',
 		]);
 
-		$row = $this->repository()->findUpdateRow($turnusId);
+		$turnus = $this->repository()->find($turnusId);
 
-		self::assertNotNull($row);
-		self::assertSame(1, $row['status']);
-		self::assertSame($familyId, $row['familyId']);
-		self::assertSame($babysitterId, $row['babysitterId']);
-		self::assertSame('2026-06-15', $row['dateFrom']->format('Y-m-d'));
-		self::assertSame('2026-07-15', $row['dateTo']->format('Y-m-d'));
-		self::assertSame($userId, $row['userId']);
-		self::assertSame($agencyId, $row['agencyId']);
-		self::assertSame($partnerId, $row['partnerId']);
-		self::assertSame('PRE-AG4', $row['preinvoiceNumber']);
-		self::assertSame('INV-AG4', $row['invoiceNumber']);
-		self::assertSame(1000.5, (float) $row['fee']);
-		self::assertSame(123.45, (float) $row['remainingPayment']);
-		self::assertSame('Turnus notice', $row['notice']);
-		self::assertSame('Complaint text', $row['complaint']);
+		self::assertNotNull($turnus);
+		self::assertSame(1, $turnus->statusId);
+		self::assertSame($familyId, $turnus->familyId);
+		self::assertSame($babysitterId, $turnus->babysitterId);
+		self::assertSame('2026-06-15', $turnus->dateFrom?->format('Y-m-d'));
+		self::assertSame('2026-07-15', $turnus->dateTo?->format('Y-m-d'));
+		self::assertSame($userId, $turnus->userId);
+		self::assertSame('Test User', $turnus->createdByName);
+		self::assertSame($agencyId, $turnus->agencyId);
+		self::assertSame($partnerId, $turnus->partnerId);
+		self::assertSame('PRE-AG4', $turnus->preinvoiceNumber);
+		self::assertSame('INV-AG4', $turnus->invoiceNumber);
+		self::assertSame('1000.5', $turnus->fee);
+		self::assertSame('123.45', $turnus->remainingPayment);
+		self::assertSame('Turnus notice', $turnus->notice);
+		self::assertSame('Complaint text', $turnus->complaint);
 	}
 
-	public function testFindTurnusRowsAppliesFiltersAndSelectOptionMethods(): void
+	public function testFindSaysForWhomTheTurnusIsAndSkipsADeletedOne(): void
 	{
-		$repository = $this->repository();
-		$userId = TestDatabase::createUser([
-			UserTableMap::COL_NAME => 'Agent',
-			UserTableMap::COL_SECOND_NAME => 'Four',
-			UserTableMap::COL_ACRONYM => 'A4',
-			UserTableMap::COL_EMAIL => 'agent4.turnus.filter@example.test',
-			UserTableMap::COL_PERMISSION => 5,
-			UserTableMap::COL_COLOR => '#456789',
-		]);
-		$agencyId = TestDatabase::createAgency([
-			AgencyTableMap::COL_NAME => 'Filter turnus agency',
-		]);
-		$familyId = TestDatabase::createFamily([
-			FamilyTableMap::COL_CLIENT_NUMBER => 'F-AG4-TR1',
-			FamilyTableMap::COL_NAME => 'Maria',
-			FamilyTableMap::COL_SURNAME => 'Turnusova',
-			FamilyTableMap::COL_STATE => 2,
-		]);
-		$babysitterId = TestDatabase::createBabysitter([
-			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-AG4-TR1',
-			OpatrovatelkaTableMap::COL_NAME => 'Anna',
-			OpatrovatelkaTableMap::COL_SURNAME => 'Care',
-		]);
-		$matchingId = TestDatabase::createTurnus([
-			TurnusTableMap::COL_FAMILY_ID => $familyId,
+		$find = fn (int $babysitterId, int $deleted = 0): ?TurnusDetail => $this->repository()->find(TestDatabase::createTurnus([
 			TurnusTableMap::COL_BABYSITTER_ID => $babysitterId,
-			TurnusTableMap::COL_AGENCY_ID => $agencyId,
-			TurnusTableMap::COL_USER_ID => $userId,
-			TurnusTableMap::COL_STATUS => 1,
-			TurnusTableMap::COL_STATUS_A1 => 1,
-			TurnusTableMap::COL_INVOICE_STATUS => 1,
-			TurnusTableMap::COL_DATE_FROM => '2026-06-01',
-			TurnusTableMap::COL_DATE_TO => '2026-06-30',
-		]);
-		TestDatabase::createTurnus([
-			TurnusTableMap::COL_FAMILY_ID => $familyId,
-			TurnusTableMap::COL_BABYSITTER_ID => $babysitterId,
-			TurnusTableMap::COL_AGENCY_ID => $agencyId,
-			TurnusTableMap::COL_STATUS => 30,
-		]);
-		TestDatabase::createTurnus([
-			TurnusTableMap::COL_FAMILY_ID => $familyId,
-			TurnusTableMap::COL_BABYSITTER_ID => $babysitterId,
-			TurnusTableMap::COL_AGENCY_ID => $agencyId,
-			TurnusTableMap::COL_STATUS => 1,
-			TurnusTableMap::COL_DELETED => 1,
-		]);
+			TurnusTableMap::COL_DELETED => $deleted,
+		]));
+		$create = static fn (int $type): int => TestDatabase::createBabysitter([OpatrovatelkaTableMap::COL_TYPE => $type]);
 
-		$pageCount = 0;
-		$totalCount = 0;
-		$rows = $repository->findTurnusRows(1, 10, 0, 1, 2, $agencyId, 0, $pageCount, $totalCount);
-
-		self::assertSame(1, $pageCount);
-		self::assertSame(1, $totalCount);
-		self::assertCount(1, $rows);
-		self::assertSame($matchingId, $rows[0]['id']);
-		self::assertSame('Maria Turnusova', $rows[0]['familyName']);
-		self::assertSame('Anna Care', $rows[0]['babysitterName']);
-		self::assertSame('Filter turnus agency', $rows[0]['agencyName']);
-		self::assertSame('A4', $rows[0]['userAcronym']);
-		self::assertSame('Aktívny', $rows[0]['status']);
-		self::assertTrue($rows[0]['isInvoiceUnpaid']);
-	}
-
-	public function testFindForMonthReturnsOnlyAustriaTurnusOverlappingMonth(): void
-	{
-		$repository = $this->repository();
-		$familyId = TestDatabase::createFamily([
-			FamilyTableMap::COL_CLIENT_NUMBER => 'F-AG4-MONTH',
-			FamilyTableMap::COL_NAME => 'Maria',
-			FamilyTableMap::COL_SURNAME => 'Monthly',
-			FamilyTableMap::COL_STATE => 2,
-		]);
-		$excludedFamilyId = TestDatabase::createFamily([
-			FamilyTableMap::COL_CLIENT_NUMBER => 'F-AG4-SK',
-			FamilyTableMap::COL_NAME => 'Zuzana',
-			FamilyTableMap::COL_SURNAME => 'Outside',
-			FamilyTableMap::COL_STATE => 1,
-		]);
-		$babysitterId = TestDatabase::createBabysitter([
-			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-AG4-MONTH',
-			OpatrovatelkaTableMap::COL_NAME => 'Anna',
-			OpatrovatelkaTableMap::COL_SURNAME => 'Monthly',
-		]);
-		$matchingId = TestDatabase::createTurnus([
-			TurnusTableMap::COL_FAMILY_ID => $familyId,
-			TurnusTableMap::COL_BABYSITTER_ID => $babysitterId,
-			TurnusTableMap::COL_STATUS => 1,
-			TurnusTableMap::COL_DATE_FROM => '2026-05-20',
-			TurnusTableMap::COL_DATE_TO => '2026-06-10',
-			TurnusTableMap::COL_FEE => 1200.0,
-			TurnusTableMap::COL_TRAVEL_COSTS_ARRIVAL => 15.0,
-			TurnusTableMap::COL_TRAVEL_COSTS_DEPARTURE => 20.0,
-			TurnusTableMap::COL_HOLIDAY => 2.0,
-		]);
-		TestDatabase::createTurnus([
-			TurnusTableMap::COL_FAMILY_ID => $familyId,
-			TurnusTableMap::COL_BABYSITTER_ID => $babysitterId,
-			TurnusTableMap::COL_DATE_FROM => '2026-07-01',
-			TurnusTableMap::COL_DATE_TO => '2026-07-31',
-		]);
-		TestDatabase::createTurnus([
-			TurnusTableMap::COL_FAMILY_ID => $excludedFamilyId,
-			TurnusTableMap::COL_BABYSITTER_ID => $babysitterId,
-			TurnusTableMap::COL_DATE_FROM => '2026-06-05',
-			TurnusTableMap::COL_DATE_TO => '2026-06-15',
-		]);
-
-		$rows = $repository->findForMonth(2026, 6);
-
-		self::assertCount(1, $rows);
-		self::assertSame($matchingId, $rows[0]['id']);
-		self::assertSame('Maria Monthly', $rows[0]['familyName']);
-		self::assertSame('Anna Monthly', $rows[0]['babysitterName']);
-		self::assertSame('Aktívny', $rows[0]['status']);
-		self::assertSame('1200', $rows[0]['fee']);
-		self::assertSame('15', $rows[0]['travelCostsArrival']);
-		self::assertSame('20', $rows[0]['travelCostsDeparture']);
-		self::assertSame('2', $rows[0]['holiday']);
+		self::assertSame(PersonType::WORKER, $find($create(2))?->workerType);
+		self::assertTrue($find($create(2))->isForWorker());
+		self::assertSame(PersonType::BABYSITTER, $find($create(1))?->workerType);
+		// A card without a valid type, nobody and a card that no longer exists.
+		foreach ([$create(0), 0, 999_999] as $babysitterId) {
+			$turnus = $find($babysitterId);
+			self::assertNotNull($turnus);
+			self::assertNull($turnus->workerType);
+			self::assertFalse($turnus->isForWorker());
+		}
+		self::assertNull($find($create(1), deleted: 1));
+		self::assertNull($this->repository()->find(999_999));
 	}
 
 	public function testSoftDeleteKeepsTheRow(): void
@@ -245,19 +188,21 @@ final class TurnusRepositoryTest extends DatabaseTestCase
 		self::assertTrue($repository->restore($create(0)));
 	}
 
-	public function testUnpaidInvoicesOnTheHomepageLeaveOutDeletedTurnuses(): void
+	/**
+	 * @param array<string, int> $expected
+	 */
+	private function assertCreated(array $expected, int $turnusId): void
 	{
-		$babysitterId = TestDatabase::createBabysitter();
-		$create = static fn (int $deleted): int => TestDatabase::createTurnus([
-			TurnusTableMap::COL_BABYSITTER_ID => $babysitterId,
-			TurnusTableMap::COL_INVOICE_STATUS => 1,
-			TurnusTableMap::COL_WORKING_STATUS => 2,
-			TurnusTableMap::COL_DELETED => $deleted,
-		]);
-		$id = $create(0);
-		$create(1);
+		$row = $this->getDatabase()->table(TurnusTableMap::TABLE_NAME)->get($turnusId);
+		self::assertNotNull($row);
+		$actual = [];
+		foreach (array_keys($expected) as $column) {
+			$actual[$column] = (int) $row->{$column};
+		}
 
-		self::assertSame([$id], array_column($this->repository()->findUnpaidInvoicesForHomepage(), 'id'));
+		self::assertSame($expected, $actual);
+		self::assertSame(date('Y-m-d'), $row->{TurnusTableMap::COL_DATE_CREATED}->format('Y-m-d'));
+		self::assertSame(0, (int) $row->{TurnusTableMap::COL_DELETED});
 	}
 
 	private function repository(): TurnusRepository

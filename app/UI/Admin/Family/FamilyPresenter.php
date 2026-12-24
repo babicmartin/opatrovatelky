@@ -9,9 +9,11 @@ use App\Model\Enum\Codelist\Codelist;
 use App\Model\Enum\Family\FamilyType;
 use App\Model\Query\Family\FamilyCountQuery;
 use App\Model\Query\Family\FamilyListQuery;
+use App\Model\Query\Proposal\RelatedProposalQuery;
 use App\Model\Query\Turnus\RelatedTurnusQuery;
 use App\Model\Repository\FamilyRepository;
 use App\Model\Repository\OptionRepository;
+use App\Model\Repository\TurnusRepository;
 use App\Model\Repository\UserRepository;
 use App\Model\Repository\FamilyProposalRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
@@ -43,12 +45,14 @@ class FamilyPresenter extends AdminPresenter
 
 	public function __construct(
 		private readonly FamilyRepository $familyRepository,
+		private readonly TurnusRepository $turnusRepository,
 		private readonly FamilyCountQuery $familyCountQuery,
 		private readonly FamilyListQuery $familyListQuery,
 		private readonly RelatedTurnusQuery $relatedTurnusQuery,
 		private readonly OptionRepository $optionRepository,
 		private readonly UserRepository $userRepository,
 		private readonly FamilyProposalRepository $familyProposalRepository,
+		private readonly RelatedProposalQuery $relatedProposalQuery,
 		private readonly FamilyInfoFormFactory $familyInfoFormFactory,
 		private readonly FamilyProjectInfoFormFactory $familyProjectInfoFormFactory,
 		private readonly FamilyAddressFormFactory $familyAddressFormFactory,
@@ -135,7 +139,7 @@ class FamilyPresenter extends AdminPresenter
 			$turnusRows,
 			static fn (RelatedTurnusRow $turnus): bool => $turnus->dateFrom !== null,
 		));
-		$this->template->proposalRows = $this->activeTab === 'proposals' ? $this->familyProposalRepository->findRowsByFamilyId($id) : [];
+		$this->template->proposalRows = $this->activeTab === 'proposals' ? $this->relatedProposalQuery->findForFamily($id) : [];
 	}
 
 	public function handleCreate(): void
@@ -310,7 +314,7 @@ class FamilyPresenter extends AdminPresenter
 			$this->error('Prístup zamietnutý', 403);
 		}
 
-		$id = $this->familyRepository->createTurnusForFamily($this->familyId, (int) $this->getUser()->getId());
+		$id = $this->turnusRepository->createForFamily($this->getFamily(), (int) $this->getUser()->getId());
 		$this->changeAuditLogger->logCreated('turnus.update', TurnusTableMap::TABLE_NAME, $id, 'Turnus', [
 			'created_from' => 'family',
 			'family_id' => $this->familyId,

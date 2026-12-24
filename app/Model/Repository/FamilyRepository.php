@@ -4,13 +4,26 @@ namespace App\Model\Repository;
 
 use App\Model\DTO\Family\FamilyDetail;
 use App\Model\Enum\Family\FamilyType;
+use App\Model\Service\ClientNumber\ClientNumberGenerator;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\TurnusTableMap;
+use App\Model\Utils\Date\DateService;
+use Nette\Database\Explorer;
 use Nette\Database\Table\ActiveRow;
 use Nette\Database\Table\Selection;
 
 class FamilyRepository extends BaseRepository
 {
+	private const string CLIENT_NUMBER_MODULE = 'KN';
+
+	public function __construct(
+		Explorer $database,
+		DateService $dateService,
+		private readonly ClientNumberGenerator $clientNumberGenerator,
+	) {
+		parent::__construct($database, $dateService);
+	}
+
 	protected function getTableName(): string
 	{
 		return FamilyTableMap::TABLE_NAME;
@@ -103,41 +116,13 @@ class FamilyRepository extends BaseRepository
 			return;
 		}
 
-		$prefix = 'KN' . date('y');
-		$index = 1;
-		do {
-			$clientNumber = $prefix . str_pad((string) $index, 3, '0', STR_PAD_LEFT);
-			$exists = $this->findAll()
-				->where(FamilyTableMap::COL_CLIENT_NUMBER, $clientNumber)
-				->fetch() !== null;
-			$index++;
-		} while ($exists);
-
-		$this->update($id, [
-			FamilyTableMap::COL_CLIENT_NUMBER => $clientNumber,
-		]);
-	}
-
-	public function createTurnusForFamily(int $familyId, int $userId): int
-	{
-		$family = $this->getItem($familyId);
-		if ($family === null) {
-			throw new \RuntimeException('Family row was not found.');
-		}
-
-		$row = $this->database->table(TurnusTableMap::TABLE_NAME)->insert([
-			TurnusTableMap::COL_FAMILY_ID => $familyId,
-			TurnusTableMap::COL_PARTNER_ID => (int) ($family->{FamilyTableMap::COL_PARTNER_ID} ?? 0),
-			TurnusTableMap::COL_DATE_CREATED => date('Y-m-d'),
-			TurnusTableMap::COL_USER_CREATED => $userId,
-			TurnusTableMap::COL_USER_ID => (int) ($family->{FamilyTableMap::COL_USER_ID} ?? 0),
-		]);
-
-		if (!$row instanceof \Nette\Database\Table\ActiveRow) {
-			throw new \RuntimeException('Turnus row was not created.');
-		}
-
-		return (int) $row->{TurnusTableMap::COL_ID};
+		$this->clientNumberGenerator->assign(
+			self::CLIENT_NUMBER_MODULE,
+			fn (string $prefix): array => $this->findAll()
+				->where(FamilyTableMap::COL_CLIENT_NUMBER . ' LIKE ?', $prefix . '%')
+				->fetchPairs(null, FamilyTableMap::COL_CLIENT_NUMBER),
+			fn (string $number): int => $this->update($id, [FamilyTableMap::COL_CLIENT_NUMBER => $number]),
+		);
 	}
 
 	/**

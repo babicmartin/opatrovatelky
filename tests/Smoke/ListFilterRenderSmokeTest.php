@@ -33,7 +33,7 @@ final class ListFilterRenderSmokeTest extends DatabaseTestCase
 	private const int Second = 2;
 	private const int Third = 3;
 
-	private const array Countries = ['' => '---', self::Third => 'Nemecko', 2 => 'Rakúsko', 1 => 'Slovensko'];
+	private const array Countries = ['' => '---', 2 => 'Nemecko', self::Third => 'Rakúsko', 1 => 'Slovensko'];
 	private const array PartnerStatuses = ['' => '---', 1 => 'Aktívny', self::Second => 'Bývalý'];
 	private const array FamilyStatuses = ['' => '---', 1 => 'Aktívna', self::Second => 'Pauza'];
 	private const array YesNo = ['' => '---', 2 => 'Áno', 1 => 'Nie'];
@@ -46,7 +46,7 @@ final class ListFilterRenderSmokeTest extends DatabaseTestCase
 	{
 		parent::setUp();
 
-		TestDatabase::createCountry([CountryTableMap::COL_ID => self::Third, CountryTableMap::COL_NAME => 'Nemecko']);
+		TestDatabase::createCountry([CountryTableMap::COL_ID => self::Third, CountryTableMap::COL_NAME => 'Rakúsko']);
 		$this->addStatus(StatusPartnerTableMap::TABLE_NAME, 'Bývalý');
 		$this->addStatus(StatusFamilyTableMap::TABLE_NAME, 'Pauza');
 		$this->addStatus(StatusBabysitterTableMap::TABLE_NAME, 'Ukončená');
@@ -116,12 +116,12 @@ final class ListFilterRenderSmokeTest extends DatabaseTestCase
 
 		// Countries and agencies of the shown turnuses only; the third turnus is finished.
 		yield 'turnuses' => ['Admin:Turnus', ['country' => 3, 'agency' => 2, 'status' => 1], [
-			'filter-turnus-country' => [['' => '---', 3 => 'Nemecko'], '3'],
+			'filter-turnus-country' => [['' => '---', 3 => 'Rakúsko'], '3'],
 			'filter-turnus-agency' => [['' => '---', 2 => 'Alfa agentúra'], '2'],
 			'filter-turnus-status' => [['' => '---', 1 => 'Aktívny', 2 => 'Ukončený'], '1'],
 		]];
 		yield 'all turnuses' => ['Admin:Turnus', [], [
-			'filter-turnus-country' => [['' => '---', 3 => 'Nemecko', 2 => 'Rakúsko'], ''],
+			'filter-turnus-country' => [['' => '---', 2 => 'Nemecko', 3 => 'Rakúsko'], ''],
 			'filter-turnus-agency' => [['' => '---', 2 => 'Alfa agentúra', 1 => 'Zeta agentúra'], ''],
 			'filter-turnus-status' => [['' => '---', 1 => 'Aktívny', 2 => 'Ukončený'], ''],
 		]];
@@ -162,15 +162,15 @@ final class ListFilterRenderSmokeTest extends DatabaseTestCase
 
 	private function createFamiliesWithTurnuses(): void
 	{
-		$germanFamily = TestDatabase::createFamily([FamilyTableMap::COL_CITY => 'Viedeň', FamilyTableMap::COL_STATE => self::Third]);
-		$austrianFamily = TestDatabase::createFamily([FamilyTableMap::COL_CITY => 'Graz', FamilyTableMap::COL_STATE => 2]);
+		$austrianFamily = TestDatabase::createFamily([FamilyTableMap::COL_CITY => 'Viedeň', FamilyTableMap::COL_STATE => self::Third]);
+		$germanFamily = TestDatabase::createFamily([FamilyTableMap::COL_CITY => 'Graz', FamilyTableMap::COL_STATE => 2]);
 		$slovakFamily = TestDatabase::createFamily([FamilyTableMap::COL_CITY => '', FamilyTableMap::COL_STATE => 1]);
 		TestDatabase::createFamily([FamilyTableMap::COL_CITY => 'Berlín', FamilyTableMap::COL_TYPE => FamilyType::PROJECT->value]);
 		TestDatabase::createBabysitter();
 		TestDatabase::createBabysitter(['client_number' => 'W-001', 'type' => PersonType::WORKER->value]);
 
-		TestDatabase::createTurnus([TurnusTableMap::COL_FAMILY_ID => $germanFamily, TurnusTableMap::COL_AGENCY_ID => self::Second]);
-		TestDatabase::createTurnus([TurnusTableMap::COL_FAMILY_ID => $austrianFamily, TurnusTableMap::COL_AGENCY_ID => 1]);
+		TestDatabase::createTurnus([TurnusTableMap::COL_FAMILY_ID => $austrianFamily, TurnusTableMap::COL_AGENCY_ID => self::Second]);
+		TestDatabase::createTurnus([TurnusTableMap::COL_FAMILY_ID => $germanFamily, TurnusTableMap::COL_AGENCY_ID => 1]);
 		TestDatabase::createTurnus([TurnusTableMap::COL_FAMILY_ID => $slovakFamily, TurnusTableMap::COL_AGENCY_ID => 1, TurnusTableMap::COL_STATUS => 10]);
 	}
 

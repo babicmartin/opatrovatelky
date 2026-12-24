@@ -1,5 +1,5 @@
 {varType int $id}
-{varType array $todo}
+{varType App\Model\DTO\Todo\TodoDetail $todo}
 {varType bool $canOpenFamily}
 {varType bool $canOpenBabysitter}
 
@@ -50,23 +50,23 @@
 			<div class="col-4">
 				<div class="divone">
 					<div>
-						<div n:if="$todo['familyId'] > 0" class="mb10">
+						<div n:if="$todo->familyId > 0" class="mb10">
 							<div class="fw-bold" style="font-size:16px">Rodina</div>
 							<div class="fw-bold" style="font-size:16px">
 								{if $canOpenFamily}
-									<a href="{plink :Admin:Family:update, id: $todo['familyId']}">{$todo['familyName']}</a>
+									<a href="{plink :Admin:Family:update, id: $todo->familyId}">{$todo->familyName}</a>
 								{else}
-									{$todo['familyName']}
+									{$todo->familyName}
 								{/if}
 							</div>
 						</div>
-						<div n:if="$todo['babysitterId'] > 0" class="mb10">
+						<div n:if="$todo->babysitterId > 0" class="mb10">
 							<div class="fw-bold" style="font-size:16px">Opatrovateľka</div>
 							<div class="fw-bold" style="font-size:16px">
 								{if $canOpenBabysitter}
-									<a href="{plink :Admin:Babysitter:update, id: $todo['babysitterId']}">{$todo['babysitterName']}</a>
+									<a href="{plink :Admin:Babysitter:update, id: $todo->babysitterId}">{$todo->babysitterName}</a>
 								{else}
-									{$todo['babysitterName']}
+									{$todo->babysitterName}
 								{/if}
 							</div>
 						</div>

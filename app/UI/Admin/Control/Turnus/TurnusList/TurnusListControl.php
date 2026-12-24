@@ -2,40 +2,38 @@
 
 namespace App\UI\Admin\Control\Turnus\TurnusList;
 
+use App\Model\DTO\Turnus\TurnusListRow;
 use App\Model\Enum\Acl\Resource;
+use App\Model\Enum\Turnus\TurnusListOrder;
 use App\Model\Factory\PaginatorFactory;
-use App\Model\Repository\TurnusRepository;
+use App\Model\Query\PagedResult;
+use App\Model\Query\PageRequest;
+use App\Model\Query\Turnus\TurnusListFilter;
+use App\Model\Query\Turnus\TurnusListQuery;
 use App\Model\Utils\Paginator\Paginator;
-use App\Model\Utils\Validator\ColorValidator;
 use Nette\Application\UI\Control;
 use Nette\Security\User;
 
+/**
+ * Paged list of turnuses. The filter must be set before the list is rendered.
+ */
 class TurnusListControl extends Control
 {
 	private const int ITEMS_PER_PAGE = 50;
 
 	private int $page = 1;
 
-	private int $finish = 0;
+	private TurnusListFilter $filter;
 
-	private ?int $statusId = null;
+	private ?TurnusListOrder $order = null;
 
-	private ?int $countryId = null;
-
-	private ?int $agencyId = null;
-
-	private int $order = 0;
-
-	private int $resultCount = 0;
-
-	/** @var list<array<string, mixed>>|null */
-	private ?array $rows = null;
+	/** @var PagedResult<TurnusListRow>|null */
+	private ?PagedResult $result = null;
 
 	public function __construct(
-		private readonly TurnusRepository $turnusRepository,
+		private readonly TurnusListQuery $turnusListQuery,
 		private readonly PaginatorFactory $paginatorFactory,
 		private readonly User $user,
-		private readonly ColorValidator $colorValidator,
 	) {
 	}
 
@@ -46,13 +44,16 @@ class TurnusListControl extends Control
 		return $this;
 	}
 
-	public function setFilters(int $finish, ?int $statusId, ?int $countryId, ?int $agencyId, int $order): static
+	public function setFilter(TurnusListFilter $filter): static
 	{
-		$this->finish = $finish === 1 ? 1 : 0;
-		$this->statusId = $statusId !== null && $statusId > 0 ? $statusId : null;
-		$this->countryId = $countryId !== null && $countryId > 0 ? $countryId : null;
-		$this->agencyId = $agencyId !== null && $agencyId > 0 ? $agencyId : null;
-		$this->order = in_array($order, [1, 2, 3, 4], true) ? $order : 0;
+		$this->filter = $filter;
+
+		return $this;
+	}
+
+	public function setOrder(?TurnusListOrder $order): static
+	{
+		$this->order = $order;
 
 		return $this;
 	}
@@ -63,20 +64,15 @@ class TurnusListControl extends Control
 			$this->getPresenter()->error('Prístup zamietnutý', 403);
 		}
 
+		$result = $this->getResult();
+
 		$template = $this->getTemplate();
 		$template->setFile(__DIR__ . '/templates/TurnusListControl.latte');
-		$template->rows = $this->getRows();
-		$template->paginator = $this->createPaginator();
-		$template->finish = $this->finish;
-		$template->statusId = $this->statusId;
-		$template->countryId = $this->countryId;
-		$template->agencyId = $this->agencyId;
+		$template->rows = $result->items;
+		$template->resultCount = $result->totalCount;
+		$template->paginator = $this->createPaginator($result->totalCount);
+		$template->filter = $this->filter;
 		$template->order = $this->order;
-		$template->resultCount = $this->resultCount;
-		$template->fromOrder = in_array($this->order, [1, 3], true) ? $this->order : 0;
-		$template->toOrder = in_array($this->order, [2, 4], true) ? $this->order : 0;
-		$template->fromOrderNext = $this->order === 1 ? 3 : 1;
-		$template->toOrderNext = $this->order === 2 ? 4 : 2;
 		$template->canOpenFamily = $this->user->isAllowed(Resource::FAMILY->value);
 		$template->canOpenBabysitter = $this->user->isAllowed(Resource::BABYSITTER->value);
 		$template->canOpenTurnus = $this->user->isAllowed(Resource::TURNUS->value);
@@ -84,52 +80,29 @@ class TurnusListControl extends Control
 	}
 
 	/**
-	 * @return list<array<string, mixed>>
+	 * @return PagedResult<TurnusListRow>
 	 */
-	private function getRows(): array
+	private function getResult(): PagedResult
 	{
-		if ($this->rows === null) {
-			$pageCount = 1;
-			$resultCount = 0;
-			$rows = $this->turnusRepository->findTurnusRows(
-				$this->page,
-				self::ITEMS_PER_PAGE,
-				$this->finish,
-				$this->statusId,
-				$this->countryId,
-				$this->agencyId,
-				$this->order,
-				$pageCount,
-				$resultCount,
-			);
-			$this->rows = array_map(
-				fn (array $row): array => ['userColor' => $this->colorValidator->colorOrEmpty((string) $row['userColor'])] + $row,
-				$rows,
-			);
-			$this->resultCount = max(0, $resultCount);
-		}
-
-		return $this->rows;
+		return $this->result ??= $this->turnusListQuery->find($this->filter, $this->order, new PageRequest($this->page, self::ITEMS_PER_PAGE));
 	}
 
-	private function createPaginator(): Paginator
+	private function createPaginator(int $totalCount): Paginator
 	{
-		$this->getRows();
-
 		return $this->paginatorFactory->create(
 			$this->page,
-			$this->resultCount,
+			$totalCount,
 			self::ITEMS_PER_PAGE,
 			'this',
 			array_filter(
 				[
-					'finish' => $this->finish === 1 ? 1 : null,
-					'status' => $this->statusId,
-					'country' => $this->countryId,
-					'agency' => $this->agencyId,
-					'order' => $this->order > 0 ? $this->order : null,
+					'finish' => $this->filter->isFinished ? 1 : null,
+					'status' => $this->filter->statusId,
+					'country' => $this->filter->countryId,
+					'agency' => $this->filter->agencyId,
+					'order' => $this->order?->value,
 				],
-				static fn (mixed $value): bool => $value !== null,
+				static fn (?int $value): bool => $value !== null,
 			),
 		);
 	}

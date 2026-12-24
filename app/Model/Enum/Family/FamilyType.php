@@ -9,4 +9,12 @@ enum FamilyType: int
 {
 	case FAMILY = 1;
 	case PROJECT = 2;
+
+	public function label(): string
+	{
+		return match ($this) {
+			self::FAMILY => 'Rodina',
+			self::PROJECT => 'Projekt',
+		};
+	}
 }

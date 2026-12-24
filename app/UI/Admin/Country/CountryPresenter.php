@@ -62,10 +62,7 @@ final class CountryPresenter extends AdminPresenter
 
 	protected function createComponentCountryUpdateForm(): Form
 	{
-		return $this->countryUpdateFormFactory->create(
-			$this->getCountry(),
-			$this->countryUpdateFormSucceeded(...),
-		);
+		return $this->countryUpdateFormFactory->create($this->getCountry());
 	}
 
 	protected function createComponentCreateCountryForm(): Form
@@ -87,26 +84,6 @@ final class CountryPresenter extends AdminPresenter
 		return $this->countryUpdateFormFactory->createImageForm(
 			$this->countryImageUpdateFormSucceeded(...),
 		);
-	}
-
-	/**
-	 * @param array{name:mixed,german:mixed} $data
-	 */
-	private function countryUpdateFormSucceeded(int $id, array $data): void
-	{
-		if (!$this->getUser()->isAllowed(Resource::COUNTRY->value) || $id !== $this->getCountry()['id']) {
-			$this->error('Prístup zamietnutý', 403);
-		}
-
-		$this->tryHandleAutosavePartialRequest();
-		$this->countryRepository->updateTextFields($id, $data);
-
-		if ($this->isAjax()) {
-			$this->sendJson(['success' => true]);
-		}
-
-		$this->flashMessage('Krajina bola uložená.', 'success');
-		$this->redirect('this');
 	}
 
 	private function createCountryFormSucceeded(Form $form): void

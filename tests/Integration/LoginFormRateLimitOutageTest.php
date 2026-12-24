@@ -6,6 +6,7 @@ use App\Model\Form\DTO\Login\LoginForm\LoginFormDTO;
 use App\Model\Form\Factory\BaseFormFactory;
 use App\Model\Repository\SecurityLoginAttemptRepository;
 use App\Model\Security\AdminAuthenticator;
+use App\Model\Security\KnownDeviceCookie;
 use App\Model\Security\LoginRateLimiter;
 use App\Model\Security\MediaAccessCookie;
 use App\Model\Security\SecurityAuditLogger;
@@ -81,6 +82,7 @@ final class LoginFormRateLimitOutageTest extends DatabaseTestCase
 			),
 			$container->getByType(SecurityAuditLogger::class),
 			$container->getByType(MediaAccessCookie::class),
+			$container->getByType(KnownDeviceCookie::class),
 		);
 		$form = $factory->create();
 

@@ -86,9 +86,11 @@ class SearchRepository
 			LEFT JOIN $c ON $c." . CountryTableMap::COL_ID . " = $o." . OpatrovatelkaTableMap::COL_COUNTRY . "
 			LEFT JOIN $a ON $a." . AgencyTableMap::COL_ID . " = $o." . OpatrovatelkaTableMap::COL_AGENCY_ID . "
 			LEFT JOIN $s ON $s." . StatusBabysitterTableMap::COL_ID . " = $o." . OpatrovatelkaTableMap::COL_STATUS . "
-			WHERE $o." . OpatrovatelkaTableMap::COL_NAME . " LIKE ?
+			WHERE (
+				$o." . OpatrovatelkaTableMap::COL_NAME . " LIKE ?
 				OR $o." . OpatrovatelkaTableMap::COL_SURNAME . " LIKE ?
 				OR $o." . OpatrovatelkaTableMap::COL_CLIENT_NUMBER . " LIKE ?
+			) AND $o." . OpatrovatelkaTableMap::COL_ACTIVE . " = 1
 			ORDER BY $o." . OpatrovatelkaTableMap::COL_NAME . " ASC
 		";
 
@@ -156,7 +158,7 @@ class SearchRepository
 			LEFT JOIN $p ON $p." . PartnerTableMap::COL_ID . " = $f." . FamilyTableMap::COL_PARTNER_ID . "
 			LEFT JOIN $u ON $u." . UserTableMap::COL_ID . " = $f." . FamilyTableMap::COL_USER_ID . "
 			LEFT JOIN $s ON $s." . StatusFamilyTableMap::COL_ID . " = $f." . FamilyTableMap::COL_STATUS . "
-			WHERE $where
+			WHERE ($where) AND $f." . FamilyTableMap::COL_DELETED . " = 0
 			ORDER BY $f." . ($contactOnly ? FamilyTableMap::COL_NAME : FamilyTableMap::COL_SURNAME) . " ASC
 		";
 

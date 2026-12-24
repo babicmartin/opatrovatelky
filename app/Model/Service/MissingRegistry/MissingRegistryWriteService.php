@@ -171,7 +171,8 @@ final readonly class MissingRegistryWriteService
 	{
 		$userId = $this->policy->resolveTargetUserId($input->userId, $record);
 		if ($userId === null) {
-			throw MissingRegistryException::accessDenied();
+			// Only who manages all records names a person, so the person is the reason, not the right.
+			throw MissingRegistryException::invalid('Neprítomnosť možno zapísať iba aktívnemu kolegovi.');
 		}
 		if ($requireOwner && $userId === 0) {
 			throw MissingRegistryException::invalid('Vyberte, koho sa neprítomnosť týka.');

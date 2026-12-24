@@ -2,6 +2,7 @@
 
 namespace Tests\Integration\Repository;
 
+use App\Model\Query\Audit\AuditUserQuery;
 use App\Model\Repository\SecurityAuditLogRepository;
 use App\Model\Table\SecurityAuditLogTableMap;
 use App\Model\Table\UserTableMap;
@@ -71,7 +72,7 @@ final class SecurityAuditLogRepositoryReadTest extends DatabaseTestCase
 			'login_blocked' => 'Blokované',
 			'login_limit_unavailable' => 'Limit nedostupný',
 		], $this->repository()->getLoginEventOptions());
-		self::assertSame([(string) $userId => 'Option User'], $this->repository()->findLoginUserOptions());
+		self::assertSame([$userId => 'Option User'], $this->getContainer()->getByType(AuditUserQuery::class)->findLoginUsers(array_keys($this->repository()->getLoginEventOptions())));
 	}
 
 	/**

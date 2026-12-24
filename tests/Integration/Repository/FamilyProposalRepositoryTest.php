@@ -37,11 +37,6 @@ final class FamilyProposalRepositoryTest extends DatabaseTestCase
 			OpatrovatelkaTableMap::COL_POHLAVIE => 1,
 			OpatrovatelkaTableMap::COL_COUNTRY => 1,
 		]);
-		$selectedInactiveBabysitterId = TestDatabase::createBabysitter([
-			OpatrovatelkaTableMap::COL_NAME => 'Selected',
-			OpatrovatelkaTableMap::COL_SURNAME => 'Inactive',
-			OpatrovatelkaTableMap::COL_ACTIVE => 0,
-		]);
 		$proposalId = TestDatabase::insert(FamilyProposalTableMap::TABLE_NAME, [
 			FamilyProposalTableMap::COL_FAMILY_ID => $familyId,
 			FamilyProposalTableMap::COL_BABYSITTER_ID => $babysitterId,
@@ -77,9 +72,6 @@ final class FamilyProposalRepositoryTest extends DatabaseTestCase
 		self::assertSame($proposalId, $familyRows[0]['id']);
 		self::assertNotNull($updateRow);
 		self::assertSame('Proposal notice', $updateRow['notice']);
-		self::assertSame('Nový', $repository->findStatusOptions()[1]);
-		self::assertSame('Proposal Anna B-PROP', $repository->findBabysitterOptions()[$babysitterId]);
-		self::assertSame('Inactive Selected B-001', $repository->findBabysitterOptions($selectedInactiveBabysitterId)[$selectedInactiveBabysitterId]);
 
 		self::assertNotNull($createdProposal);
 		self::assertSame($familyId, (int) $createdProposal->{FamilyProposalTableMap::COL_FAMILY_ID});

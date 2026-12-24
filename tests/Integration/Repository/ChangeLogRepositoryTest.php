@@ -2,6 +2,7 @@
 
 namespace Tests\Integration\Repository;
 
+use App\Model\Query\Audit\AuditUserQuery;
 use App\Model\Repository\ChangeLogRepository;
 use App\Model\Table\ChangeLogTableMap;
 use App\Model\Table\FamilyTableMap;
@@ -91,7 +92,7 @@ final class ChangeLogRepositoryTest extends DatabaseTestCase
 		self::assertSame([
 			$fixtures['users']['admin'] => 'Admin Audit',
 			$fixtures['users']['dealer'] => 'Dealer Test',
-		], $repository->findUserOptions());
+		], $this->getContainer()->getByType(AuditUserQuery::class)->findChangeLogUsers());
 	}
 
 	public function testFindRowsResolvesDocumentOwnerEntityLabelAndCreatedAction(): void

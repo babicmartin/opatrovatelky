@@ -5,10 +5,12 @@ namespace Tests\Api;
 use App\Model\Enum\UserRole\UserRole;
 use App\Model\Table\AgencyTableMap;
 use App\Model\Table\ChangeLogTableMap;
+use App\Model\Table\CountryTableMap;
 use App\Model\Table\FamilyProposalTableMap;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
 use App\Model\Table\PartnerTableMap;
+use App\Model\Table\TodoClientTableMap;
 use App\Model\Table\TranslateTableMap;
 use App\Model\Table\TurnusTableMap;
 use App\Model\Table\UserTableMap;
@@ -29,7 +31,7 @@ use Tests\Support\PHPUnit\DatabaseTestCase;
 use Tests\Support\PHPUnit\PresenterWorkflowTrait;
 
 /**
- * Forms saved only field by field (SEC-009, SEC-021): every visible control is saved and logged by its own
+ * Forms saved only field by field (SEC-009, SEC-021, SEC-038): every visible control is saved and logged by its own
  * autosave request, and a whole form sent by hand writes nothing, whatever ID it names.
  */
 final class AutosaveOnlyFormsContractTest extends DatabaseTestCase
@@ -38,6 +40,7 @@ final class AutosaveOnlyFormsContractTest extends DatabaseTestCase
 
 	private const string NewDate = '05.03.2027';
 	private const string NewColour = '#00aa55';
+	private const string NewEmail = '7.new@example.test';
 
 	/** Lookup tables that TestDatabase seeds with a single row. */
 	private const array OneRowLookups = [
@@ -49,6 +52,7 @@ final class AutosaveOnlyFormsContractTest extends DatabaseTestCase
 		'sn_status_babysitters' => 'status',
 		'sn_status_complaint' => 'status',
 		'sn_status_documents' => 'status',
+		'sn_status_documents_a1' => 'status',
 		'sn_status_fa' => 'status',
 		'sn_status_families' => 'status',
 		'sn_status_partners' => 'status',
@@ -68,6 +72,9 @@ final class AutosaveOnlyFormsContractTest extends DatabaseTestCase
 		yield 'proposal' => ['Admin:Proposal', [], 'proposalUpdateForm', FamilyProposalTableMap::TABLE_NAME, []];
 		yield 'translation' => ['Admin:Translation', ['action' => 'default'], 'translationForm', TranslateTableMap::TABLE_NAME, []];
 		yield 'turnus' => ['Admin:Turnus', [], 'turnusUpdateForm', TurnusTableMap::TABLE_NAME, []];
+		yield 'turnus A1' => ['Admin:Turnus', [], 'turnusStatusA1Form', TurnusTableMap::TABLE_NAME, []];
+		yield 'todo' => ['Admin:Todo', [], 'todoUpdateForm', TodoClientTableMap::TABLE_NAME, []];
+		yield 'country' => ['Admin:Country', [], 'countryUpdateForm', CountryTableMap::TABLE_NAME, []];
 		yield 'babysitter main' => ['Admin:Babysitter', ['tab' => 'main'], 'babysitterMainForm', OpatrovatelkaTableMap::TABLE_NAME, []];
 		yield 'babysitter address' => ['Admin:Babysitter', ['tab' => 'info'], 'babysitterAddressForm', OpatrovatelkaTableMap::TABLE_NAME, []];
 		yield 'babysitter education' => ['Admin:Babysitter', ['tab' => 'education'], 'babysitterEducationForm', OpatrovatelkaTableMap::TABLE_NAME, []];
@@ -210,6 +217,11 @@ final class AutosaveOnlyFormsContractTest extends DatabaseTestCase
 				FamilyProposalTableMap::COL_STATUS => 1,
 				FamilyProposalTableMap::COL_DELETED => 0,
 			]),
+			TodoClientTableMap::TABLE_NAME => TestDatabase::insert($table, [
+				TodoClientTableMap::COL_TITLE => 'Zavolať rodine',
+				TodoClientTableMap::COL_STATUS => 1,
+			]),
+			CountryTableMap::TABLE_NAME => TestDatabase::createCountry($columns),
 			TranslateTableMap::TABLE_NAME => TestDatabase::insert($table, [
 				TranslateTableMap::COL_SLOVAK => 'Dobrý deň',
 				TranslateTableMap::COL_GERMAN => 'Guten Tag',
@@ -272,6 +284,7 @@ final class AutosaveOnlyFormsContractTest extends DatabaseTestCase
 		return match (true) {
 			$control->classList->contains('datepicker') => self::NewDate,
 			$control->getAttribute('name') === 'color' => self::NewColour,
+			$control->getAttribute('type') === 'email' => self::NewEmail,
 			default => '7',
 		};
 	}

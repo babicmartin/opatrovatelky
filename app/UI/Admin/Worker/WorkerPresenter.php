@@ -3,7 +3,9 @@
 namespace App\UI\Admin\Worker;
 
 use App\Model\Enum\Acl\Resource;
+use App\Model\Enum\Codelist\Codelist;
 use App\Model\Repository\BabysitterRepository;
+use App\Model\Repository\OptionRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
 use App\Model\Table\OpatrovatelkaTableMap;
 use App\UI\Admin\AdminPresenter;
@@ -18,6 +20,7 @@ class WorkerPresenter extends AdminPresenter
 
 	public function __construct(
 		private readonly BabysitterRepository $babysitterRepository,
+		private readonly OptionRepository $optionRepository,
 		private readonly ChangeAuditLogger $changeAuditLogger,
 	) {
 		parent::__construct();
@@ -62,13 +65,13 @@ class WorkerPresenter extends AdminPresenter
 		$this->template->canManageWorkers = $canManageWorkers;
 		$this->template->activeWorkerCount = $canManageWorkers ? $this->babysitterRepository->countActiveWorkers() : 0;
 
-		$this->template->countries = $this->babysitterRepository->findCountryOptions();
-		$this->template->languages = $this->babysitterRepository->findLanguageOptions();
-		$this->template->workingStatuses = $this->babysitterRepository->findWorkingStatusOptions();
-		$this->template->genders = $this->babysitterRepository->findGenderOptions();
-		$this->template->yesNoOptions = $this->babysitterRepository->findYesNoOptions();
-		$this->template->agencies = $this->babysitterRepository->findAgencyOptions();
-		$this->template->statuses = $this->babysitterRepository->findStatusOptions();
+		$this->template->countries = $this->optionRepository->findOptions(Codelist::COUNTRY);
+		$this->template->languages = $this->optionRepository->findOptions(Codelist::LANGUAGE);
+		$this->template->workingStatuses = $this->optionRepository->findOptions(Codelist::WORKING_STATUS);
+		$this->template->genders = $this->optionRepository->findOptions(Codelist::GENDER);
+		$this->template->yesNoOptions = $this->optionRepository->findOptions(Codelist::YES_NO);
+		$this->template->agencies = $this->optionRepository->findOptions(Codelist::AGENCY);
+		$this->template->statuses = $this->optionRepository->findOptions(Codelist::BABYSITTER_STATUS);
 	}
 
 	public function handleCreate(): void

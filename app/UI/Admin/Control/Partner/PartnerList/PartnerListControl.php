@@ -2,27 +2,27 @@
 
 namespace App\UI\Admin\Control\Partner\PartnerList;
 
-use App\Model\Repository\PartnerRepository;
+use App\Model\DTO\Company\CompanyListRow;
+use App\Model\Query\Company\CompanyListFilter;
+use App\Model\Query\Partner\PartnerListQuery;
 use Nette\Application\UI\Control;
 
 class PartnerListControl extends Control
 {
-	private ?int $countryId = null;
+	private CompanyListFilter $filter;
 
-	private ?int $statusId = null;
-
-	/** @var list<array<string, mixed>>|null */
+	/** @var list<CompanyListRow>|null */
 	private ?array $rows = null;
 
 	public function __construct(
-		private readonly PartnerRepository $partnerRepository,
+		private readonly PartnerListQuery $partnerListQuery,
 	) {
+		$this->filter = new CompanyListFilter();
 	}
 
-	public function setFilters(?int $countryId, ?int $statusId): static
+	public function setFilter(CompanyListFilter $filter): static
 	{
-		$this->countryId = $countryId;
-		$this->statusId = $statusId;
+		$this->filter = $filter;
 
 		return $this;
 	}
@@ -36,14 +36,10 @@ class PartnerListControl extends Control
 	}
 
 	/**
-	 * @return list<array<string, mixed>>
+	 * @return list<CompanyListRow>
 	 */
 	private function getRows(): array
 	{
-		if ($this->rows === null) {
-			$this->rows = $this->partnerRepository->findPartnerRows($this->countryId, $this->statusId);
-		}
-
-		return $this->rows;
+		return $this->rows ??= $this->partnerListQuery->find($this->filter);
 	}
 }

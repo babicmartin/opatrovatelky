@@ -36,7 +36,7 @@
 							4MS
 						{/if}
 						{if $row['familyId'] > 0}
-							<a href="{plink :Admin:Family:update, id: $row['familyId']}" class="titleLink">
+							<a n:tag-if="!$row['isFamilyDeleted']" href="{plink :Admin:Family:update, id: $row['familyId']}" class="titleLink">
 								{$row['familySurname']}, {$row['familyClientNumber']}
 							</a>
 						{/if}

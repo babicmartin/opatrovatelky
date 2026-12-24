@@ -4,6 +4,7 @@ namespace App\UI\Admin\ChangeLog;
 
 use App\Model\Enum\Acl\Resource;
 use App\Model\Factory\PaginatorFactory;
+use App\Model\Query\Audit\AuditUserQuery;
 use App\Model\Repository\ChangeLogRepository;
 use App\UI\Admin\AdminPresenter;
 
@@ -13,6 +14,7 @@ final class ChangeLogPresenter extends AdminPresenter
 
 	public function __construct(
 		private readonly ChangeLogRepository $changeLogRepository,
+		private readonly AuditUserQuery $auditUserQuery,
 		private readonly PaginatorFactory $paginatorFactory,
 	) {
 		parent::__construct();
@@ -30,7 +32,7 @@ final class ChangeLogPresenter extends AdminPresenter
 		$pageCount = 1;
 		$this->template->rows = $this->changeLogRepository->findRows($currentPage, self::ITEMS_PER_PAGE, $pageCount, $filters);
 		$this->template->filters = $filters;
-		$this->template->userOptions = $this->changeLogRepository->findUserOptions();
+		$this->template->userOptions = $this->auditUserQuery->findChangeLogUsers();
 		$this->template->sectionOptions = $this->changeLogRepository->getSectionOptions();
 		$this->template->actionOptions = $this->changeLogRepository->getActionOptions();
 		$this->template->paginator = $this->paginatorFactory->createFromPageCount(

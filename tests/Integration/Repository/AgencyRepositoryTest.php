@@ -2,78 +2,77 @@
 
 namespace Tests\Integration\Repository;
 
+use App\Model\DTO\Agency\AgencyDetail;
 use App\Model\Repository\AgencyRepository;
 use App\Model\Table\AgencyTableMap;
-use App\Model\Table\FamilyTableMap;
-use App\Model\Table\OpatrovatelkaTableMap;
-use App\Model\Table\TurnusTableMap;
+use DateTimeImmutable;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\PHPUnit\DatabaseTestCase;
 
 final class AgencyRepositoryTest extends DatabaseTestCase
 {
-	public function testAgencyRepositoryCreatesFiltersAndFindsRelatedRows(): void
+	public function testNewAgencyHasOnlyTheDefaultCountryAndCanBeOpened(): void
 	{
-		$repository = $this->getContainer()->getByType(AgencyRepository::class);
-		$agencyId = $repository->createEmptyAgency();
+		$id = $this->repository()->createEmptyAgency();
 
-		$this->getDatabase()->table(AgencyTableMap::TABLE_NAME)->wherePrimary($agencyId)->update([
-			AgencyTableMap::COL_NAME => 'Agent 5 agency',
+		self::assertEquals(
+			new AgencyDetail($id, '', '', '', '', '', 1, null, '', '', '', '', '', '', '', 0, ''),
+			$this->repository()->find($id),
+		);
+	}
+
+	public function testFindReturnsEveryStoredValue(): void
+	{
+		$id = TestDatabase::createAgency([
+			AgencyTableMap::COL_NAME => 'Agency',
+			AgencyTableMap::COL_STREET => 'Hlavná',
+			AgencyTableMap::COL_STREET_NUMBER => '12/A',
+			AgencyTableMap::COL_PSC => '81101',
+			AgencyTableMap::COL_CITY => 'Bratislava',
 			AgencyTableMap::COL_STATE => 2,
-			AgencyTableMap::COL_DATE_START => '2026-01-15',
-			AgencyTableMap::COL_WEB => 'example.test',
-			AgencyTableMap::COL_EMAIL => '<b>agency@example.test</b>',
+			AgencyTableMap::COL_DATE_START => '2026-02-20',
+			AgencyTableMap::COL_PERSON_SURNAME => 'Kontaktná',
+			AgencyTableMap::COL_PERSON_NAME => 'Klára',
+			AgencyTableMap::COL_ICO => '12345678',
+			AgencyTableMap::COL_IC_DPH => 'SK12345678',
+			AgencyTableMap::COL_WEB => 'agency.example.test',
+			AgencyTableMap::COL_PHONE => '+421 900 111 222',
+			AgencyTableMap::COL_EMAIL => 'Agency <agency@example.test>',
 			AgencyTableMap::COL_STATUS => 1,
 			AgencyTableMap::COL_NOTICE => 'Agency notice',
 		]);
-		TestDatabase::createAgency([
-			AgencyTableMap::COL_NAME => 'Inactive agency',
-			AgencyTableMap::COL_STATE => 2,
-			AgencyTableMap::COL_STATUS => 1,
-			AgencyTableMap::COL_ACTIVE => 0,
-		]);
-		$babysitterId = TestDatabase::createBabysitter([
-			OpatrovatelkaTableMap::COL_NAME => 'Anna',
-			OpatrovatelkaTableMap::COL_SURNAME => 'Agency',
-			OpatrovatelkaTableMap::COL_AGENCY_ID => $agencyId,
-			OpatrovatelkaTableMap::COL_COUNTRY => 2,
-		]);
-		$familyId = TestDatabase::createFamily([
-			FamilyTableMap::COL_NAME => 'Maria',
-			FamilyTableMap::COL_SURNAME => 'Agency',
-			FamilyTableMap::COL_STATE => 2,
-		]);
-		TestDatabase::createTurnus([
-			TurnusTableMap::COL_AGENCY_ID => $agencyId,
-			TurnusTableMap::COL_FAMILY_ID => $familyId,
-			TurnusTableMap::COL_STATUS => 1,
-		]);
-		TestDatabase::createTurnus([
-			TurnusTableMap::COL_AGENCY_ID => $agencyId,
-			TurnusTableMap::COL_FAMILY_ID => $familyId,
-			TurnusTableMap::COL_STATUS => 30,
-		]);
 
-		$updateRow = $repository->findUpdateRow($agencyId);
-		$rows = $repository->findAgencyRows(2, 1);
-		$babysitters = $repository->findBabysittersForAgency($agencyId);
-		$families = $repository->findFamiliesForAgency($agencyId);
+		self::assertEquals(new AgencyDetail(
+			id: $id,
+			name: 'Agency',
+			street: 'Hlavná',
+			streetNumber: '12/A',
+			psc: '81101',
+			city: 'Bratislava',
+			countryId: 2,
+			dateStart: new DateTimeImmutable('2026-02-20'),
+			personSurname: 'Kontaktná',
+			personName: 'Klára',
+			ico: '12345678',
+			icDph: 'SK12345678',
+			web: 'agency.example.test',
+			phone: '+421 900 111 222',
+			email: 'Agency <agency@example.test>',
+			statusId: 1,
+			notice: 'Agency notice',
+		), $this->repository()->find($id));
+	}
 
-		self::assertNotNull($updateRow);
-		self::assertSame('Agent 5 agency', $updateRow['name']);
-		self::assertSame('2026-01-15', $updateRow['dateStart']->format('Y-m-d'));
-		self::assertSame('Agency notice', $updateRow['notice']);
-		self::assertCount(1, $rows);
-		self::assertSame($agencyId, $rows[0]['id']);
-		self::assertSame('http://example.test', $rows[0]['websiteUrl']);
-		self::assertSame('agency@example.test', $rows[0]['emailLabel']);
-		self::assertSame('Rakúsko', $repository->findCountrySelectOptions()[2]);
-		self::assertSame('Aktívny', $repository->findStatusSelectOptions()[1]);
-		self::assertCount(1, $babysitters);
-		self::assertSame($babysitterId, $babysitters[0]['id']);
-		self::assertSame('Anna', $babysitters[0]['name']);
-		self::assertCount(1, $families);
-		self::assertSame($familyId, $families[0]['id']);
-		self::assertSame('Agency', $families[0]['surname']);
+	public function testFindDoesNotReturnAnInactiveOrUnknownAgency(): void
+	{
+		$inactiveId = TestDatabase::createAgency([AgencyTableMap::COL_ACTIVE => 0]);
+
+		self::assertNull($this->repository()->find($inactiveId));
+		self::assertNull($this->repository()->find($inactiveId + 1));
+	}
+
+	private function repository(): AgencyRepository
+	{
+		return $this->getContainer()->getByType(AgencyRepository::class);
 	}
 }

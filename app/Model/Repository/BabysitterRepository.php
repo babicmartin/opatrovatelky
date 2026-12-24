@@ -3,6 +3,7 @@
 namespace App\Model\Repository;
 
 use App\Model\Enum\Babysitter\PersonType;
+use App\Model\Service\Turnus\TurnusInvoicePaymentStatusService;
 use App\Model\Table\AgencyTableMap;
 use App\Model\Table\BabysitterDiseaseTableMap;
 use App\Model\Table\BabysitterPositionPreferenceTableMap;
@@ -11,24 +12,27 @@ use App\Model\Table\CountryTableMap;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
 use App\Model\Table\PohlavieTableMap;
-use App\Model\Table\SelectAccommodationTypeTableMap;
-use App\Model\Table\SelectDrivingLicenceTableMap;
-use App\Model\Table\SelectDiseaseTableMap;
-use App\Model\Table\SelectEducationTableMap;
-use App\Model\Table\SelectLanguageTableMap;
-use App\Model\Table\SelectSmokerTableMap;
 use App\Model\Table\SelectWorkPositionTableMap;
-use App\Model\Table\SelectWorkRoleTableMap;
-use App\Model\Table\SelectWorkingStatusTableMap;
-use App\Model\Table\SelectYesNoTableMap;
 use App\Model\Table\StatusBabysitterTableMap;
+use App\Model\Table\StatusFaTableMap;
 use App\Model\Table\StatusTurnusTableMap;
 use App\Model\Table\TurnusTableMap;
-use App\Model\Table\UserTableMap;
+use App\Model\Utils\Date\DateService;
+use Nette\Database\Explorer;
 use Nette\Database\Row;
+use Nette\Database\Table\ActiveRow;
+use Nette\Database\Table\Selection;
 
 class BabysitterRepository extends BaseRepository
 {
+	public function __construct(
+		Explorer $database,
+		DateService $dateService,
+		private readonly TurnusInvoicePaymentStatusService $invoicePaymentStatusService,
+	) {
+		parent::__construct($database, $dateService);
+	}
+
 	protected function getTableName(): string
 	{
 		return OpatrovatelkaTableMap::TABLE_NAME;
@@ -395,247 +399,6 @@ class BabysitterRepository extends BaseRepository
 	}
 
 	/**
-	 * @return list<array{id:int,name:string}>
-	 */
-	public function findCountryOptions(): array
-	{
-		return array_map(
-			static fn ($row): array => [
-				'id' => (int) $row->{CountryTableMap::COL_ID},
-				'name' => (string) ($row->{CountryTableMap::COL_NAME} ?? ''),
-			],
-			array_values($this->database->table(CountryTableMap::TABLE_NAME)->order(CountryTableMap::COL_NAME . ' ASC')->fetchAll()),
-		);
-	}
-
-	/**
-	 * @return list<array{id:int,label:string}>
-	 */
-	public function findLanguageOptions(): array
-	{
-		return array_map(
-			static fn ($row): array => [
-				'id' => (int) $row->{SelectLanguageTableMap::COL_ID},
-				'label' => (string) ($row->{SelectLanguageTableMap::COL_SLOVAK} ?? ''),
-			],
-			array_values($this->database->table(SelectLanguageTableMap::TABLE_NAME)->order(SelectLanguageTableMap::COL_STARS . ' ASC')->fetchAll()),
-		);
-	}
-
-	/**
-	 * @return list<array{id:int,label:string}>
-	 */
-	public function findWorkingStatusOptions(): array
-	{
-		return array_map(
-			static fn ($row): array => [
-				'id' => (int) $row->{SelectWorkingStatusTableMap::COL_ID},
-				'label' => (string) ($row->{SelectWorkingStatusTableMap::COL_SLOVAK} ?? ''),
-			],
-			array_values($this->database->table(SelectWorkingStatusTableMap::TABLE_NAME)->order(SelectWorkingStatusTableMap::COL_SLOVAK . ' ASC')->fetchAll()),
-		);
-	}
-
-	/**
-	 * @return list<array{id:int,label:string}>
-	 */
-	public function findGenderOptions(): array
-	{
-		return array_map(
-			static fn ($row): array => [
-				'id' => (int) $row->{PohlavieTableMap::COL_ID},
-				'label' => (string) ($row->{PohlavieTableMap::COL_POHLAVIE} ?? ''),
-			],
-			array_values($this->database->table(PohlavieTableMap::TABLE_NAME)->order(PohlavieTableMap::COL_POHLAVIE . ' ASC')->fetchAll()),
-		);
-	}
-
-	/**
-	 * @return list<array{id:int,label:string}>
-	 */
-	public function findYesNoOptions(): array
-	{
-		return array_map(
-			static fn ($row): array => [
-				'id' => (int) $row->{SelectYesNoTableMap::COL_ID},
-				'label' => (string) ($row->{SelectYesNoTableMap::COL_STATUS} ?? ''),
-			],
-			array_values($this->database->table(SelectYesNoTableMap::TABLE_NAME)->order(SelectYesNoTableMap::COL_STATUS . ' ASC')->fetchAll()),
-		);
-	}
-
-	/**
-	 * @return list<array{id:int,name:string}>
-	 */
-	public function findAgencyOptions(): array
-	{
-		return array_map(
-			static fn ($row): array => [
-				'id' => (int) $row->{AgencyTableMap::COL_ID},
-				'name' => (string) ($row->{AgencyTableMap::COL_NAME} ?? ''),
-			],
-			array_values($this->database->table(AgencyTableMap::TABLE_NAME)->order(AgencyTableMap::COL_NAME . ' ASC')->fetchAll()),
-		);
-	}
-
-	/**
-	 * @return list<array{id:int,label:string,color:string}>
-	 */
-	public function findStatusOptions(): array
-	{
-		return array_map(
-			static fn ($row): array => [
-				'id' => (int) $row->{StatusBabysitterTableMap::COL_ID},
-				'label' => (string) ($row->{StatusBabysitterTableMap::COL_STATUS} ?? ''),
-				'color' => (string) ($row->{StatusBabysitterTableMap::COL_COLOR} ?? ''),
-			],
-			array_values($this->database->table(StatusBabysitterTableMap::TABLE_NAME)->order(StatusBabysitterTableMap::COL_STATUS . ' ASC')->fetchAll()),
-		);
-	}
-
-	/**
-	 * Without "---": a card with no type is in neither the list of babysitters nor the list of workers.
-	 *
-	 * @return array<int, string>
-	 */
-	public function findTypeSelectOptions(): array
-	{
-		$options = $this->findSelectOptions(SelectWorkRoleTableMap::TABLE_NAME, SelectWorkRoleTableMap::COL_ID, SelectWorkRoleTableMap::COL_SLOVAK);
-		unset($options[0]);
-
-		return $options;
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findAgencySelectOptions(): array
-	{
-		return $this->findSelectOptions(AgencyTableMap::TABLE_NAME, AgencyTableMap::COL_ID, AgencyTableMap::COL_NAME);
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findWorkingStatusSelectOptions(): array
-	{
-		return $this->findSelectOptions(SelectWorkingStatusTableMap::TABLE_NAME, SelectWorkingStatusTableMap::COL_ID, SelectWorkingStatusTableMap::COL_SLOVAK);
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findStatusSelectOptions(): array
-	{
-		return $this->findSelectOptions(StatusBabysitterTableMap::TABLE_NAME, StatusBabysitterTableMap::COL_ID, StatusBabysitterTableMap::COL_STATUS);
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findUserSelectOptions(): array
-	{
-		$options = [0 => '---'];
-		$rows = $this->database->table(UserTableMap::TABLE_NAME)
-			->where(UserTableMap::COL_ACTIVE, 1)
-			->order(UserTableMap::COL_SECOND_NAME . ' ASC, ' . UserTableMap::COL_NAME . ' ASC');
-
-		foreach ($rows as $row) {
-			$options[(int) $row->{UserTableMap::COL_ID}] = trim((string) $row->{UserTableMap::COL_SECOND_NAME} . ' ' . (string) $row->{UserTableMap::COL_NAME});
-		}
-
-		return $options;
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findBlacklistSelectOptions(): array
-	{
-		return $this->findYesNoSelectOptions();
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findCountrySelectOptions(): array
-	{
-		return $this->findSelectOptions(CountryTableMap::TABLE_NAME, CountryTableMap::COL_ID, CountryTableMap::COL_NAME);
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findGenderSelectOptions(): array
-	{
-		return $this->findSelectOptions(PohlavieTableMap::TABLE_NAME, PohlavieTableMap::COL_ID, PohlavieTableMap::COL_POHLAVIE);
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findEducationSelectOptions(): array
-	{
-		return $this->findSelectOptions(SelectEducationTableMap::TABLE_NAME, SelectEducationTableMap::COL_ID, SelectEducationTableMap::COL_SLOVAK);
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findDrivingLicenceSelectOptions(): array
-	{
-		return $this->findSelectOptions(SelectDrivingLicenceTableMap::TABLE_NAME, SelectDrivingLicenceTableMap::COL_ID, SelectDrivingLicenceTableMap::COL_SLOVAK);
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findYesNoSelectOptions(): array
-	{
-		return $this->findSelectOptions(SelectYesNoTableMap::TABLE_NAME, SelectYesNoTableMap::COL_ID, SelectYesNoTableMap::COL_STATUS);
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findLanguageSelectOptions(): array
-	{
-		return $this->findSelectOptions(SelectLanguageTableMap::TABLE_NAME, SelectLanguageTableMap::COL_ID, SelectLanguageTableMap::COL_SLOVAK, SelectLanguageTableMap::COL_STARS);
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findSmokerSelectOptions(): array
-	{
-		return $this->findSelectOptions(SelectSmokerTableMap::TABLE_NAME, SelectSmokerTableMap::COL_ID, SelectSmokerTableMap::COL_SLOVAK);
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findAccommodationSelectOptions(): array
-	{
-		return $this->findSelectOptions(SelectAccommodationTypeTableMap::TABLE_NAME, SelectAccommodationTypeTableMap::COL_ID, SelectAccommodationTypeTableMap::COL_ACCOMMODATION_TYPE);
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findWorkPositionSelectOptions(): array
-	{
-		return $this->findSelectOptions(SelectWorkPositionTableMap::TABLE_NAME, SelectWorkPositionTableMap::COL_ID, SelectWorkPositionTableMap::COL_POSITION);
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findDiseaseSelectOptions(): array
-	{
-		return $this->findSelectOptions(SelectDiseaseTableMap::TABLE_NAME, SelectDiseaseTableMap::COL_ID, SelectDiseaseTableMap::COL_SLOVAK);
-	}
-
-	/**
 	 * @return list<int>
 	 */
 	public function findDiseaseIds(int $babysitterId): array
@@ -697,10 +460,15 @@ class BabysitterRepository extends BaseRepository
 		$f = FamilyTableMap::TABLE_NAME;
 		$b = OpatrovatelkaTableMap::TABLE_NAME;
 		$wp = SelectWorkPositionTableMap::TABLE_NAME;
+		$fa = StatusFaTableMap::TABLE_NAME;
 
 		$sql = "
 			SELECT
 				$t." . TurnusTableMap::COL_ID . " AS id,
+				$t." . TurnusTableMap::COL_STATUS . " AS status_id,
+				$t." . TurnusTableMap::COL_INVOICE_STATUS . " AS invoice_status_id,
+				$fa." . StatusFaTableMap::COL_STATUS . " AS invoice_status_label,
+				$f." . FamilyTableMap::COL_STATE . " AS family_state,
 				$t." . TurnusTableMap::COL_DATE_FROM . " AS date_from,
 				$t." . TurnusTableMap::COL_DATE_TO . " AS date_to,
 				$t." . TurnusTableMap::COL_FAMILY_ID . " AS family_id,
@@ -709,6 +477,7 @@ class BabysitterRepository extends BaseRepository
 				$st." . StatusTurnusTableMap::COL_COLOR . " AS status_color,
 				$f." . FamilyTableMap::COL_NAME . " AS family_name,
 				$f." . FamilyTableMap::COL_SURNAME . " AS family_surname,
+				$f." . FamilyTableMap::COL_DELETED . " AS family_deleted,
 				$f." . FamilyTableMap::COL_DE_PROJECT_NUMBER . " AS family_project_number,
 				$b." . OpatrovatelkaTableMap::COL_NAME . " AS babysitter_name,
 				$b." . OpatrovatelkaTableMap::COL_SURNAME . " AS babysitter_surname,
@@ -718,6 +487,7 @@ class BabysitterRepository extends BaseRepository
 			LEFT JOIN $f ON $f." . FamilyTableMap::COL_ID . " = $t." . TurnusTableMap::COL_FAMILY_ID . "
 			LEFT JOIN $b ON $b." . OpatrovatelkaTableMap::COL_ID . " = $t." . TurnusTableMap::COL_BABYSITTER_ID . "
 			LEFT JOIN $wp ON $wp." . SelectWorkPositionTableMap::COL_ID . " = $t." . TurnusTableMap::COL_WORK_POSITION_ID . "
+			LEFT JOIN $fa ON $fa." . StatusFaTableMap::COL_ID . " = $t." . TurnusTableMap::COL_INVOICE_STATUS . "
 			WHERE $t." . TurnusTableMap::COL_BABYSITTER_ID . " = ?
 				AND $t." . TurnusTableMap::COL_DELETED . " = 0
 			ORDER BY
@@ -730,6 +500,7 @@ class BabysitterRepository extends BaseRepository
 			fn (Row $row): array => [
 				'id' => (int) $row->id,
 				'familyId' => (int) ($row->family_id ?? 0),
+				'isFamilyDeleted' => (int) $row->family_deleted === 1,
 				'babysitterId' => (int) ($row->babysitter_id ?? 0),
 				'dateFrom' => $this->dateService->tryCreateFromDb((string) ($row->date_from ?? '')),
 				'dateTo' => $this->dateService->tryCreateFromDb((string) ($row->date_to ?? '')),
@@ -739,8 +510,82 @@ class BabysitterRepository extends BaseRepository
 				'familyProjectNumber' => (string) ($row->family_project_number ?? ''),
 				'babysitterName' => trim((string) ($row->babysitter_name ?? '') . ' ' . (string) ($row->babysitter_surname ?? '')),
 				'workPosition' => (string) ($row->work_position ?? ''),
+				'isInvoiceUnpaid' => $this->invoicePaymentStatusService->isInvoiceUnpaid(
+					invoiceStatusId: (int) $row->invoice_status_id,
+					turnusStatusId: (int) $row->status_id,
+					babysitterId: (int) $row->babysitter_id,
+					familyCountryId: (int) $row->family_state,
+				),
+				'invoiceStatusLabel' => trim((string) $row->invoice_status_label),
 			],
 			$this->database->query($sql, $babysitterId)->fetchAll(),
+		);
+	}
+
+	/**
+	 * Babysitters and workers offered in a turnus: all of them, the inactive ones too.
+	 *
+	 * @return array<int, string>
+	 */
+	public function findOptionsForTurnus(): array
+	{
+		return $this->createOptions($this->findAll(), 0, ', ');
+	}
+
+	/**
+	 * Babysitters and workers offered in a task: active ones and the one already saved in the task.
+	 *
+	 * @return array<int, string>
+	 */
+	public function findOptionsForTodo(int $savedBabysitterId = 0): array
+	{
+		return $this->createOptions($this->findAll()->where(OpatrovatelkaTableMap::COL_ACTIVE, 1), $savedBabysitterId, ' ');
+	}
+
+	/**
+	 * Babysitters offered in a proposal for a family: active, with a gender and a country filled in,
+	 * and the one already saved in the proposal.
+	 *
+	 * @return array<int, string>
+	 */
+	public function findOptionsForProposal(int $savedBabysitterId = 0): array
+	{
+		return $this->createOptions(
+			$this->findAll()
+				->where(OpatrovatelkaTableMap::COL_ACTIVE, 1)
+				->where(OpatrovatelkaTableMap::COL_TYPE, PersonType::BABYSITTER->value)
+				->where(OpatrovatelkaTableMap::COL_POHLAVIE . ' > ?', 0)
+				->where(OpatrovatelkaTableMap::COL_COUNTRY . ' > ?', 0),
+			$savedBabysitterId,
+			' ',
+		);
+	}
+
+	/**
+	 * @param Selection<ActiveRow> $babysitters
+	 * @param int $savedId added to the end when the selection does not have it, 0 = nobody
+	 * @return array<int, string>
+	 */
+	private function createOptions(Selection $babysitters, int $savedId, string $numberSeparator): array
+	{
+		$options = [0 => '---'];
+		foreach ($babysitters->order(OpatrovatelkaTableMap::COL_SURNAME . ' ASC, ' . OpatrovatelkaTableMap::COL_NAME . ' ASC') as $row) {
+			$options[(int) $row->{OpatrovatelkaTableMap::COL_ID}] = $this->formatOption($row, $numberSeparator);
+		}
+
+		$saved = $savedId > 0 && !isset($options[$savedId]) ? $this->getItem($savedId) : null;
+		if ($saved !== null) {
+			$options[$savedId] = $this->formatOption($saved, $numberSeparator);
+		}
+
+		return $options;
+	}
+
+	private function formatOption(ActiveRow $row, string $numberSeparator): string
+	{
+		return trim(
+			$row->{OpatrovatelkaTableMap::COL_SURNAME} . ' ' . $row->{OpatrovatelkaTableMap::COL_NAME}
+			. $numberSeparator . $row->{OpatrovatelkaTableMap::COL_CLIENT_NUMBER},
 		);
 	}
 
@@ -751,21 +596,6 @@ class BabysitterRepository extends BaseRepository
 		}
 
 		return (int) $birthday->diff(new \DateTimeImmutable('today'))->format('%y');
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	private function findSelectOptions(string $table, string $idColumn, string $labelColumn, ?string $orderColumn = null): array
-	{
-		$options = [0 => '---'];
-		$rows = $this->database->table($table)->order(($orderColumn ?? $labelColumn) . ' ASC');
-
-		foreach ($rows as $row) {
-			$options[(int) $row->{$idColumn}] = (string) ($row->{$labelColumn} ?? '');
-		}
-
-		return $options;
 	}
 
 	/**

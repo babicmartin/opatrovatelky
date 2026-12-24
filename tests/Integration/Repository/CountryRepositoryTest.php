@@ -3,6 +3,7 @@
 namespace Tests\Integration\Repository;
 
 use App\Model\Repository\CountryRepository;
+use App\Model\Table\CountryTableMap;
 use Tests\Support\PHPUnit\DatabaseTestCase;
 
 final class CountryRepositoryTest extends DatabaseTestCase
@@ -12,9 +13,9 @@ final class CountryRepositoryTest extends DatabaseTestCase
 		$repository = $this->getContainer()->getByType(CountryRepository::class);
 		$countryId = $repository->createEmpty();
 
-		$repository->updateTextFields($countryId, [
-			'name' => 'Cesko',
-			'german' => 'Tschechien',
+		$this->getDatabase()->table(CountryTableMap::TABLE_NAME)->wherePrimary($countryId)->update([
+			CountryTableMap::COL_NAME => 'Cesko',
+			CountryTableMap::COL_GERMAN => 'Tschechien',
 		]);
 		$repository->updateImage($countryId, 'cz.png');
 

@@ -55,7 +55,7 @@ final readonly class FamilyCountQuery
 
 	/**
 	 * Every user below the administrator with the number of active families, zero included.
-	 * Deleted families count here, unlike in the other two methods.
+	 * Deleted families do not count.
 	 *
 	 * @return list<ManagerCount>
 	 */
@@ -78,6 +78,7 @@ final readonly class FamilyCountQuery
 				LEFT JOIN ' . FamilyTableMap::TABLE_NAME . ' f ON f.' . FamilyTableMap::COL_USER_ID . ' = u.' . UserTableMap::COL_ID . '
 					AND f.' . FamilyTableMap::COL_TYPE . ' = ?
 					AND f.' . FamilyTableMap::COL_STATUS . ' = ?
+					AND f.' . FamilyTableMap::COL_DELETED . ' = 0
 				WHERE u.' . UserTableMap::COL_PERMISSION . ' < ?
 				GROUP BY u.' . UserTableMap::COL_ID . ', u.' . UserTableMap::COL_NAME . ', u.' . UserTableMap::COL_SECOND_NAME . '
 				ORDER BY u.' . UserTableMap::COL_NAME . ' ASC, u.' . UserTableMap::COL_ID . ' ASC',

@@ -3,7 +3,6 @@
 namespace App\Model\Repository;
 
 use App\Model\Table\FileTableMap;
-use App\Model\Table\StatusDocumentTableMap;
 use App\Model\Table\UserTableMap;
 use Nette\Database\Row;
 use Nette\Database\Table\ActiveRow;
@@ -120,22 +119,6 @@ class FileRepository extends BaseRepository
 		$this->update($id, [
 			FileTableMap::COL_ACTIVE => 0,
 		]);
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findStatusOptions(): array
-	{
-		$options = [0 => '---'];
-		$rows = $this->database->table(StatusDocumentTableMap::TABLE_NAME)
-			->order(StatusDocumentTableMap::COL_STATUS . ' ASC');
-
-		foreach ($rows as $row) {
-			$options[(int) $row->{StatusDocumentTableMap::COL_ID}] = (string) $row->{StatusDocumentTableMap::COL_STATUS};
-		}
-
-		return $options;
 	}
 
 	private function formatUpload(string $dateTime): string

@@ -7,7 +7,9 @@ use App\Model\Table\AgencyTableMap;
 use App\Model\Table\BabysitterDiseaseTableMap;
 use App\Model\Table\BabysitterPositionPreferenceTableMap;
 use App\Model\Table\BabysitterQualificationTableMap;
+use App\Model\Table\FamilyTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
+use App\Model\Table\TurnusTableMap;
 use App\Model\Table\UserTableMap;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\PHPUnit\DatabaseTestCase;
@@ -136,18 +138,89 @@ final class BabysitterRepositoryTest extends DatabaseTestCase
 		self::assertIsInt($rows[0]['age']);
 	}
 
-	public function testFindSelectOptionsReturnSeededAndFixtureRows(): void
+	/**
+	 * Three selects, three rules: a turnus offers everybody, a task the active ones,
+	 * a proposal only active babysitters with a gender and a country.
+	 */
+	public function testOptionsOfATurnusATaskAndAProposal(): void
 	{
 		$repository = $this->repository();
-		$agencyId = TestDatabase::createAgency([
-			AgencyTableMap::COL_NAME => 'AAA Agent 4',
+		$complete = [OpatrovatelkaTableMap::COL_POHLAVIE => 1, OpatrovatelkaTableMap::COL_COUNTRY => 1];
+		$babysitterId = TestDatabase::createBabysitter($complete + [
+			OpatrovatelkaTableMap::COL_NAME => 'Anna',
+			OpatrovatelkaTableMap::COL_SURNAME => 'Adamova',
+			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-1',
+		]);
+		$incompleteId = TestDatabase::createBabysitter([
+			OpatrovatelkaTableMap::COL_NAME => 'Beata',
+			OpatrovatelkaTableMap::COL_SURNAME => 'Bez krajiny',
+			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-2',
+			OpatrovatelkaTableMap::COL_POHLAVIE => 1,
+			OpatrovatelkaTableMap::COL_COUNTRY => 0,
+		]);
+		$workerId = TestDatabase::createBabysitter($complete + [
+			OpatrovatelkaTableMap::COL_NAME => 'Cyril',
+			OpatrovatelkaTableMap::COL_SURNAME => 'Pracovnik',
+			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'W-3',
+			OpatrovatelkaTableMap::COL_TYPE => 2,
+		]);
+		$inactiveId = TestDatabase::createBabysitter($complete + [
+			OpatrovatelkaTableMap::COL_NAME => 'Dana',
+			OpatrovatelkaTableMap::COL_SURNAME => 'Aaneaktivna',
+			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-4',
+			OpatrovatelkaTableMap::COL_ACTIVE => 0,
 		]);
 
-		self::assertSame('AAA Agent 4', $repository->findAgencySelectOptions()[$agencyId]);
-		self::assertSame('Slovensko', $repository->findCountrySelectOptions()[1]);
-		self::assertSame('Žena', $repository->findGenderSelectOptions()[1]);
-		self::assertSame('Aktívna', $repository->findStatusSelectOptions()[1]);
-		self::assertSame('Nemčina', $repository->findLanguageSelectOptions()[1]);
+		self::assertSame([
+			0 => '---',
+			$inactiveId => 'Aaneaktivna Dana, B-4',
+			$babysitterId => 'Adamova Anna, B-1',
+			$incompleteId => 'Bez krajiny Beata, B-2',
+			$workerId => 'Pracovnik Cyril, W-3',
+		], $repository->findOptionsForTurnus());
+
+		$active = [
+			0 => '---',
+			$babysitterId => 'Adamova Anna B-1',
+			$incompleteId => 'Bez krajiny Beata B-2',
+			$workerId => 'Pracovnik Cyril W-3',
+		];
+		self::assertSame($active, $repository->findOptionsForTodo());
+		self::assertSame($active + [$inactiveId => 'Aaneaktivna Dana B-4'], $repository->findOptionsForTodo($inactiveId));
+
+		$proposed = [0 => '---', $babysitterId => 'Adamova Anna B-1'];
+		self::assertSame($proposed, $repository->findOptionsForProposal());
+		self::assertSame($proposed + [$inactiveId => 'Aaneaktivna Dana B-4'], $repository->findOptionsForProposal($inactiveId));
+		self::assertSame($proposed, $repository->findOptionsForProposal(999_999));
+	}
+
+	/**
+	 * The card of a babysitter marks a turnus by the same rule as the turnus list.
+	 */
+	public function testTurnusRowsMarkTheUnpaidInvoiceAndNameItsStatus(): void
+	{
+		$familyId = TestDatabase::createFamily([FamilyTableMap::COL_STATE => 2]);
+		$slovakFamilyId = TestDatabase::createFamily([FamilyTableMap::COL_STATE => 1]);
+		$babysitterId = TestDatabase::createBabysitter();
+		$create = static fn (array $values): int => TestDatabase::createTurnus($values + [
+			TurnusTableMap::COL_FAMILY_ID => $familyId,
+			TurnusTableMap::COL_BABYSITTER_ID => $babysitterId,
+			TurnusTableMap::COL_STATUS => 1,
+			TurnusTableMap::COL_INVOICE_STATUS => 1,
+		]);
+		$unpaidId = $create([]);
+		$withoutStatusId = $create([TurnusTableMap::COL_INVOICE_STATUS => 0]);
+		$paidId = $create([TurnusTableMap::COL_INVOICE_STATUS => 3]);
+		$stornoId = $create([TurnusTableMap::COL_STATUS => 30]);
+		$slovakId = $create([TurnusTableMap::COL_FAMILY_ID => $slovakFamilyId]);
+
+		$rows = array_column($this->repository()->findTurnusRowsForBabysitter($babysitterId), null, 'id');
+
+		self::assertSame([true, 'Neuhradená'], [$rows[$unpaidId]['isInvoiceUnpaid'], $rows[$unpaidId]['invoiceStatusLabel']]);
+		self::assertSame([true, ''], [$rows[$withoutStatusId]['isInvoiceUnpaid'], $rows[$withoutStatusId]['invoiceStatusLabel']]);
+		self::assertFalse($rows[$paidId]['isInvoiceUnpaid']);
+		self::assertFalse($rows[$stornoId]['isInvoiceUnpaid']);
+		self::assertFalse($rows[$slovakId]['isInvoiceUnpaid']);
 	}
 
 	public function testHhsColumnsPopulateBabysitterEntity(): void

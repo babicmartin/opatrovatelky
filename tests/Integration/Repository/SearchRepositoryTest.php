@@ -7,6 +7,7 @@ use App\Model\Table\AgencyTableMap;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
 use App\Model\Table\PartnerTableMap;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\PHPUnit\DatabaseTestCase;
 
@@ -53,6 +54,27 @@ final class SearchRepositoryTest extends DatabaseTestCase
 		self::assertSame('#198754', $rows[0]['statusColor']);
 	}
 
+	/**
+	 * @return iterable<string, array{string}>
+	 */
+	public static function provideBabysitterColumns(): iterable
+	{
+		yield 'name' => [OpatrovatelkaTableMap::COL_NAME];
+		yield 'surname' => [OpatrovatelkaTableMap::COL_SURNAME];
+		yield 'client number' => [OpatrovatelkaTableMap::COL_CLIENT_NUMBER];
+	}
+
+	#[DataProvider('provideBabysitterColumns')]
+	public function testInactiveBabysitterIsNotFoundByAnyColumn(string $column): void
+	{
+		TestDatabase::createBabysitter([$column => 'Vyhladavana', OpatrovatelkaTableMap::COL_ACTIVE => 0]);
+		$activeId = TestDatabase::createBabysitter([$column => 'Vyhladavana']);
+
+		$rows = $this->repository()->search(SearchRepository::TYPE_BABYSITTER, 'Vyhladavana');
+
+		self::assertSame([$activeId], array_column($rows, 'id'));
+	}
+
 	public function testSearchFamiliesByNameAndByContactPerson(): void
 	{
 		$familyId = TestDatabase::createFamily([
@@ -75,6 +97,31 @@ final class SearchRepositoryTest extends DatabaseTestCase
 		self::assertCount(1, $byContact);
 		self::assertSame($familyId, $byContact[0]['id']);
 		self::assertSame('Kontaktova', $byContact[0]['personSurname']);
+	}
+
+	/**
+	 * @return iterable<string, array{int, string}>
+	 */
+	public static function searchedFamilyColumns(): iterable
+	{
+		yield 'surname' => [SearchRepository::TYPE_FAMILY, FamilyTableMap::COL_SURNAME];
+		yield 'name' => [SearchRepository::TYPE_FAMILY, FamilyTableMap::COL_NAME];
+		yield 'client number' => [SearchRepository::TYPE_FAMILY, FamilyTableMap::COL_CLIENT_NUMBER];
+		yield 'contact name' => [SearchRepository::TYPE_FAMILY_CONTACT, FamilyTableMap::COL_PERSON_NAME];
+		yield 'contact surname' => [SearchRepository::TYPE_FAMILY_CONTACT, FamilyTableMap::COL_PERSON_SURNAME];
+	}
+
+	/**
+	 * The conditions are joined by OR, so the one on deleted records has to hold for each of them.
+	 */
+	#[DataProvider('searchedFamilyColumns')]
+	public function testDeletedFamilyIsNotFoundByAnyColumn(int $type, string $column): void
+	{
+		$familyId = TestDatabase::createFamily([$column => 'Hladana']);
+		TestDatabase::createFamily([$column => 'Hladana', FamilyTableMap::COL_DELETED => 1]);
+		TestDatabase::createFamily([$column => 'Hladana', FamilyTableMap::COL_DELETED => 1, FamilyTableMap::COL_TYPE => 2]);
+
+		self::assertSame([$familyId], array_column($this->repository()->search($type, 'Hladana'), 'id'));
 	}
 
 	public function testSearchCompaniesTagsPartnersAndAgencies(): void

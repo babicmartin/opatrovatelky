@@ -3,8 +3,16 @@
 namespace App\UI\Admin\Turnus;
 
 use App\Model\Enum\Acl\Resource;
+use App\Model\Enum\Codelist\Codelist;
+use App\Model\Enum\Turnus\InvoiceStatus;
 use App\Model\Enum\Turnus\TurnusStatus;
+use App\Model\Query\Turnus\TurnusFilterOptionQuery;
+use App\Model\Query\Turnus\TurnusListFilter;
+use App\Model\Repository\BabysitterRepository;
+use App\Model\Repository\FamilyRepository;
+use App\Model\Repository\OptionRepository;
 use App\Model\Repository\TurnusRepository;
+use App\Model\Repository\UserRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
 use App\Model\Table\TurnusTableMap;
 use App\UI\Admin\AdminPresenter;
@@ -43,6 +51,11 @@ class TurnusPresenter extends AdminPresenter
 
 	public function __construct(
 		private readonly TurnusRepository $turnusRepository,
+		private readonly TurnusFilterOptionQuery $turnusFilterOptionQuery,
+		private readonly FamilyRepository $familyRepository,
+		private readonly BabysitterRepository $babysitterRepository,
+		private readonly UserRepository $userRepository,
+		private readonly OptionRepository $optionRepository,
 		private readonly TurnusUpdateFormFactory $turnusUpdateFormFactory,
 		private readonly TurnusDocumentsControlFactory $turnusDocumentsControlFactory,
 		private readonly ChangeAuditLogger $changeAuditLogger,
@@ -71,9 +84,16 @@ class TurnusPresenter extends AdminPresenter
 		$this->template->agency = $agencyId;
 		$this->template->order = $order;
 		$this->template->listMode = $statusId === TurnusStatus::STORNO ? 'cancelled' : ($finish === 1 ? 'finished' : 'current');
-		$this->template->statuses = $this->turnusRepository->findStatusOptions();
-		$this->template->countries = $this->turnusRepository->findCountryFilterOptions($finish, $statusId, $order, $agencyId);
-		$this->template->agencies = $this->turnusRepository->findAgencyFilterOptions($finish, $statusId, $order, $countryId);
+		$filter = new TurnusListFilter(
+			isFinished: $finish === 1,
+			isSortedByDate: $order !== 0,
+			statusId: $statusId,
+			countryId: $countryId,
+			agencyId: $agencyId,
+		);
+		$this->template->statuses = $this->optionRepository->findOptions(Codelist::TURNUS_STATUS);
+		$this->template->countries = $this->turnusFilterOptionQuery->findCountries($filter);
+		$this->template->agencies = $this->turnusFilterOptionQuery->findAgencies($filter);
 		$this->template->canManageTurnus = $this->getUser()->isAllowed(Resource::TURNUS->value);
 	}
 
@@ -91,7 +111,8 @@ class TurnusPresenter extends AdminPresenter
 		$this->template->turnus = $this->turnus;
 		$this->template->showWorkPosition = (int) ($this->turnus['workerType'] ?? 0) === 2;
 		$this->template->canManageTurnus = $this->getUser()->isAllowed(Resource::TURNUS->value);
-		$this->template->canOpenFamily = $this->getUser()->isAllowed(Resource::FAMILY->value);
+		$this->template->canOpenFamily = $this->getUser()->isAllowed(Resource::FAMILY->value)
+			&& $this->familyRepository->exists((int) $this->turnus['familyId']);
 		$this->template->canOpenBabysitter = $this->getUser()->isAllowed(Resource::BABYSITTER->value);
 	}
 
@@ -123,17 +144,17 @@ class TurnusPresenter extends AdminPresenter
 
 		return $this->turnusUpdateFormFactory->create(
 			$turnus,
-			$this->turnusRepository->findStatusOptions(),
-			$this->turnusRepository->findFamilySelectOptions(),
-			$this->turnusRepository->findBabysitterSelectOptions(),
-			$this->turnusRepository->findUserSelectOptions((int) $turnus['userId']),
-			$this->turnusRepository->findAgencySelectOptions(),
-			$this->turnusRepository->findPartnerSelectOptions(),
-			$this->turnusRepository->findWorkingStatusSelectOptions(),
-			$this->turnusRepository->findWorkPositionSelectOptions(),
-			$this->turnusRepository->findInvoiceStatusSelectOptions(),
-			$this->turnusRepository->findPaymentPeriodSelectOptions(),
-			$this->turnusRepository->findComplaintStatusSelectOptions(),
+			$this->optionRepository->findOptions(Codelist::TURNUS_STATUS, withEmpty: true),
+			$this->familyRepository->findOptionsForTurnus((int) $turnus['familyId']),
+			$this->babysitterRepository->findOptionsForTurnus(),
+			$this->userRepository->findOptions([(int) $turnus['userId']]),
+			$this->optionRepository->findOptions(Codelist::AGENCY, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::PARTNER, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::WORKING_STATUS, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::WORK_POSITION, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::INVOICE_STATUS, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::PAYMENT_PERIOD, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::COMPLAINT_STATUS, withEmpty: true),
 			(int) ($turnus['workerType'] ?? 0) === 2,
 		);
 	}
@@ -155,17 +176,35 @@ class TurnusPresenter extends AdminPresenter
 
 		return $this->turnusUpdateFormFactory->createStatusA1(
 			$turnus,
-			$this->turnusRepository->findStatusA1SelectOptions(),
-			$this->turnusStatusA1FormSucceeded(...),
+			$this->optionRepository->findOptions(Codelist::DOCUMENT_A1_STATUS, withEmpty: true),
 		);
 	}
 
 	protected function createComponentDeleteTurnusForm(): Form
 	{
 		return $this->confirmedDeleteFormFactory->create(
-			'Naozaj chcete odstrániť turnus?',
+			$this->createDeleteConfirmation(),
 			$this->deleteTurnusFormSucceeded(...),
 		);
+	}
+
+	/**
+	 * An invoice the client already has is easy to lose from sight with its turnus.
+	 */
+	private function createDeleteConfirmation(): string
+	{
+		$question = 'Naozaj chcete odstrániť turnus?';
+		$turnus = $this->getTurnus();
+		$invoiceStatus = InvoiceStatus::tryFrom((int) $turnus['invoiceStatus']);
+		if ($invoiceStatus === null || !$invoiceStatus->isAwaitingPayment()) {
+			return $question;
+		}
+
+		$statusLabel = $this->optionRepository->findOptions(Codelist::INVOICE_STATUS)[$invoiceStatus->value] ?? '';
+		$preinvoiceNumber = trim((string) $turnus['preinvoiceNumber']);
+
+		return 'Turnus má faktúru v stave ' . $statusLabel
+			. ', predfaktúra ' . ($preinvoiceNumber === '' ? 'bez čísla' : $preinvoiceNumber) . '. ' . $question;
 	}
 
 	protected function createComponentTurnusDocuments(): TurnusDocumentsControl
@@ -183,18 +222,6 @@ class TurnusPresenter extends AdminPresenter
 		$id = $this->turnusRepository->createEmptyTurnus((int) $this->getUser()->getId());
 		$this->changeAuditLogger->logCreated('turnus.update', TurnusTableMap::TABLE_NAME, $id, 'Turnus');
 		$this->redirect('update', $id);
-	}
-
-	private function turnusStatusA1FormSucceeded(int $id, int $statusA1): void
-	{
-		$this->assertCanManage();
-		if ($id !== $this->turnusId) {
-			$this->error('Neplatný turnus.', 400);
-		}
-
-		$this->tryHandleAutosavePartialRequest();
-		$this->turnusRepository->updateStatusA1($id, $statusA1);
-		$this->finishAutosave();
 	}
 
 	private function deleteTurnusFormSucceeded(): void
@@ -229,15 +256,6 @@ class TurnusPresenter extends AdminPresenter
 		if (!$this->getUser()->isAllowed(Resource::TURNUS->value)) {
 			$this->error('Prístup zamietnutý', 403);
 		}
-	}
-
-	private function finishAutosave(): void
-	{
-		if ($this->isAjax()) {
-			$this->sendJson(['success' => true]);
-		}
-
-		$this->redirect('this');
 	}
 
 	private function getCurrentYear(): int

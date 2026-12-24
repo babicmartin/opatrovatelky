@@ -53,7 +53,6 @@ final class FileRepositoryTest extends DatabaseTestCase
 		self::assertSame('#778899', $documents[0]['userColor']);
 		self::assertNotNull($document);
 		self::assertSame('Initial notice', $document['notice']);
-		self::assertSame('Prijatý', $repository->findStatusOptions()[1]);
 
 		$updatedDocument = $this->getDatabase()->table(FileTableMap::TABLE_NAME)->get($documentId);
 		$insertedDocument = $this->getDatabase()->table(FileTableMap::TABLE_NAME)->get($insertedId);

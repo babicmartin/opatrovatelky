@@ -53,6 +53,7 @@ final class AuthorizatorFactory
 			Resource::CHANGE_LOG,
 			Resource::LOGIN_LOG,
 			Resource::PARTNER_FAMILY,
+			Resource::DELETED_RECORD,
 		],
 	];
 

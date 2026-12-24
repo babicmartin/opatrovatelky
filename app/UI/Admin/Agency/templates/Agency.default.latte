@@ -1,7 +1,7 @@
 {varType ?int $status}
 {varType ?int $country}
-{varType array $countries}
-{varType array $statuses}
+{varType array<int, string> $countries}
+{varType array<int, string> $statuses}
 {varType bool $canManageAgency}
 
 {block pageTitle}Zoznam agentúr{/block}
@@ -19,7 +19,7 @@
 				<div class="fw-bold">Krajina:</div>
 				<select name="filter-country" id="filter-country" class="form-select filter-agency">
 					<option value="">---</option>
-					<option n:foreach="$countries as $filterCountry" value="{$filterCountry['id']}" n:attr="selected: $country === $filterCountry['id']">{$filterCountry['name']}</option>
+					<option n:foreach="$countries as $optionId => $optionLabel" value="{$optionId}" n:attr="selected: $country === $optionId">{$optionLabel}</option>
 				</select>
 			</div>
 
@@ -27,7 +27,7 @@
 				<div class="fw-bold">Status:</div>
 				<select name="filter-status" id="filter-status" class="form-select filter-agency">
 					<option value="">---</option>
-					<option n:foreach="$statuses as $filterStatus" value="{$filterStatus['id']}" n:attr="selected: $status === $filterStatus['id']">{$filterStatus['status']}</option>
+					<option n:foreach="$statuses as $optionId => $optionLabel" value="{$optionId}" n:attr="selected: $status === $optionId">{$optionLabel}</option>
 				</select>
 			</div>
 		</div>

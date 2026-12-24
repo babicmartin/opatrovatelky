@@ -7,4 +7,5 @@
 	<a n:if="$user->isAllowed('translation')" href="{plink :Admin:Translation:default}" class="btn btn-success btn-sm">Preklady profilu</a>
 	<a n:if="$user->isAllowed('change-log')" href="{plink :Admin:ChangeLog:default}" class="btn btn-success btn-sm">Evidencia zmien</a>
 	<a n:if="$user->isAllowed('login-log')" href="{plink :Admin:LoginLog:default}" class="btn btn-success btn-sm">Evidencia prihlásení</a>
+	<a n:if="$user->isAllowed('deleted-record')" href="{plink :Admin:DeletedRecord:default}" class="btn btn-success btn-sm">Zmazané záznamy</a>
 {/block}

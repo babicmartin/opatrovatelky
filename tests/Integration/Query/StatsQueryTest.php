@@ -8,9 +8,11 @@ use App\Model\Enum\Babysitter\PersonType;
 use App\Model\Enum\Family\FamilyType;
 use App\Model\Enum\Stats\StatsSubject;
 use App\Model\Query\Stats\StatsQuery;
+use App\Model\Table\AgencyTableMap;
 use App\Model\Table\CountryTableMap;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
+use App\Model\Table\PartnerTableMap;
 use App\Model\Table\StatusBabysitterTableMap;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\PHPUnit\DatabaseTestCase;
@@ -30,8 +32,7 @@ final class StatsQueryTest extends DatabaseTestCase
 		]);
 		TestDatabase::createBabysitter([OpatrovatelkaTableMap::COL_COUNTRY => $germanyId]);
 		TestDatabase::createBabysitter([
-			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'W-001',
-			OpatrovatelkaTableMap::COL_TYPE => PersonType::WORKER->value,
+			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-002',
 			OpatrovatelkaTableMap::COL_COUNTRY => 1,
 		]);
 
@@ -47,7 +48,25 @@ final class StatsQueryTest extends DatabaseTestCase
 		);
 	}
 
-	public function testDeletedFamiliesAndProjectsCount(): void
+	public function testWorkersAndDeletedBabysittersDoNotCount(): void
+	{
+		TestDatabase::createBabysitter();
+		TestDatabase::createBabysitter([
+			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'W-001',
+			OpatrovatelkaTableMap::COL_TYPE => PersonType::WORKER->value,
+		]);
+		TestDatabase::createBabysitter([
+			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-002',
+			OpatrovatelkaTableMap::COL_ACTIVE => 0,
+		]);
+
+		$query = $this->getContainer()->getByType(StatsQuery::class);
+
+		self::assertEquals([new StatusCount(1, 'Aktívna', '#198754', 1)], $query->countByStatus(StatsSubject::BABYSITTER));
+		self::assertEquals([new CountryCount(1, 'Slovensko', '', 1)], $query->countByCountry(StatsSubject::BABYSITTER));
+	}
+
+	public function testDeletedFamiliesAndProjectsDoNotCount(): void
 	{
 		TestDatabase::createFamily();
 		TestDatabase::createFamily([FamilyTableMap::COL_DELETED => 1]);
@@ -55,15 +74,17 @@ final class StatsQueryTest extends DatabaseTestCase
 
 		$query = $this->getContainer()->getByType(StatsQuery::class);
 
-		self::assertEquals([new StatusCount(1, 'Aktívna', '#198754', 3)], $query->countByStatus(StatsSubject::FAMILY));
-		self::assertEquals([new CountryCount(1, 'Slovensko', '', 3)], $query->countByCountry(StatsSubject::FAMILY));
+		self::assertEquals([new StatusCount(1, 'Aktívna', '#198754', 1)], $query->countByStatus(StatsSubject::FAMILY));
+		self::assertEquals([new CountryCount(1, 'Slovensko', '', 1)], $query->countByCountry(StatsSubject::FAMILY));
 	}
 
-	public function testEverySubjectReadsItsOwnTable(): void
+	public function testEverySubjectReadsItsOwnTableWithoutDeletedRows(): void
 	{
 		TestDatabase::createPartner();
+		TestDatabase::createPartner([PartnerTableMap::COL_ACTIVE => 0]);
 		TestDatabase::createAgency();
 		TestDatabase::createAgency();
+		TestDatabase::createAgency([AgencyTableMap::COL_ACTIVE => 0]);
 
 		$query = $this->getContainer()->getByType(StatsQuery::class);
 		$counts = [];

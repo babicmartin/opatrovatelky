@@ -25,7 +25,7 @@ Presenter / Control          číta požiadavku, overí právo, zloží Filter, 
 | `FamilyListFilter` | `app/Model/Query/Family/` | – | poznať SQL ani požiadavku |
 | `FamilyListRow`, `FamilyDetail` | `app/Model/DTO/Family/` | – | siahať do databázy |
 | `StatusCount`, `CountryCount` | `app/Model/DTO/Stats/` | – | obsahovať odkaz alebo CSS triedu |
-| `OptionRepository` (vznikne v etape 3) | `app/Model/Repository/` | `array<int, string>` | – |
+| `OptionRepository`, `Codelist` | `app/Model/Repository/`, `app/Model/Enum/Codelist/` | `array<int, string>` | – |
 | `FamilyType`, `TurnusStatus` | `app/Model/Enum/<Doména>/` | – | – |
 
 Register: `*Repository` a `*Query` sa registrujú samy cez `search` v `config/services.neon`.
@@ -38,7 +38,9 @@ Register: `*Repository` a `*Query` sa registrujú samy cez `search` v `config/se
 | Zoznam s filtrom alebo stránkovaním | ListFilter + ListQuery + ListRow |
 | Počty, súčty | CountQuery s `GROUP BY` |
 | Počty podľa stavu alebo krajiny | CountQuery cez spoločnú `LookupCountQuery` |
-| `<select>` z číselníka | `OptionRepository` |
+| `<select>` z číselníka | `OptionRepository::findOptions()`, nový číselník je ďalší prípad enumu `Codelist` |
+| `<select>` s osobou | Repository tabuľky, z ktorej osoba je: `UserRepository::findOptions()`, `FamilyRepository::findOptionsFor*()`, `BabysitterRepository::findOptionsFor*()`; vždy s ID uloženým v zázname |
+| Filter, ktorý ponúka iba to, čo je v zozname | Query domény (`TurnusFilterOptionQuery`, `FamilyListQuery::findCities()`) |
 | Pravidlo („faktúra je neuhradená“) | Service alebo metóda enumu, raz |
 | Pravidlo „kto smie tento záznam“ | `App\Model\Security\Authorization\*AccessPolicy` |
 | Odkaz, CSS trieda, `12 MB`, `Nahraté 1.2.` | Control alebo šablóna, odkaz z kontrolky cez `{plink}` |

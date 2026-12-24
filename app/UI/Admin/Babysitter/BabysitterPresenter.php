@@ -4,8 +4,12 @@ namespace App\UI\Admin\Babysitter;
 
 use App\Model\DataProvider\Directory\StorageDirProvider;
 use App\Model\Enum\Acl\Resource;
+use App\Model\Enum\Babysitter\PersonType;
+use App\Model\Enum\Codelist\Codelist;
 use App\Model\Form\Factory\BaseFormFactory;
 use App\Model\Repository\BabysitterRepository;
+use App\Model\Repository\OptionRepository;
+use App\Model\Repository\UserRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
 use App\Model\Service\Hhs\HhsPresentationService;
 use App\Model\Service\Image\BabysitterPhotoFinder;
@@ -13,9 +17,7 @@ use App\Model\Service\Image\ImageReplacement;
 use App\Model\Service\Image\ImageReplacementService;
 use App\Model\Service\Image\InvalidImageException;
 use App\Model\Service\Pdf\BabysitterPdfService;
-use App\Model\Service\Turnus\TurnusInvoicePaymentStatusService;
 use App\Model\Table\OpatrovatelkaTableMap;
-use App\Model\Table\StatusFaTableMap;
 use App\Model\Table\TurnusTableMap;
 use App\UI\Admin\AdminPresenter;
 use App\UI\Admin\Control\Babysitter\BabysitterDocuments\BabysitterDocumentsControl;
@@ -33,7 +35,6 @@ use App\UI\Admin\Form\Babysitter\BabysitterProfile\BabysitterProfileFormFactory;
 use App\UI\Admin\Form\Babysitter\BabysitterWorkProfile\BabysitterWorkProfileFormFactory;
 use Nette\Application\Responses\FileResponse;
 use Nette\Application\UI\Form;
-use Nette\Database\Explorer;
 use Nette\Http\FileUpload;
 use Nette\Utils\ArrayHash;
 use Psr\Log\LoggerInterface;
@@ -53,6 +54,8 @@ class BabysitterPresenter extends AdminPresenter
 
 	public function __construct(
 		private readonly BabysitterRepository $babysitterRepository,
+		private readonly OptionRepository $optionRepository,
+		private readonly UserRepository $userRepository,
 		private readonly BabysitterMainFormFactory $babysitterMainFormFactory,
 		private readonly BabysitterAddressFormFactory $babysitterAddressFormFactory,
 		private readonly BabysitterEducationFormFactory $babysitterEducationFormFactory,
@@ -70,8 +73,6 @@ class BabysitterPresenter extends AdminPresenter
 		private readonly HhsPresentationService $hhsPresentationService,
 		private readonly LoggerInterface $exportLogger,
 		private readonly ChangeAuditLogger $changeAuditLogger,
-		private readonly Explorer $database,
-		private readonly TurnusInvoicePaymentStatusService $turnusInvoicePaymentStatusService,
 	) {
 		parent::__construct();
 	}
@@ -110,13 +111,13 @@ class BabysitterPresenter extends AdminPresenter
 		$this->template->status = $status;
 		$this->template->firstLetter = $firstLetter;
 
-		$this->template->countries = $this->babysitterRepository->findCountryOptions();
-		$this->template->languages = $this->babysitterRepository->findLanguageOptions();
-		$this->template->workingStatuses = $this->babysitterRepository->findWorkingStatusOptions();
-		$this->template->genders = $this->babysitterRepository->findGenderOptions();
-		$this->template->yesNoOptions = $this->babysitterRepository->findYesNoOptions();
-		$this->template->agencies = $this->babysitterRepository->findAgencyOptions();
-		$this->template->statuses = $this->babysitterRepository->findStatusOptions();
+		$this->template->countries = $this->optionRepository->findOptions(Codelist::COUNTRY);
+		$this->template->languages = $this->optionRepository->findOptions(Codelist::LANGUAGE);
+		$this->template->workingStatuses = $this->optionRepository->findOptions(Codelist::WORKING_STATUS);
+		$this->template->genders = $this->optionRepository->findOptions(Codelist::GENDER);
+		$this->template->yesNoOptions = $this->optionRepository->findOptions(Codelist::YES_NO);
+		$this->template->agencies = $this->optionRepository->findOptions(Codelist::AGENCY);
+		$this->template->statuses = $this->optionRepository->findOptions(Codelist::BABYSITTER_STATUS);
 
 		$this->template->canManageBabysitter = $this->getUser()->isAllowed(Resource::BABYSITTER->value);
 	}
@@ -160,8 +161,7 @@ class BabysitterPresenter extends AdminPresenter
 		$this->template->canManageBabysitter = $this->getUser()->isAllowed(Resource::BABYSITTER->value);
 		$this->template->canOpenFamily = $this->getUser()->isAllowed(Resource::FAMILY->value);
 		$this->template->canOpenTurnus = $this->getUser()->isAllowed(Resource::TURNUS->value);
-		$turnusRows = $this->activeTab === 'main' ? $this->babysitterRepository->findTurnusRowsForBabysitter($id) : [];
-		$this->template->turnusRows = $this->markTurnusRowsWithInvoiceStatus($turnusRows);
+		$this->template->turnusRows = $this->activeTab === 'main' ? $this->babysitterRepository->findTurnusRowsForBabysitter($id) : [];
 		$this->template->pdfExists = $this->babysitterPdfService->exists($id);
 		$this->template->pdfGeneratedAt = $this->babysitterPdfService->getGeneratedAt($id);
 		if ($this->activeTab === 'pdf' && (int) $this->babysitter['type'] === 1) {
@@ -187,19 +187,7 @@ class BabysitterPresenter extends AdminPresenter
 	{
 		$this->assertCanManage();
 
-		$babysitter = $this->babysitterRepository->findUpdateRow($id);
-		if ($babysitter === null) {
-			if ($this->isAjax()) {
-				$this->sendJson(['success' => false, 'message' => 'Opatrovateľka neexistuje.']);
-			}
-			$this->error('Opatrovateľka neexistuje.', 404);
-		}
-		if ((int) $babysitter['type'] !== 1) {
-			if ($this->isAjax()) {
-				$this->sendJson(['success' => false, 'message' => 'PDF je dostupné iba pre opatrovateľky.']);
-			}
-			$this->error('PDF je dostupné iba pre opatrovateľky.', 403);
-		}
+		$this->assertPdfAvailable($id);
 
 		try {
 			$this->babysitterPdfService->generate($id);
@@ -221,6 +209,7 @@ class BabysitterPresenter extends AdminPresenter
 	public function handleDownloadPdf(int $id): void
 	{
 		$this->assertCanManage();
+		$this->assertPdfAvailable($id);
 
 		$path = $this->babysitterPdfService->getAbsolutePath($id);
 		if (!is_file($path)) {
@@ -228,6 +217,28 @@ class BabysitterPresenter extends AdminPresenter
 		}
 
 		$this->sendResponse(new FileResponse($path, 'babysitter-' . $id . '.pdf', 'application/pdf'));
+	}
+
+	/**
+	 * The ID comes from the URL and the file stays on the disk, so the card itself has to be available.
+	 */
+	private function assertPdfAvailable(int $id): void
+	{
+		$babysitter = $this->babysitterRepository->findUpdateRow($id);
+		if ($babysitter === null) {
+			$this->refusePdf('Opatrovateľka neexistuje.', 404);
+		}
+		if ((int) $babysitter['type'] !== PersonType::BABYSITTER->value) {
+			$this->refusePdf('PDF je dostupné iba pre opatrovateľky.', 403);
+		}
+	}
+
+	private function refusePdf(string $message, int $code): never
+	{
+		if ($this->isAjax()) {
+			$this->sendJson(['success' => false, 'message' => $message]);
+		}
+		$this->error($message, $code);
 	}
 
 	public function handleDownloadHhsPresentation(): void
@@ -281,12 +292,13 @@ class BabysitterPresenter extends AdminPresenter
 
 		return $this->babysitterMainFormFactory->create(
 			$babysitter,
-			$this->babysitterRepository->findTypeSelectOptions(),
-			$this->babysitterRepository->findAgencySelectOptions(),
-			$this->babysitterRepository->findWorkingStatusSelectOptions(),
-			$this->babysitterRepository->findStatusSelectOptions(),
-			$this->babysitterRepository->findUserSelectOptions(),
-			$this->babysitterRepository->findBlacklistSelectOptions(),
+			// Without "---": a card with no type is in neither the list of babysitters nor the list of workers.
+			$this->optionRepository->findOptions(Codelist::PERSON_TYPE),
+			$this->optionRepository->findOptions(Codelist::AGENCY, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::WORKING_STATUS, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::BABYSITTER_STATUS, withEmpty: true),
+			$this->userRepository->findOptions([(int) $babysitter['firstContactUserId']]),
+			$this->optionRepository->findOptions(Codelist::YES_NO, withEmpty: true),
 		);
 	}
 
@@ -316,8 +328,8 @@ class BabysitterPresenter extends AdminPresenter
 	{
 		return $this->babysitterAddressFormFactory->create(
 			$this->getBabysitter(),
-			$this->babysitterRepository->findGenderSelectOptions(),
-			$this->babysitterRepository->findCountrySelectOptions(),
+			$this->optionRepository->findOptions(Codelist::GENDER, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::COUNTRY, withEmpty: true),
 		);
 	}
 
@@ -325,10 +337,10 @@ class BabysitterPresenter extends AdminPresenter
 	{
 		return $this->babysitterEducationFormFactory->create(
 			$this->getBabysitter(),
-			$this->babysitterRepository->findEducationSelectOptions(),
-			$this->babysitterRepository->findDrivingLicenceSelectOptions(),
-			$this->babysitterRepository->findYesNoSelectOptions(),
-			$this->babysitterRepository->findLanguageSelectOptions(),
+			$this->optionRepository->findOptions(Codelist::EDUCATION, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::DRIVING_LICENCE, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::YES_NO, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::LANGUAGE, withEmpty: true),
 		);
 	}
 
@@ -342,10 +354,10 @@ class BabysitterPresenter extends AdminPresenter
 	{
 		return $this->babysitterProfileFormFactory->create(
 			$babysitter = $this->getBabysitter(),
-			$this->babysitterRepository->findSmokerSelectOptions(),
-			$this->babysitterRepository->findYesNoSelectOptions(),
-			$this->babysitterRepository->findAccommodationSelectOptions(),
-			$this->babysitterRepository->findDiseaseSelectOptions(),
+			$this->optionRepository->findOptions(Codelist::SMOKER, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::YES_NO, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::ACCOMMODATION_TYPE, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::DISEASE, withEmpty: true),
 			$this->babysitterRepository->findDiseaseIds((int) $babysitter['id']),
 		);
 	}
@@ -354,7 +366,7 @@ class BabysitterPresenter extends AdminPresenter
 	{
 		return $this->babysitterPdfFormFactory->create(
 			$this->getBabysitter(),
-			$this->babysitterRepository->findYesNoSelectOptions(),
+			$this->optionRepository->findOptions(Codelist::YES_NO, withEmpty: true),
 		);
 	}
 
@@ -364,7 +376,7 @@ class BabysitterPresenter extends AdminPresenter
 
 		return $this->babysitterWorkProfileFormFactory->create(
 			$babysitter,
-			$this->babysitterRepository->findWorkPositionSelectOptions(),
+			$this->optionRepository->findOptions(Codelist::WORK_POSITION, withEmpty: true),
 			$this->babysitterRepository->findQualificationIds((int) $babysitter['id']),
 			$this->babysitterRepository->findPreferenceIds((int) $babysitter['id']),
 		);
@@ -467,60 +479,6 @@ class BabysitterPresenter extends AdminPresenter
 		if (!$this->getUser()->isAllowed(Resource::BABYSITTER->value)) {
 			$this->error('Prístup zamietnutý', 403);
 		}
-	}
-
-	/**
-	 * @param list<array<string, mixed>> $turnusRows
-	 * @return list<array<string, mixed>>
-	 */
-	private function markTurnusRowsWithInvoiceStatus(array $turnusRows): array
-	{
-		$turnusIds = [];
-		foreach ($turnusRows as $turnus) {
-			$turnusId = (int) ($turnus['id'] ?? 0);
-			if ($turnusId > 0) {
-				$turnusIds[] = $turnusId;
-			}
-		}
-		$turnusIds = array_values(array_unique($turnusIds));
-
-		$invoiceRows = [];
-		if ($turnusIds !== []) {
-			$t = TurnusTableMap::TABLE_NAME;
-			$fa = StatusFaTableMap::TABLE_NAME;
-			$placeholders = implode(', ', array_fill(0, count($turnusIds), '?'));
-
-			$sql = "
-				SELECT
-					$t." . TurnusTableMap::COL_ID . " AS id,
-					$t." . TurnusTableMap::COL_INVOICE_STATUS . " AS invoice_status,
-					$fa." . StatusFaTableMap::COL_STATUS . " AS invoice_status_label
-				FROM $t
-				LEFT JOIN $fa ON $fa." . StatusFaTableMap::COL_ID . " = $t." . TurnusTableMap::COL_INVOICE_STATUS . "
-				WHERE $t." . TurnusTableMap::COL_ID . " IN ($placeholders)
-			";
-
-			foreach ($this->database->queryArgs($sql, $turnusIds)->fetchAll() as $row) {
-				$invoiceRows[(int) $row->id] = [
-					'invoiceStatus' => (int) ($row->invoice_status ?? 0),
-					'invoiceStatusLabel' => (string) ($row->invoice_status_label ?? ''),
-				];
-			}
-		}
-
-		foreach ($turnusRows as $index => $turnus) {
-			$invoiceRow = $invoiceRows[(int) ($turnus['id'] ?? 0)] ?? null;
-			$isInvoiceUnpaid = $invoiceRow !== null
-				&& $this->turnusInvoicePaymentStatusService->isInvoiceUnpaid((int) $invoiceRow['invoiceStatus']);
-			$invoiceStatusLabel = trim((string) ($invoiceRow['invoiceStatusLabel'] ?? ''));
-
-			$turnusRows[$index]['isInvoiceUnpaid'] = $isInvoiceUnpaid;
-			$turnusRows[$index]['invoiceTooltip'] = $isInvoiceUnpaid
-				? 'Stav faktúry: ' . ($invoiceStatusLabel !== '' ? $invoiceStatusLabel : 'bez statusu FA')
-				: '';
-		}
-
-		return $turnusRows;
 	}
 
 	private function normalizeTab(?string $tab, ?int $address, ?int $education, ?int $profil, ?int $workProfile, ?int $documents, ?int $pdf, ?int $video): string

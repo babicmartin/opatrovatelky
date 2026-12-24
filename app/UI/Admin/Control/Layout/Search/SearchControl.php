@@ -6,7 +6,7 @@ use App\Model\Enum\Acl\Resource;
 use App\Model\Repository\SearchRepository;
 use Nette\Application\UI\Control;
 use Nette\Security\User;
-use Tracy\Debugger;
+use Psr\Log\LoggerInterface;
 
 class SearchControl extends Control
 {
@@ -23,6 +23,7 @@ class SearchControl extends Control
 	public function __construct(
 		private readonly SearchRepository $searchRepository,
 		private readonly User $user,
+		private readonly LoggerInterface $logger,
 	) {
 	}
 
@@ -43,12 +44,7 @@ class SearchControl extends Control
 		$term = trim($term);
 		$rows = $this->searchRepository->search($type, $term);
 
-		Debugger::log(sprintf(
-			'Search request: type=%d, term="%s", results=%d',
-			$type,
-			$term,
-			count($rows),
-		), 'search');
+		$this->logSearch('Search request.', $type, $term, count($rows));
 
 		$template = $this->createTemplate();
 		$template->setFile(__DIR__ . '/templates/SearchResults.latte');
@@ -88,12 +84,7 @@ class SearchControl extends Control
 			];
 		}
 
-		Debugger::log(sprintf(
-			'Mobile search request: type=%s, term="%s", results=%d',
-			$type === null ? 'all' : (string) $type,
-			$term,
-			array_sum($counts),
-		), 'search');
+		$this->logSearch('Mobile search request.', $type, $term, array_sum($counts));
 
 		$template = $this->createTemplate();
 		$template->setFile(__DIR__ . '/templates/SearchResultsMobile.latte');
@@ -107,6 +98,18 @@ class SearchControl extends Control
 		$html = (string) ob_get_clean();
 
 		$this->getPresenter()->sendJson(['html' => $html, 'counts' => $counts]);
+	}
+
+	/**
+	 * The term is a name of a client, so only its length is logged. Not through Tracy, which adds the request URL.
+	 */
+	private function logSearch(string $message, ?int $type, string $term, int $resultCount): void
+	{
+		$this->logger->info($message, [
+			'type' => $type ?? 'all',
+			'termLength' => mb_strlen($term),
+			'results' => $resultCount,
+		]);
 	}
 
 	/**

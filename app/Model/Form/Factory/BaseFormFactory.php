@@ -2,7 +2,9 @@
 
 namespace App\Model\Form\Factory;
 
+use Nette\Application\ForbiddenRequestException;
 use Nette\Application\UI\Form;
+use Nette\Utils\Json;
 
 class BaseFormFactory
 {
@@ -28,6 +30,32 @@ class BaseFormFactory
 		$form->addHidden('id', (string) $recordId);
 		$form->onSubmit[] = static function (Form $form): void {
 			$form->getPresenter()->redirect('this');
+		};
+
+		return $form;
+	}
+
+	/**
+	 * Form with a single button that asks for a confirmation in the browser. The record belongs to the name
+	 * of the form component, never to a field. An invalid form, one without the token included, ends as 403.
+	 *
+	 * @param callable(): void $onSuccess
+	 */
+	public function createConfirmed(
+		string $name,
+		string $caption,
+		string $cssClass,
+		string $confirmMessage,
+		string $invalidMessage,
+		callable $onSuccess,
+	): Form {
+		$form = $this->create();
+		$form->addSubmit($name, $caption)
+			->setHtmlAttribute('class', $cssClass)
+			->setHtmlAttribute('onclick', 'return confirm(' . Json::encode($confirmMessage) . ');');
+		$form->onSuccess[] = $onSuccess;
+		$form->onError[] = static function () use ($invalidMessage): never {
+			throw new ForbiddenRequestException($invalidMessage);
 		};
 
 		return $form;

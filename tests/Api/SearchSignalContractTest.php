@@ -7,6 +7,9 @@ use App\Model\Repository\SearchRepository;
 use App\Model\Table\AgencyTableMap;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\PartnerTableMap;
+use Monolog\Handler\TestHandler;
+use Monolog\Logger;
+use Monolog\LogRecord;
 use Nette\Application\BadRequestException;
 use Nette\Application\IPresenterFactory;
 use Nette\Application\Request as ApplicationRequest;
@@ -123,6 +126,31 @@ final class SearchSignalContractTest extends DatabaseTestCase
 		self::assertSame(1, $payload['counts'][SearchRepository::TYPE_FAMILY]);
 		self::assertStringNotContainsString('Hladanapartner', $payload['html']);
 		self::assertStringNotContainsString('Hladanaagentura', $payload['html']);
+	}
+
+	public function testSearchedNameIsNotWrittenToTheLog(): void
+	{
+		$this->loginAs(UserRole::ADMIN);
+		TestDatabase::createFamily([FamilyTableMap::COL_SURNAME => 'Hladana']);
+		$logger = $this->getContainer()->getByType(Logger::class);
+		$log = new TestHandler();
+		$logger->pushHandler($log);
+
+		try {
+			$this->dispatchSearch(SearchRepository::TYPE_FAMILY, 'Hladana');
+			$this->dispatchSearch(null, 'Hladana', 'Admin:Home', 'search-searchMobile');
+		} finally {
+			$logger->popHandler();
+		}
+
+		$contexts = array_map(static fn (LogRecord $record): array => $record->context, $log->getRecords());
+		self::assertSame([
+			['type' => SearchRepository::TYPE_FAMILY, 'termLength' => 7, 'results' => 1],
+			['type' => 'all', 'termLength' => 7, 'results' => 1],
+		], $contexts);
+		foreach ($log->getRecords() as $record) {
+			self::assertStringNotContainsString('Hladana', (string) json_encode($record->toArray()));
+		}
 	}
 
 	public function testDealerMaySearchPartnersAndAgencies(): void

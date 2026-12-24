@@ -2,6 +2,7 @@
 
 namespace App\UI\Admin\Form\Agency\AgencyUpdate;
 
+use App\Model\DTO\Agency\AgencyDetail;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Form\Factory\BaseFormFactory;
 use Nette\Application\UI\Form;
@@ -16,12 +17,11 @@ final readonly class AgencyUpdateFormFactory
 	}
 
 	/**
-	 * @param array<string, mixed> $agency
 	 * @param array<int, string> $countryOptions
 	 * @param array<int, string> $statusOptions
 	 */
 	public function create(
-		array $agency,
+		AgencyDetail $agency,
 		array $countryOptions,
 		array $statusOptions,
 	): Form {
@@ -29,55 +29,55 @@ final readonly class AgencyUpdateFormFactory
 			throw new \Nette\Application\ForbiddenRequestException('Prístup zamietnutý');
 		}
 
-		$form = $this->baseFormFactory->createAutosave('agency-update-form', (int) $agency['id']);
+		$form = $this->baseFormFactory->createAutosave('agency-update-form', $agency->id);
 		$form->addText('name', 'Názov firmy')
-			->setDefaultValue((string) $agency['name'])
+			->setDefaultValue($agency->name)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('street', 'Ulica')
-			->setDefaultValue((string) $agency['street'])
+			->setDefaultValue($agency->street)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('streetNumber', 'Číslo ulice')
-			->setDefaultValue((string) $agency['streetNumber'])
+			->setDefaultValue($agency->streetNumber)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('psc', 'PSČ')
-			->setDefaultValue((string) $agency['psc'])
+			->setDefaultValue($agency->psc)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('city', 'Mesto')
-			->setDefaultValue((string) $agency['city'])
+			->setDefaultValue($agency->city)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addSelect('state', 'Krajina', $countryOptions)
-			->setDefaultValue((int) $agency['state'])
+			->setDefaultValue($agency->countryId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addText('dateStart', 'Začiatok spolupráce')
-			->setDefaultValue($agency['dateStart'] instanceof \DateTimeImmutable ? $agency['dateStart']->format('d.m.Y') : '')
+			->setDefaultValue($agency->dateStart?->format('d.m.Y') ?? '')
 			->setHtmlAttribute('class', 'form-control updateDate datepicker js-autosave-control')
 			->setHtmlAttribute('autocomplete', 'off');
 		$form->addText('personSurname', 'Kontaktná osoba - priezvisko')
-			->setDefaultValue((string) $agency['personSurname'])
+			->setDefaultValue($agency->personSurname)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('personName', 'Kontaktná osoba - meno')
-			->setDefaultValue((string) $agency['personName'])
+			->setDefaultValue($agency->personName)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('ico', 'IČO')
-			->setDefaultValue((string) $agency['ico'])
+			->setDefaultValue($agency->ico)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('icDph', 'IČ DPH')
-			->setDefaultValue((string) $agency['icDph'])
+			->setDefaultValue($agency->icDph)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('web', 'Web')
-			->setDefaultValue((string) $agency['web'])
+			->setDefaultValue($agency->web)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('phone', 'Telefónne číslo')
-			->setDefaultValue((string) $agency['phone'])
+			->setDefaultValue($agency->phone)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('email', 'Email')
-			->setDefaultValue((string) $agency['email'])
+			->setDefaultValue($agency->email)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addSelect('status', 'Status', $statusOptions)
-			->setDefaultValue((int) $agency['status'])
+			->setDefaultValue($agency->statusId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addTextArea('notice', 'Poznámka')
-			->setDefaultValue((string) $agency['notice'])
+			->setDefaultValue($agency->notice)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control h300');
 
 		return $form;

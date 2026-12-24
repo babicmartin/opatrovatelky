@@ -5,9 +5,9 @@
 {varType ?int $agency}
 {varType int $order}
 {varType string $listMode}
-{varType array $statuses}
-{varType array $countries}
-{varType array $agencies}
+{varType array<int, string> $statuses}
+{varType array<int, string> $countries}
+{varType array<int, string> $agencies}
 {varType bool $canManageTurnus}
 
 {block pageTitle}Turnusy{/block}
@@ -50,7 +50,7 @@
 				<div class="fw-bold">Status:</div>
 				<select name="filter-turnus-status" id="filter-turnus-status" class="form-select filter-turnus">
 					<option value="">---</option>
-					<option n:foreach="$statuses as $statusId => $statusLabel" value="{$statusId}" n:if="$statusId > 0" n:attr="selected: $status === $statusId">{$statusLabel}</option>
+					<option n:foreach="$statuses as $statusId => $statusLabel" value="{$statusId}" n:attr="selected: $status === $statusId">{$statusLabel}</option>
 				</select>
 			</div>
 		</div>

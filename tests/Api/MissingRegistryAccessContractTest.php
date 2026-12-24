@@ -323,6 +323,47 @@ final class MissingRegistryAccessContractTest extends DatabaseTestCase
 	}
 
 	/**
+	 * Somebody deactivated gets no new absence, but nothing disappears: the old one is still
+	 * in the calendar and a manager can change it without handing it to somebody else.
+	 */
+	public function testInactiveColleagueKeepsTheOldRecordButGetsNoNewOne(): void
+	{
+		$this->loginAs(UserRole::CEO);
+		$inactiveId = $this->createUser(UserRole::DEALER_JUNIOR, 'inactive');
+		$neverPresentId = $this->createUser(UserRole::DEALER_JUNIOR, 'unknown');
+		$recordId = $this->insertRecord($inactiveId);
+		$this->getDatabase()->table(UserTableMap::TABLE_NAME)
+			->where(UserTableMap::COL_ID, [$inactiveId, $neverPresentId])
+			->update([UserTableMap::COL_ACTIVE => 2]);
+
+		$html = $this->renderPresenter(self::Presenter, $this->calendarParams());
+		self::assertStringContainsString('Pôvodná poznámka', $html);
+		$select = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8')->querySelector('#frm-missingCalendar-entryForm [name="userId"]');
+		self::assertNotNull($select?->querySelector('option[value="' . $inactiveId . '"]'));
+		self::assertNull($select->querySelector('option[value="' . $neverPresentId . '"]'));
+
+		$values = $this->readForm($html, 'frm-missingCalendar-entryForm') + [
+			'userId' => (string) $inactiveId,
+			'dateFrom' => $this->openDay(20),
+			'dateTo' => $this->openDay(21),
+			'types' => ['dovolenka'],
+			'notice' => 'Zmenená poznámka',
+			'save' => '1',
+		];
+		$refused = $this->payload($this->send('POST', $this->calendarParams(), $values + ['id' => '0']));
+		self::assertNotTrue($refused['success'] ?? null);
+		self::assertStringContainsString('aktívnemu kolegovi', (string) json_encode($refused, JSON_UNESCAPED_UNICODE));
+		self::assertSame($recordId, $this->singleRecordId());
+
+		$changed = $this->payload($this->send('POST', $this->calendarParams(), $values + ['id' => (string) $recordId]));
+		self::assertTrue($changed['success'] ?? null);
+		$row = $this->readRecord($recordId);
+		self::assertSame($inactiveId, $row[MissingRegistryTableMap::COL_USER_ID]);
+		self::assertSame($this->openDay(20), $row[MissingRegistryTableMap::COL_DATE_FROM]);
+		self::assertSame('Zmenená poznámka', $row[MissingRegistryTableMap::COL_NOTICE]);
+	}
+
+	/**
 	 * Posted values that must leave the table empty, with a part of the error shown in the dialog.
 	 *
 	 * @return iterable<string, array{array<string, mixed>, string}>

@@ -2,6 +2,7 @@
 
 namespace Tests\Integration\Repository;
 
+use App\Model\Query\Audit\AuditUserQuery;
 use App\Model\Repository\ChangeLogRepository;
 use App\Model\Table\ChangeLogTableMap;
 use App\Model\Table\FamilyTableMap;
@@ -106,7 +107,7 @@ final class ChangeLogRepositoryReadTest extends DatabaseTestCase
 		self::assertSame($familyId, $createdRows[0]['entityId']);
 	}
 
-	public function testFindUserOptionsReturnsOnlyUsersWithChangeRows(): void
+	public function testUserFilterOffersOnlyUsersWithChangeRows(): void
 	{
 		$userWithChanges = TestDatabase::createUser([
 			UserTableMap::COL_NAME => 'Changed',
@@ -131,7 +132,7 @@ final class ChangeLogRepositoryReadTest extends DatabaseTestCase
 			'metadata' => null,
 		]);
 
-		self::assertSame([(string) $userWithChanges => 'Changed User'], $this->repository()->findUserOptions());
+		self::assertSame([$userWithChanges => 'Changed User'], $this->getContainer()->getByType(AuditUserQuery::class)->findChangeLogUsers());
 	}
 
 	/**

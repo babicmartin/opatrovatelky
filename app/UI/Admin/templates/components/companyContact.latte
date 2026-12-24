@@ -1,0 +1,12 @@
+{varType App\Model\DTO\Company\CompanyListRow $row}
+
+{* The web may be stored without "http://" and the e-mail as "Name <address>", where only the name is shown. *}
+{var $web = trim($row->web)}
+{var $webLink = $web === '' || str_starts_with($web, 'http') ? $web : 'http://' . $web}
+<div>
+	<a n:if="$row->web !== ''" href="{$webLink}" class="filterLink" target="_blank">{$row->web}</a>
+</div>
+<div>{$row->phone}</div>
+<div>
+	<a n:if="$row->email !== ''" href="mailto:{$row->email}" class="filterLink">{strip_tags($row->email)}</a>
+</div>

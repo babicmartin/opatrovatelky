@@ -51,13 +51,35 @@ class UserRepository extends BaseRepository
 	}
 
 	/**
+	 * People offered in a <select>: active users below the administrator, ordered by surname.
+	 *
+	 * @param list<int> $savedUserIds people already saved in the record; they stay on offer
+	 *                                even as an administrator or after they were deactivated
 	 * @return array<int, string>
 	 */
-	public function findSelectOptions(): array
+	public function findOptions(array $savedUserIds = []): array
 	{
 		$options = [0 => '---'];
-		foreach ($this->findAssignable() as $row) {
-			$options[(int) $row->id] = $this->formatFullName($row);
+		$assignable = $this->findAssignable()
+			->where(UserTableMap::COL_ACTIVE, 1)
+			->order(UserTableMap::COL_NAME . ' ASC');
+		foreach ($assignable as $row) {
+			$options[(int) $row->{UserTableMap::COL_ID}] = $this->formatOption($row);
+		}
+
+		$missingIds = array_values(array_filter(
+			$savedUserIds,
+			static fn (int $userId): bool => $userId > 0 && !isset($options[$userId]),
+		));
+		if ($missingIds === []) {
+			return $options;
+		}
+
+		$saved = $this->findAll()
+			->where(UserTableMap::COL_ID, $missingIds)
+			->order(UserTableMap::COL_SECOND_NAME . ' ASC, ' . UserTableMap::COL_NAME . ' ASC');
+		foreach ($saved as $row) {
+			$options[(int) $row->{UserTableMap::COL_ID}] = $this->formatOption($row);
 		}
 
 		return $options;
@@ -101,6 +123,11 @@ class UserRepository extends BaseRepository
 		return $this->findAll()
 			->where(UserTableMap::COL_PERMISSION . ' < ?', UserRole::ADMIN->getPermissionId())
 			->order(UserTableMap::COL_SECOND_NAME . ' ASC');
+	}
+
+	private function formatOption(ActiveRow $row): string
+	{
+		return trim($row->{UserTableMap::COL_SECOND_NAME} . ' ' . $row->{UserTableMap::COL_NAME});
 	}
 
 	private function formatFullName(ActiveRow $row): string
@@ -200,22 +227,6 @@ class UserRepository extends BaseRepository
 
 		foreach ($rows as $row) {
 			$options[(int) $row->{PermissionTableMap::COL_PERMISSION}] = (string) $row->{PermissionTableMap::COL_NAME};
-		}
-
-		return $options;
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findActiveOptions(): array
-	{
-		$options = [];
-		$rows = $this->database->table(ActiveTableMap::TABLE_NAME)
-			->order(ActiveTableMap::COL_ID . ' ASC');
-
-		foreach ($rows as $row) {
-			$options[(int) $row->{ActiveTableMap::COL_ID}] = (string) $row->{ActiveTableMap::COL_STATUS};
 		}
 
 		return $options;

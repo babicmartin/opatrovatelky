@@ -3,7 +3,9 @@
 namespace App\UI\Admin\UserManagement;
 
 use App\Model\DataProvider\Directory\StorageDirProvider;
+use App\Model\Enum\Codelist\Codelist;
 use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserPasswordUpdateForm;
+use App\Model\Repository\OptionRepository;
 use App\Model\Repository\UserRepository;
 use App\Model\Security\AccountPasswordService;
 use App\Model\Security\Authorization\UserAccessPolicy;
@@ -31,6 +33,7 @@ final class UserManagementPresenter extends AdminPresenter
 
 	public function __construct(
 		private readonly UserRepository $userRepository,
+		private readonly OptionRepository $optionRepository,
 		private readonly UserProfileUpdateFormFactory $userProfileUpdateFormFactory,
 		private readonly Passwords $passwords,
 		private readonly AccountPasswordService $accountPasswords,
@@ -128,7 +131,7 @@ final class UserManagementPresenter extends AdminPresenter
 		return $this->userProfileUpdateFormFactory->createAccessForm(
 			$this->createUserTemplateData($user),
 			$this->userRepository->findPermissionOptions($this->policy->canManageAdmins()),
-			$this->userRepository->findActiveOptions(),
+			$this->optionRepository->findOptions(Codelist::USER_ACTIVITY),
 		);
 	}
 

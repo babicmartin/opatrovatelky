@@ -14,7 +14,7 @@ final class BabysitterPdfFixture
 {
 	private const string TEMPLATE = '/app/Model/Service/Pdf/templates/babysitter.pdf.latte';
 
-	public static function data(): BabysitterPdfData
+	public static function data(string $translationPrefix = 'DE-'): BabysitterPdfData
 	{
 		$babysitter = [
 			'name' => 'Anna',
@@ -60,7 +60,7 @@ final class BabysitterPdfFixture
 				['id' => 2, 'german' => 'Diabetes'],
 			],
 			selectedDiseaseIds: [1],
-			translations: self::translations(),
+			translations: self::translations($translationPrefix),
 		);
 	}
 
@@ -87,12 +87,12 @@ final class BabysitterPdfFixture
 	/**
 	 * @return array<int, array{slovak:string,german:string}>
 	 */
-	private static function translations(): array
+	private static function translations(string $germanPrefix): array
 	{
 		$indexes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28];
 		$translations = [];
 		foreach ($indexes as $index) {
-			$translations[$index] = ['slovak' => 'SK-' . $index, 'german' => 'DE-' . $index];
+			$translations[$index] = ['slovak' => 'SK-' . $index, 'german' => $germanPrefix . $index];
 		}
 
 		return $translations;

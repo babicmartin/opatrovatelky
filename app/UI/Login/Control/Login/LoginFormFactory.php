@@ -5,6 +5,7 @@ namespace App\UI\Login\Control\Login;
 use App\Model\Form\DTO\Login\LoginForm\LoginFormDTO;
 use App\Model\Form\Factory\BaseFormFactory;
 use App\Model\Security\AdminAuthenticator;
+use App\Model\Security\KnownDeviceCookie;
 use App\Model\Security\LoginRateLimiter;
 use App\Model\Security\LoginRateLimitUnavailableException;
 use App\Model\Security\MediaAccessCookie;
@@ -32,6 +33,7 @@ class LoginFormFactory
 		private readonly LoginRateLimiter $loginRateLimiter,
 		private readonly SecurityAuditLogger $securityAuditLogger,
 		private readonly MediaAccessCookie $mediaAccessCookie,
+		private readonly KnownDeviceCookie $knownDeviceCookie,
 	) {	}
 
 	public function create(): Form
@@ -60,32 +62,35 @@ class LoginFormFactory
 			$this->securityAuditLogger->log('login_limit_unavailable', null, $email, [
 				'error' => ($exception->getPrevious() ?? $exception)::class,
 			]);
-			$this->logger->error('Login refused because the rate limit is unavailable: ' . $email);
+			$this->logger->error('Login refused because the rate limit is unavailable.');
 		}
 	}
 
 	/**
+	 * The application log names no e-mails, who tried to sign in is in the security audit log.
+	 *
 	 * @throws LoginRateLimitUnavailableException when the attempts cannot be read or this one cannot be stored
 	 */
 	private function tryLogin(Form $form, string $email, #[\SensitiveParameter] string $password, string $ipAddress): void
 	{
-		$blockedUntil = $this->loginRateLimiter->getBlockedUntil($email, $ipAddress);
+		$deviceId = $this->knownDeviceCookie->findDeviceId($email);
+		$blockedUntil = $this->loginRateLimiter->getBlockedUntil($email, $ipAddress, $deviceId);
 		if ($blockedUntil !== null) {
 			$form->addError('Prihlásenie sa nepodarilo');
 			$this->securityAuditLogger->log('login_blocked', null, $email, [
 				'blockedUntil' => $blockedUntil->format('Y-m-d H:i:s'),
 			]);
-			$this->logger->warning('Login blocked by rate limit: ' . $email);
+			$this->logger->warning('Login blocked by rate limit.');
 			return;
 		}
 
 		try {
 			$identity = $this->adminAuthenticator->authenticate($email, $password);
 		} catch (AuthenticationException) {
-			$this->loginRateLimiter->recordFailure($email, $ipAddress, 'authentication_failed');
+			$this->loginRateLimiter->recordFailure($email, $ipAddress, 'authentication_failed', $deviceId);
 			$this->securityAuditLogger->log('login_failed', null, $email);
 			$form->addError('Prihlásenie sa nepodarilo');
-			$this->logger->warning('Login failed: ' . $email);
+			$this->logger->warning('Login failed.');
 			return;
 		}
 
@@ -97,6 +102,9 @@ class LoginFormFactory
 		$this->session->regenerateId();
 		$this->mediaAccessCookie->issue();
 		$userId = $this->user->getId();
+		if (is_int($userId)) {
+			$this->knownDeviceCookie->issue($userId);
+		}
 		$this->securityAuditLogger->log('login_success', is_int($userId) ? $userId : null, $email);
 	}
 

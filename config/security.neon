@@ -18,3 +18,4 @@ services:
     - App\Model\Security\SecurityAuditLogger
     - App\Model\Security\AccountPasswordService
     - App\Model\Security\MediaAccessCookie(secret: %env.MEDIA_COOKIE_SECRET%)
+    - App\Model\Security\KnownDeviceCookie

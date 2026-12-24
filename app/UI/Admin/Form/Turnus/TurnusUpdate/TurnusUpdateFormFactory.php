@@ -8,7 +8,6 @@ use DateTimeImmutable;
 use Nette\Application\ForbiddenRequestException;
 use Nette\Application\UI\Form;
 use Nette\Security\User;
-use Nette\Utils\ArrayHash;
 
 final readonly class TurnusUpdateFormFactory
 {
@@ -120,32 +119,21 @@ final readonly class TurnusUpdateFormFactory
 	}
 
 	/**
+	 * Saved field by field, which also logs who changed what (SEC-038).
+	 *
 	 * @param array<string, mixed> $turnus
 	 * @param array<int, string> $statusA1Options
-	 * @param callable(int, int): void $onSuccess
 	 */
-	public function createStatusA1(array $turnus, array $statusA1Options, callable $onSuccess): Form
+	public function createStatusA1(array $turnus, array $statusA1Options): Form
 	{
 		if (!$this->user->isAllowed(Resource::TURNUS->value)) {
 			throw new ForbiddenRequestException('Prístup zamietnutý');
 		}
 
-		$form = $this->baseFormFactory->create();
-		$form->getElementPrototype()->setAttribute('class', 'turnus-status-a1-form js-autosave-form');
-		$form->addHidden('id', (string) $turnus['id']);
+		$form = $this->baseFormFactory->createAutosave('turnus-status-a1-form', (int) $turnus['id']);
 		$form->addSelect('statusA1', 'Status A1', $statusA1Options)
 			->setDefaultValue((int) $turnus['statusA1'])
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
-		$form->addSubmit('save', 'Uložiť')
-			->setHtmlAttribute('class', 'd-none');
-
-		$form->onSuccess[] = function (Form $form, ArrayHash $values) use ($onSuccess): void {
-			if (!$this->user->isAllowed(Resource::TURNUS->value)) {
-				throw new ForbiddenRequestException('Prístup zamietnutý');
-			}
-
-			$onSuccess((int) $values->id, (int) $values->statusA1);
-		};
 
 		return $form;
 	}

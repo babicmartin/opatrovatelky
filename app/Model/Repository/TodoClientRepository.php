@@ -2,7 +2,6 @@
 
 namespace App\Model\Repository;
 
-use App\Model\Form\DTO\Admin\Todo\TodoUpdate\TodoUpdateForm;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
 use App\Model\Table\StatusTodoTableMap;
@@ -73,6 +72,7 @@ class TodoClientRepository extends BaseRepository
 				st." . StatusTodoTableMap::COL_COLOR . " AS status_color,
 				f." . FamilyTableMap::COL_SURNAME . " AS family_surname,
 				f." . FamilyTableMap::COL_CLIENT_NUMBER . " AS family_client_number,
+				f." . FamilyTableMap::COL_DELETED . " AS family_deleted,
 				b." . OpatrovatelkaTableMap::COL_SURNAME . " AS babysitter_surname,
 				b." . OpatrovatelkaTableMap::COL_CLIENT_NUMBER . " AS babysitter_client_number,
 				uf." . UserTableMap::COL_ACRONYM . " AS from_user_acronym,
@@ -155,6 +155,7 @@ class TodoClientRepository extends BaseRepository
 				st." . StatusTodoTableMap::COL_COLOR . " AS status_color,
 				f." . FamilyTableMap::COL_SURNAME . " AS family_surname,
 				f." . FamilyTableMap::COL_CLIENT_NUMBER . " AS family_client_number,
+				f." . FamilyTableMap::COL_DELETED . " AS family_deleted,
 				b." . OpatrovatelkaTableMap::COL_SURNAME . " AS babysitter_surname,
 				b." . OpatrovatelkaTableMap::COL_CLIENT_NUMBER . " AS babysitter_client_number,
 				uf." . UserTableMap::COL_ACRONYM . " AS from_user_acronym,
@@ -239,116 +240,6 @@ class TodoClientRepository extends BaseRepository
 		];
 	}
 
-	public function updateFromForm(TodoUpdateForm $form): int
-	{
-		return $this->update($form->id, [
-			TodoClientTableMap::COL_FAMILY_ID => $form->familyId,
-			TodoClientTableMap::COL_BABYSITTER_ID => $form->babysitterId,
-			TodoClientTableMap::COL_TODO_FROM_USER => $form->todoFromUser,
-			TodoClientTableMap::COL_TODO_TO_USER_1 => $form->todoToUser1,
-			TodoClientTableMap::COL_TODO_TO_USER_2 => $form->todoToUser2,
-			TodoClientTableMap::COL_TODO_CREATED => $form->todoCreated?->format('Y-m-d'),
-			TodoClientTableMap::COL_TODO_DEADLINE => $form->todoDeadline?->format('Y-m-d'),
-			TodoClientTableMap::COL_STATUS => $form->status,
-			TodoClientTableMap::COL_TITLE => $form->title,
-			TodoClientTableMap::COL_DESCRIPTION => $form->description,
-			TodoClientTableMap::COL_ANSWER => $form->answer,
-		]);
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findFamilyOptions(int $selectedId = 0): array
-	{
-		$options = [0 => '---'];
-		$rows = $this->database->table(FamilyTableMap::TABLE_NAME)
-			->where(FamilyTableMap::COL_ACTIVE, 1)
-			->order(FamilyTableMap::COL_SURNAME . ' ASC, ' . FamilyTableMap::COL_NAME . ' ASC');
-
-		foreach ($rows as $row) {
-			$options[(int) $row->{FamilyTableMap::COL_ID}] = trim((string) $row->{FamilyTableMap::COL_SURNAME} . ' ' . (string) $row->{FamilyTableMap::COL_NAME} . ' ' . (string) $row->{FamilyTableMap::COL_CLIENT_NUMBER});
-		}
-
-		if ($selectedId > 0 && !isset($options[$selectedId])) {
-			$row = $this->database->table(FamilyTableMap::TABLE_NAME)->get($selectedId);
-			if ($row !== null) {
-				$options[$selectedId] = trim((string) $row->{FamilyTableMap::COL_SURNAME} . ' ' . (string) $row->{FamilyTableMap::COL_NAME} . ' ' . (string) $row->{FamilyTableMap::COL_CLIENT_NUMBER});
-			}
-		}
-
-		return $options;
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findBabysitterOptions(int $selectedId = 0): array
-	{
-		$options = [0 => '---'];
-		$rows = $this->database->table(OpatrovatelkaTableMap::TABLE_NAME)
-			->where(OpatrovatelkaTableMap::COL_ACTIVE, 1)
-			->order(OpatrovatelkaTableMap::COL_SURNAME . ' ASC, ' . OpatrovatelkaTableMap::COL_NAME . ' ASC');
-
-		foreach ($rows as $row) {
-			$options[(int) $row->{OpatrovatelkaTableMap::COL_ID}] = trim((string) $row->{OpatrovatelkaTableMap::COL_SURNAME} . ' ' . (string) $row->{OpatrovatelkaTableMap::COL_NAME} . ' ' . (string) $row->{OpatrovatelkaTableMap::COL_CLIENT_NUMBER});
-		}
-
-		if ($selectedId > 0 && !isset($options[$selectedId])) {
-			$row = $this->database->table(OpatrovatelkaTableMap::TABLE_NAME)->get($selectedId);
-			if ($row !== null) {
-				$options[$selectedId] = trim((string) $row->{OpatrovatelkaTableMap::COL_SURNAME} . ' ' . (string) $row->{OpatrovatelkaTableMap::COL_NAME} . ' ' . (string) $row->{OpatrovatelkaTableMap::COL_CLIENT_NUMBER});
-			}
-		}
-
-		return $options;
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findStatusOptions(): array
-	{
-		$options = [0 => '---'];
-		$rows = $this->database->table(StatusTodoTableMap::TABLE_NAME)
-			->order(StatusTodoTableMap::COL_STATUS . ' ASC');
-
-		foreach ($rows as $row) {
-			$options[(int) $row->{StatusTodoTableMap::COL_ID}] = (string) $row->{StatusTodoTableMap::COL_STATUS};
-		}
-
-		return $options;
-	}
-
-	/**
-	 * @param list<int> $selectedIds
-	 * @return array<int, string>
-	 */
-	public function findUserOptions(array $selectedIds = []): array
-	{
-		$options = [0 => '---'];
-		$rows = $this->database->table(UserTableMap::TABLE_NAME)
-			->where(UserTableMap::COL_PERMISSION . ' < ?', 10)
-			->order(UserTableMap::COL_SECOND_NAME . ' ASC');
-
-		foreach ($rows as $row) {
-			$options[(int) $row->{UserTableMap::COL_ID}] = trim((string) $row->{UserTableMap::COL_NAME} . ' ' . (string) $row->{UserTableMap::COL_SECOND_NAME});
-		}
-
-		foreach ($selectedIds as $selectedId) {
-			if ($selectedId <= 0 || isset($options[$selectedId])) {
-				continue;
-			}
-
-			$row = $this->database->table(UserTableMap::TABLE_NAME)->get($selectedId);
-			if ($row !== null) {
-				$options[$selectedId] = trim((string) $row->{UserTableMap::COL_NAME} . ' ' . (string) $row->{UserTableMap::COL_SECOND_NAME});
-			}
-		}
-
-		return $options;
-	}
-
 	public function createEmptyTodo(int $createdByUserId): int
 	{
 		$row = $this->insert([
@@ -374,6 +265,7 @@ class TodoClientRepository extends BaseRepository
 				'id' => (int) $row->id,
 				'title' => (string) ($row->title ?? ''),
 				'familyId' => (int) ($row->family_id ?? 0),
+				'isFamilyDeleted' => (int) $row->family_deleted === 1,
 				'familySurname' => (string) ($row->family_surname ?? ''),
 				'familyClientNumber' => (string) ($row->family_client_number ?? ''),
 				'babysitterId' => (int) ($row->babysitter_id ?? 0),

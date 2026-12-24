@@ -1,0 +1,125 @@
+{varType App\Model\Enum\DeletedRecord\DeletedRecordTab[] $tabs}
+{varType App\Model\Enum\DeletedRecord\DeletedRecordTab $currentTab}
+{varType list<App\Model\DTO\DeletedRecord\DeletedFamilyRow>|list<App\Model\DTO\DeletedRecord\DeletedTurnusRow> $rows}
+{varType int $totalCount}
+{varType App\Model\Utils\Paginator\Paginator $paginator}
+
+{define statusBadge, string $label, string $color}
+	<span n:if="$label !== ''" class="badge" style={['background-color' => $color]}>{$label}</span>
+{/define}
+
+{define deletion, string $deletedByName, ?DateTimeImmutable $deletedAt}
+	<td class="text-nowrap">{if $deletedByName !== ''}{$deletedByName}{else}<span class="text-muted">neznáme</span>{/if}</td>
+	<td class="text-nowrap">{if $deletedAt !== null}{$deletedAt|date:'j.n.Y H:i'}{else}<span class="text-muted">neznáme</span>{/if}</td>
+{/define}
+
+{define families, array $rows}
+	<table id="deletedFamilies" class="table table-striped table-bordered align-middle">
+		<thead class="thead">
+			<tr>
+				<th>Číslo klienta</th>
+				<th>Meno</th>
+				<th>Typ</th>
+				<th>Partner</th>
+				<th>Stav</th>
+				<th>Zmazal</th>
+				<th>Kedy</th>
+				<th></th>
+			</tr>
+		</thead>
+		<tbody>
+			{foreach $rows as $row}
+				{varType App\Model\DTO\DeletedRecord\DeletedFamilyRow $row}
+				<tr>
+					<td class="text-nowrap">{$row->clientNumber}</td>
+					<td>{$row->surname} {$row->name}</td>
+					<td>{$row->type->label()}</td>
+					<td>{$row->partnerName}</td>
+					<td>{include statusBadge, $row->statusLabel, $row->statusColor}</td>
+					{include deletion, $row->deletedByName, $row->deletedAt}
+					<td class="text-end">{form "restoreFamilyForm-$row->id"}{input restore}{/form}</td>
+				</tr>
+			{else}
+				<tr>
+					<td colspan="8" class="text-center text-muted">Žiadna rodina ani projekt nie sú zmazané.</td>
+				</tr>
+			{/foreach}
+		</tbody>
+	</table>
+{/define}
+
+{define turnuses, array $rows}
+	<table id="deletedTurnuses" class="table table-striped table-bordered align-middle">
+		<thead class="thead">
+			<tr>
+				<th>Turnus</th>
+				<th>Rodina</th>
+				<th>Opatrovateľka</th>
+				<th>Od</th>
+				<th>Do</th>
+				<th>Stav</th>
+				<th>Faktúra</th>
+				<th>Zmazal</th>
+				<th>Kedy</th>
+				<th></th>
+			</tr>
+		</thead>
+		<tbody>
+			{foreach $rows as $row}
+				{varType App\Model\DTO\DeletedRecord\DeletedTurnusRow $row}
+				<tr>
+					<td>{$row->id}</td>
+					<td>{$row->familyName}{if $row->isFamilyDeleted} <span class="text-muted">(zmazaná)</span>{/if}</td>
+					<td>{$row->babysitterName}</td>
+					<td class="text-nowrap">{$row->dateFrom|date:'j.n.Y'}</td>
+					<td class="text-nowrap">{$row->dateTo|date:'j.n.Y'}</td>
+					<td>{include statusBadge, $row->statusLabel, $row->statusColor}</td>
+					<td>
+						{include statusBadge, $row->invoiceStatusLabel, $row->invoiceStatusColor}
+						<div n:if="$row->preinvoiceNumber !== ''" class="text-muted small">Predfaktúra {$row->preinvoiceNumber}</div>
+					</td>
+					{include deletion, $row->deletedByName, $row->deletedAt}
+					<td class="text-end">
+						{if $row->isFamilyDeleted}
+							<span class="text-muted small">Najprv obnovte rodinu</span>
+						{else}
+							{form "restoreTurnusForm-$row->id"}{input restore}{/form}
+						{/if}
+					</td>
+				</tr>
+			{else}
+				<tr>
+					<td colspan="10" class="text-center text-muted">Žiadny turnus nie je zmazaný.</td>
+				</tr>
+			{/foreach}
+		</tbody>
+	</table>
+{/define}
+
+{block pageTitle}Zmazané záznamy{/block}
+
+{block content}
+	<ul class="nav nav-tabs mb-4">
+		<li n:foreach="$tabs as $tab" class="nav-item">
+			<a href="{plink :Admin:DeletedRecord:default, tab: $tab->value}" n:class="nav-link, $tab === $currentTab ? active" n:attr="aria-current: $tab === $currentTab ? page">{$tab->label()}</a>
+		</li>
+	</ul>
+
+	<div class="divone">
+		<div class="divone-header">
+			<h3 class="divone-title">{$currentTab->label()} <small class="text-muted">({$totalCount})</small></h3>
+		</div>
+
+		<div class="table-responsive">
+			{switch $currentTab}
+				{case App\Model\Enum\DeletedRecord\DeletedRecordTab::FAMILIES}
+					{include families, $rows}
+				{case App\Model\Enum\DeletedRecord\DeletedRecordTab::TURNUSES}
+					{include turnuses, $rows}
+			{/switch}
+		</div>
+	</div>
+
+	<div class="space20"></div>
+	{include '../../templates/components/paginator.latte', paginator: $paginator}
+{/block}

@@ -52,7 +52,7 @@ final readonly class MissingCalendarBuilder
 		$yearTo = $this->dateService->getLastDayOfMontByYearDate($year, 12);
 		$today = $this->dateService->createDateTimeImmutable($this->clock->now()->format('Y-m-d'));
 
-		$yearRecords = $this->missingRegistryRepository->findInRange($yearFrom, $yearTo);
+		$yearRecords = $this->findYearRecords($year);
 		$users = $this->createUsers($yearRecords);
 		$userIds = array_map(static fn (MissingCalendarUser $user): int => $user->id, $users);
 
@@ -89,16 +89,45 @@ final readonly class MissingCalendarBuilder
 	}
 
 	/**
+	 * People who have a column in the calendar of the year, somebody deactivated with a record included.
+	 *
+	 * @return list<int>
+	 */
+	public function findUserIds(int $year): array
+	{
+		return array_column($this->findUserRows($this->findYearRecords($year)), 'id');
+	}
+
+	/**
+	 * @return list<MissingRegistryRecord>
+	 */
+	private function findYearRecords(int $year): array
+	{
+		return $this->missingRegistryRepository->findInRange(
+			$this->dateService->getFirstDayOfMonthByYearDate($year, 1),
+			$this->dateService->getLastDayOfMontByYearDate($year, 12),
+		);
+	}
+
+	/**
+	 * @param list<MissingRegistryRecord> $records
+	 * @return list<array{id: int, name: string, acronym: string, color: string, image: string}>
+	 */
+	private function findUserRows(array $records): array
+	{
+		return $this->userRepository->findCalendarUsers(array_values(array_unique(array_map(
+			static fn (MissingRegistryRecord $record): int => $record->userId,
+			$records,
+		))));
+	}
+
+	/**
 	 * @param list<MissingRegistryRecord> $records
 	 * @return list<MissingCalendarUser>
 	 */
 	private function createUsers(array $records): array
 	{
-		$recordUserIds = array_values(array_unique(array_map(
-			static fn (MissingRegistryRecord $record): int => $record->userId,
-			$records,
-		)));
-		$rows = $this->userRepository->findCalendarUsers($recordUserIds);
+		$rows = $this->findUserRows($records);
 		$manageableIds = $this->policy->filterManageableUserIds(array_column($rows, 'id'));
 
 		return array_map(fn (array $row): MissingCalendarUser => new MissingCalendarUser(

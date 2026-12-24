@@ -66,6 +66,7 @@ final class PartnerFamilyPresenterSmokeTest extends DatabaseTestCase
 		$html = $this->renderPresenter(self::PRESENTER, ['id' => $this->partnerId]);
 
 		self::assertStringContainsString('Partner Smoke partner – zoznam rodín', $html);
+		self::assertStringContainsString('/partner/update/' . $this->partnerId . '" class="btn btn-sm btn-success">Detail partnera</a>', $html);
 		self::assertStringContainsString('Smokeova', $html);
 		self::assertStringContainsString('Spolu za partnera', $html);
 		self::assertStringContainsString('tableone', $html);
@@ -104,6 +105,8 @@ final class PartnerFamilyPresenterSmokeTest extends DatabaseTestCase
 		self::assertStringContainsString($withFamily ? 'sily – rodina Smokeova Maria' : 'sily – všetky rodiny', $html);
 		self::assertStringContainsString('pf-kpis', $html);
 		self::assertStringContainsString('Zoznam rodín partnera', $html);
+		self::assertStringContainsString('/partner/update/' . $this->partnerId . '" class="btn btn-sm btn-success">Detail partnera</a>', $html);
+		self::assertStringContainsString('/partner-family/default/' . $this->partnerId . '" class="btn btn-sm btn-success">Zoznam rodín partnera</a>', $html);
 		self::assertStringNotContainsString('Detail rodiny', $html);
 		self::assertStringNotContainsString('Priemerný turnus', $html);
 		self::assertStringNotContainsString('Pozícia', $html);

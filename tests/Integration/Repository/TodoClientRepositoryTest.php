@@ -2,7 +2,6 @@
 
 namespace Tests\Integration\Repository;
 
-use App\Model\Form\DTO\Admin\Todo\TodoUpdate\TodoUpdateForm;
 use App\Model\Repository\TodoClientRepository;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
@@ -13,7 +12,7 @@ use Tests\Support\PHPUnit\DatabaseTestCase;
 
 final class TodoClientRepositoryTest extends DatabaseTestCase
 {
-	public function testTodoRepositoryFiltersVisibilityMapsRowsAndUpdatesFromDto(): void
+	public function testTodoRepositoryFiltersVisibilityAndMapsRows(): void
 	{
 		$repository = $this->getContainer()->getByType(TodoClientRepository::class);
 		$userId = TestDatabase::createUser([
@@ -32,29 +31,15 @@ final class TodoClientRepositoryTest extends DatabaseTestCase
 			UserTableMap::COL_PERMISSION => 3,
 			UserTableMap::COL_COLOR => '#222222',
 		]);
-		$adminUserId = TestDatabase::createUser([
-			UserTableMap::COL_NAME => 'Admin',
-			UserTableMap::COL_SECOND_NAME => 'Hidden',
-			UserTableMap::COL_EMAIL => 'todo.admin@example.test',
-			UserTableMap::COL_PERMISSION => 10,
-		]);
 		$familyId = TestDatabase::createFamily([
 			FamilyTableMap::COL_NAME => 'Maria',
 			FamilyTableMap::COL_SURNAME => 'Todo',
 			FamilyTableMap::COL_CLIENT_NUMBER => 'F-TODO',
 		]);
-		$inactiveFamilyId = TestDatabase::createFamily([
-			FamilyTableMap::COL_SURNAME => 'Inactive',
-			FamilyTableMap::COL_ACTIVE => 0,
-		]);
 		$babysitterId = TestDatabase::createBabysitter([
 			OpatrovatelkaTableMap::COL_NAME => 'Anna',
 			OpatrovatelkaTableMap::COL_SURNAME => 'Todo',
 			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-TODO',
-		]);
-		$inactiveBabysitterId = TestDatabase::createBabysitter([
-			OpatrovatelkaTableMap::COL_SURNAME => 'Inactive',
-			OpatrovatelkaTableMap::COL_ACTIVE => 0,
 		]);
 		$visibleTodoId = TestDatabase::insert(TodoClientTableMap::TABLE_NAME, [
 			TodoClientTableMap::COL_FAMILY_ID => $familyId,
@@ -88,20 +73,6 @@ final class TodoClientRepositoryTest extends DatabaseTestCase
 		$doneRows = $repository->findDoneTodoRows(1, 1, $userId, false, null, $pageCount);
 		$updateRow = $repository->findUpdateRowForUser($visibleTodoId, $userId, false);
 
-		$repository->updateFromForm(new TodoUpdateForm(
-			$visibleTodoId,
-			$inactiveFamilyId,
-			$inactiveBabysitterId,
-			$otherUserId,
-			$userId,
-			0,
-			new \DateTimeImmutable('2026-07-01'),
-			new \DateTimeImmutable('2026-07-15'),
-			2,
-			'Updated todo',
-			'Updated description',
-			'Updated answer',
-		));
 		$createdTodoId = $repository->createEmptyTodo($userId);
 		$createdTodo = $this->getDatabase()->table(TodoClientTableMap::TABLE_NAME)->get($createdTodoId);
 
@@ -117,17 +88,7 @@ final class TodoClientRepositoryTest extends DatabaseTestCase
 		self::assertSame('Maria Todo F-TODO', $updateRow['familyName']);
 		self::assertSame('Anna Todo B-TODO', $updateRow['babysitterName']);
 		self::assertNull($repository->getItemForUser($hiddenTodoId, $userId, false));
-		self::assertSame('Inactive Anna B-001', $repository->findBabysitterOptions($inactiveBabysitterId)[$inactiveBabysitterId]);
-		self::assertSame('Inactive Maria F-001', $repository->findFamilyOptions($inactiveFamilyId)[$inactiveFamilyId]);
-		self::assertSame('Admin Hidden', $repository->findUserOptions([$adminUserId])[$adminUserId]);
-		self::assertArrayNotHasKey($adminUserId, $repository->findUserOptions());
-		self::assertSame('Otvorená', $repository->findStatusOptions()[1]);
 
-		$updatedTodo = $this->getDatabase()->table(TodoClientTableMap::TABLE_NAME)->get($visibleTodoId);
-		self::assertNotNull($updatedTodo);
-		self::assertSame('Updated todo', $updatedTodo->{TodoClientTableMap::COL_TITLE});
-		self::assertSame($inactiveFamilyId, (int) $updatedTodo->{TodoClientTableMap::COL_FAMILY_ID});
-		self::assertSame('2026-07-15', $updatedTodo->{TodoClientTableMap::COL_TODO_DEADLINE}->format('Y-m-d'));
 		self::assertNotNull($createdTodo);
 		self::assertSame($userId, (int) $createdTodo->{TodoClientTableMap::COL_TODO_FROM_USER});
 		self::assertSame(date('Y-m-d'), $createdTodo->{TodoClientTableMap::COL_TODO_CREATED}->format('Y-m-d'));

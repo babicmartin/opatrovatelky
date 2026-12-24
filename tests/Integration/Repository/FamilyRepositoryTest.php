@@ -136,7 +136,7 @@ final class FamilyRepositoryTest extends DatabaseTestCase
 		self::assertSame('Aktívna', $rows[0]['statusLabel']);
 	}
 
-	public function testFindOptionsAndTurnusRowsForFamily(): void
+	public function testFindTurnusRowsForFamily(): void
 	{
 		$repository = $this->repository();
 		$partnerId = TestDatabase::createPartner([
@@ -172,17 +172,83 @@ final class FamilyRepositoryTest extends DatabaseTestCase
 
 		$turnusRows = $repository->findTurnusRowsForFamily($familyId);
 
-		self::assertSame('AAA Family partner', $repository->findPartnerSelectOptions()[$partnerId]);
-		self::assertSame('Rakúsko', $repository->findCountrySelectOptions()[2]);
-		self::assertSame('Aktívna', $repository->findStatusSelectOptions()[1]);
-		self::assertSame(['Graz'], $repository->findCityOptions());
 		self::assertCount(1, $turnusRows);
 		self::assertSame($turnusId, $turnusRows[0]['id']);
 		self::assertSame('Maria Turnusova', $turnusRows[0]['familyName']);
 		self::assertSame('Anna Care', $turnusRows[0]['babysitterName']);
 		self::assertSame('DE-TURNUS', $turnusRows[0]['familyProjectNumber']);
 		self::assertSame('Opatrovanie', $turnusRows[0]['workPosition']);
-		self::assertFalse($turnusRows[0]['isInvoiceUnpaid']);
+		// Country 2 counts the same as country 3, see TurnusInvoicePaymentStatusService.
+		self::assertTrue($turnusRows[0]['isInvoiceUnpaid']);
+	}
+
+	/**
+	 * A turnus offers every family, a task the active ones and the one already saved in it.
+	 */
+	public function testOptionsOfATurnusAndATask(): void
+	{
+		$repository = $this->repository();
+		$create = static fn (string $surname, string $number, int $active): int => TestDatabase::createFamily([
+			FamilyTableMap::COL_NAME => 'Maria',
+			FamilyTableMap::COL_SURNAME => $surname,
+			FamilyTableMap::COL_CLIENT_NUMBER => $number,
+			FamilyTableMap::COL_ACTIVE => $active,
+		]);
+		$secondId = $create('Zelena', 'F-1', 1);
+		$firstId = $create('Biela', 'F-2', 1);
+		$inactiveId = $create('Aktivna nie', 'F-3', 0);
+
+		self::assertSame([
+			0 => '---',
+			$inactiveId => 'Aktivna nie Maria, F-3',
+			$firstId => 'Biela Maria, F-2',
+			$secondId => 'Zelena Maria, F-1',
+		], $repository->findOptionsForTurnus());
+
+		$active = [0 => '---', $firstId => 'Biela Maria F-2', $secondId => 'Zelena Maria F-1'];
+		self::assertSame($active, $repository->findOptionsForTodo());
+		self::assertSame($active, $repository->findOptionsForTodo($firstId));
+		self::assertSame($active + [$inactiveId => 'Aktivna nie Maria F-3'], $repository->findOptionsForTodo($inactiveId));
+	}
+
+	/**
+	 * A deleted family is not offered, but a record that already has it must not lose it when saved.
+	 */
+	public function testDeletedFamilyIsOfferedOnlyWhereItIsSaved(): void
+	{
+		$repository = $this->repository();
+		$create = static fn (string $surname, int $deleted): int => TestDatabase::createFamily([
+			FamilyTableMap::COL_NAME => 'Maria',
+			FamilyTableMap::COL_SURNAME => $surname,
+			FamilyTableMap::COL_CLIENT_NUMBER => 'F-1',
+			FamilyTableMap::COL_DELETED => $deleted,
+		]);
+		$livingId = $create('Biela', 0);
+		$deletedId = $create('Zmazana', 1);
+		$create('Ina zmazana', 1);
+
+		$turnus = [0 => '---', $livingId => 'Biela Maria, F-1'];
+		self::assertSame($turnus, $repository->findOptionsForTurnus());
+		self::assertSame($turnus, $repository->findOptionsForTurnus($livingId));
+		self::assertSame($turnus + [$deletedId => 'Zmazana Maria, F-1 (zmazaná)'], $repository->findOptionsForTurnus($deletedId));
+
+		$todo = [0 => '---', $livingId => 'Biela Maria F-1'];
+		self::assertSame($todo, $repository->findOptionsForTodo());
+		self::assertSame($todo + [$deletedId => 'Zmazana Maria F-1 (zmazaná)'], $repository->findOptionsForTodo($deletedId));
+	}
+
+	public function testRestoreChangesOnlyTheDeletedFamilyWithTheId(): void
+	{
+		$repository = $this->repository();
+		$id = TestDatabase::createFamily([FamilyTableMap::COL_DELETED => 1]);
+		$otherId = TestDatabase::createFamily([FamilyTableMap::COL_DELETED => 1]);
+		self::assertFalse($repository->exists($id));
+
+		self::assertTrue($repository->restore($id));
+		self::assertTrue($repository->exists($id));
+		self::assertFalse($repository->exists($otherId));
+		self::assertFalse($repository->restore($id));
+		self::assertFalse($repository->restore(999_999));
 	}
 
 	private function repository(): FamilyRepository

@@ -1,9 +1,9 @@
 {varType int $id}
-{varType array $partner}
+{varType App\Model\DTO\Partner\PartnerDetail $partner}
 {varType bool $canManagePartner}
 {varType bool $canOpenFamily}
 {varType bool $canOpenPartnerFamily}
-{varType array $familyRows}
+{varType App\Model\DTO\Company\RelatedPersonRow[] $familyRows}
 
 {block pageTitle}Partner{/block}
 
@@ -51,58 +51,11 @@
 			<div class="col-lg-6">
 				{control partnerDocuments}
 				<div class="space10">&nbsp;</div>
-				{include familyShortTable}
+				{include '../../templates/components/familyShortTable.latte', rows: $familyRows, canOpenFamily: $canOpenFamily}
 			</div>
 		</div>
 	{/if}
 {/block}
-
-{define statusBadge, string $label, string $color}
-	<span n:if="$label !== ''" class="badge" style="background-color:{$color|noescape}">{$label}</span>
-{/define}
-
-{define countryImage, string $image}
-	<span class="header-avatar1">
-		<img n:if="$image !== ''" src="{$basePath}/img/country/{$image}" alt="img" style="height:20px; width:auto;" class="">
-		<img n:if="$image === ''" src="{$basePath}/img/empty.jpg" alt="img" style="width:20px; height:20px" class="">
-	</span>
-{/define}
-
-{define familyShortTable}
-	<div n:if="$familyRows !== []" class="tableone">
-		<div class="tableone-header">
-			<h3 class="tableone-title">Zoznam rodín</h3>
-		</div>
-		<div class="table-responsive">
-			<table class="table table-striped card-table table-vcenter text-nowrap">
-				<thead>
-					<tr class="thead">
-						<th class="tcenter w50"></th>
-						<th class="tcenter">Meno</th>
-						<th class="tcenter">Krajina</th>
-						<th class="tcenter w90">Status</th>
-						<th class="tcenter">Možnosti</th>
-					</tr>
-				</thead>
-				<tbody>
-					<tr n:foreach="$familyRows as $row">
-						<td class="tcenter">{$iterator->counter}.</td>
-						<td>
-							<a n:if="$canOpenFamily" href="{plink :Admin:Family:update, id: $row['id']}" class="titleLink">{$row['surname']} {$row['name']}</a>
-							<span n:if="!$canOpenFamily">{$row['surname']} {$row['name']}</span>
-						</td>
-						<td class="tcenter">{include countryImage, $row['countryImage']}</td>
-						<td class="tcenter">
-							<a n:if="$canOpenFamily" href="{plink :Admin:Family:update, id: $row['id']}" class="filterLink">{include statusBadge, $row['statusLabel'], $row['statusColor']}</a>
-							<span n:if="!$canOpenFamily">{include statusBadge, $row['statusLabel'], $row['statusColor']}</span>
-						</td>
-						<td class="tcenter"><a n:if="$canOpenFamily" href="{plink :Admin:Family:update, id: $row['id']}" class="btn btn-success btn-sm">Upraviť</a></td>
-					</tr>
-				</tbody>
-			</table>
-		</div>
-	</div>
-{/define}
 
 {block scripts}
 	<script src="{$basePath}/js/autosaveForm.js?v={$jsVersion}"></script>

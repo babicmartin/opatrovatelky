@@ -16,6 +16,8 @@ final class LoginRateLimiterRegressionTest extends DatabaseTestCase
 {
 	private const string OfficeAddress = '203.0.113.10';
 	private const string OtherAddress = '198.51.100.20';
+	private const string Device = '00112233445566778899aabbccddeeff';
+	private const string OtherDevice = 'ffeeddccbbaa99887766554433221100';
 
 	public function testNinthFailureDoesNotBlockLogin(): void
 	{
@@ -121,6 +123,54 @@ final class LoginRateLimiterRegressionTest extends DatabaseTestCase
 		$this->expectException(LoginRateLimitUnavailableException::class);
 
 		$this->createLimiter()->recordFailure('user@example.com', str_repeat('1', 60), 'authentication_failed');
+	}
+
+	public function testKnownDeviceIsNotBlockedByFailuresFromElsewhere(): void
+	{
+		$limiter = $this->createLimiter();
+
+		// Over both limits: the account and the shared office address.
+		for ($i = 0; $i < 30; $i++) {
+			$limiter->recordFailure('me@example.com', self::OfficeAddress, 'authentication_failed');
+		}
+
+		self::assertNull($limiter->getBlockedUntil('me@example.com', self::OfficeAddress, self::Device));
+		self::assertNotNull($limiter->getBlockedUntil('me@example.com', self::OfficeAddress));
+		self::assertNotNull($limiter->getBlockedUntil('me@example.com', self::OtherAddress));
+	}
+
+	public function testKnownDeviceIsBlockedByItsOwnTenFailuresOnly(): void
+	{
+		$limiter = $this->createLimiter();
+
+		for ($i = 0; $i < 9; $i++) {
+			$limiter->recordFailure('me@example.com', self::OfficeAddress, 'authentication_failed', self::Device);
+		}
+		$limiter->recordFailure('me@example.com', self::OfficeAddress, 'authentication_failed', self::OtherDevice);
+		self::assertNull($limiter->getBlockedUntil('me@example.com', self::OfficeAddress, self::Device));
+
+		$limiter->recordFailure('me@example.com', self::OfficeAddress, 'authentication_failed', self::Device);
+
+		// Another address does not lift the limit of the device and the failures count for the account too.
+		self::assertNotNull($limiter->getBlockedUntil('me@example.com', self::OtherAddress, self::Device));
+		self::assertNull($limiter->getBlockedUntil('me@example.com', self::OfficeAddress, self::OtherDevice));
+		self::assertNotNull($limiter->getBlockedUntil('me@example.com', self::OtherAddress));
+	}
+
+	public function testSuccessfulLoginDeletesAttemptsOlderThanThirtyDays(): void
+	{
+		$limiter = $this->createLimiter();
+		$attempts = $this->getDatabase()->table(SecurityLoginAttemptTableMap::TABLE_NAME);
+		$limiter->recordFailure('old@example.com', self::OfficeAddress, 'authentication_failed');
+		(clone $attempts)->update([SecurityLoginAttemptTableMap::COL_CREATED_AT => new DateTimeImmutable('-31 days')]);
+		$limiter->recordFailure('recent@example.com', self::OfficeAddress, 'authentication_failed');
+		self::assertSame(2, (clone $attempts)->count('*'));
+
+		$limiter->recordSuccess('me@example.com', self::OfficeAddress);
+
+		self::assertSame(['recent@example.com', 'me@example.com'], array_values((clone $attempts)
+			->order(SecurityLoginAttemptTableMap::COL_ID)
+			->fetchPairs(SecurityLoginAttemptTableMap::COL_ID, SecurityLoginAttemptTableMap::COL_EMAIL)));
 	}
 
 	private function createLimiter(): LoginRateLimiter

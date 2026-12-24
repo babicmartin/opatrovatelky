@@ -131,11 +131,26 @@ final readonly class MissingRegistryAccessPolicy
 	}
 
 	/**
+	 * People who may get a new record: the active ones below the administrator.
+	 *
 	 * @return array<int, string> user id => full name
 	 */
 	public function getAssignableUsers(): array
 	{
-		$users = $this->userRepository->findSelectOptions();
+		return $this->getSelectableUsers([]);
+	}
+
+	/**
+	 * Items of the field "Kto". Somebody deactivated keeps the old records and those stay editable,
+	 * so the owners of the shown records are on offer too. It is only an offer:
+	 * resolveTargetUserId() decides whose the record may be.
+	 *
+	 * @param list<int> $recordUserIds owners of the shown records
+	 * @return array<int, string> user id => full name
+	 */
+	public function getSelectableUsers(array $recordUserIds): array
+	{
+		$users = $this->userRepository->findOptions($recordUserIds);
 		unset($users[0]);
 
 		return $users;

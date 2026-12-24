@@ -38,8 +38,8 @@
 						<td class="tcenter">{$proposal['dateProposalSended']|date:'j.n.Y'}</td>
 						<td class="tcenter">{$proposal['dateStartingWork']|date:'j.n.Y'}</td>
 						<td class="tcenter">
-							<a n:if="$proposal['familyId'] > 0" href="{plink :Admin:Family:update, id: $proposal['familyId']}" class="filterLink">{$proposal['familyName']}</a>
-							<span n:if="$proposal['familyId'] <= 0">{$proposal['familyName']}</span>
+							<a n:if="$proposal['familyId'] > 0 && !$proposal['isFamilyDeleted']" href="{plink :Admin:Family:update, id: $proposal['familyId']}" class="filterLink">{$proposal['familyName']}</a>
+							<span n:if="$proposal['familyId'] <= 0 || $proposal['isFamilyDeleted']">{$proposal['familyName']}</span>
 						</td>
 						<td class="tcenter">
 							<a n:if="$proposal['babysitterId'] > 0" href="{plink :Admin:Babysitter:update, id: $proposal['babysitterId']}" class="filterLink">{$proposal['babysitterName']}</a>

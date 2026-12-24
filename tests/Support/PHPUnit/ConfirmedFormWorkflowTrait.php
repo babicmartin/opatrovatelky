@@ -81,14 +81,24 @@ trait ConfirmedFormWorkflowTrait
 		self::fail('Form with submit "' . $label . '" was not rendered.');
 	}
 
-	/** @return array{_do: string, _token_: string, delete: string} */
+	/** @return array<string, string> */
 	private function readDeleteForm(string $html, string $formId): array
+	{
+		return $this->readConfirmedForm($html, $formId, 'delete');
+	}
+
+	/**
+	 * What the browser sends when the only button of the form is pressed.
+	 *
+	 * @return array<string, string>
+	 */
+	private function readConfirmedForm(string $html, string $formId, string $buttonName): array
 	{
 		$form = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8')->getElementById($formId);
 		self::assertNotNull($form, 'Missing form ' . $formId);
 		self::assertSame('form', $form->localName);
 		self::assertSame('post', strtolower($form->getAttribute('method') ?? ''));
-		$button = $form->querySelector('[type="submit"][name="delete"]');
+		$button = $form->querySelector('[type="submit"][name="' . $buttonName . '"]');
 		self::assertNotNull($button);
 		self::assertStringContainsString('confirm(', $button->getAttribute('onclick') ?? '');
 		$signal = $form->querySelector('input[type="hidden"][name="_do"]')?->getAttribute('value');
@@ -98,7 +108,7 @@ trait ConfirmedFormWorkflowTrait
 		self::assertIsString($token);
 		self::assertNotSame('', $token);
 
-		return ['_do' => $signal, '_token_' => $token, 'delete' => $button->getAttribute('value') ?? ''];
+		return ['_do' => $signal, '_token_' => $token, $buttonName => $button->getAttribute('value') ?? ''];
 	}
 
 	private function extractHiddenInput(string $html, string $name): string

@@ -1,2 +1,7 @@
 parameters:
     baseUrl: ''
+
+http:
+    headers:
+        # the browser uses https only for a year; http is already redirected by the hosting
+        Strict-Transport-Security: 'max-age=31536000'

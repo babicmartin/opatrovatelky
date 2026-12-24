@@ -10,7 +10,7 @@ use Tests\Support\PHPUnit\DatabaseTestCase;
 
 final class UserRepositoryTest extends DatabaseTestCase
 {
-	public function testUserRepositoryUpdatesPasswordImageAndBuildsOptions(): void
+	public function testUserRepositoryUpdatesPasswordAndImage(): void
 	{
 		$repository = $this->getContainer()->getByType(UserRepository::class);
 		$userId = $repository->createEmptyUser('initial-hash');
@@ -21,12 +21,6 @@ final class UserRepositoryTest extends DatabaseTestCase
 			UserTableMap::COL_EMAIL => 'agent.five@example.test',
 			UserTableMap::COL_PERMISSION => 5,
 			UserTableMap::COL_ACTIVE => 2,
-		]);
-		$adminId = TestDatabase::createUser([
-			UserTableMap::COL_NAME => 'Admin',
-			UserTableMap::COL_SECOND_NAME => 'Excluded',
-			UserTableMap::COL_EMAIL => 'admin.excluded@example.test',
-			UserTableMap::COL_PERMISSION => 10,
 		]);
 
 		$repository->changePasswordHash($userId, 'updated-hash');
@@ -52,13 +46,39 @@ final class UserRepositoryTest extends DatabaseTestCase
 		self::assertInstanceOf(UserEntity::class, $userEntity);
 		self::assertSame($userId, $userEntity->getId());
 		self::assertSame(1, $userEntity->sessionVersion);
-		self::assertSame('Agent Five', $repository->findSelectOptions()[$userId]);
-		self::assertArrayNotHasKey($adminId, $repository->findSelectOptions());
 		self::assertArrayNotHasKey(10, $repository->findPermissionOptions(false));
 		self::assertSame('CEO', $repository->findPermissionOptions(false)[5]);
-		self::assertSame('Neaktívny', $repository->findActiveOptions()[2]);
 		self::assertNotNull($managementRow);
 		self::assertSame('CEO', $managementRow['permissionName']);
 		self::assertSame('Neaktívny', $managementRow['activeStatus']);
+	}
+
+	/**
+	 * A record keeps the person saved in it, but an administrator or an inactive colleague
+	 * who is not saved there is never on offer.
+	 */
+	public function testOptionsOfferActivePeopleBelowTheAdministratorAndThoseAlreadySaved(): void
+	{
+		$repository = $this->getContainer()->getByType(UserRepository::class);
+		$create = static fn (string $surname, int $permission, int $active): int => TestDatabase::createUser([
+			UserTableMap::COL_NAME => 'Jan',
+			UserTableMap::COL_SECOND_NAME => $surname,
+			UserTableMap::COL_EMAIL => strtolower($surname) . '@example.test',
+			UserTableMap::COL_PERMISSION => $permission,
+			UserTableMap::COL_ACTIVE => $active,
+		]);
+		$secondId = $create('Zeleny', 3, 1);
+		$firstId = $create('Biely', 5, 1);
+		$inactiveId = $create('Neaktivny', 3, 2);
+		$adminId = $create('Admin', 10, 1);
+		$create('Cudzi', 10, 1);
+
+		$active = [0 => '---', $firstId => 'Biely Jan', $secondId => 'Zeleny Jan'];
+		self::assertSame($active, $repository->findOptions());
+		self::assertSame($active, $repository->findOptions([0, $firstId, 999_999]));
+		self::assertSame(
+			$active + [$adminId => 'Admin Jan', $inactiveId => 'Neaktivny Jan'],
+			$repository->findOptions([$inactiveId, $adminId]),
+		);
 	}
 }

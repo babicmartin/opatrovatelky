@@ -3,9 +3,13 @@
 namespace App\UI\Admin\Family;
 
 use App\Model\Enum\Acl\Resource;
+use App\Model\Enum\Codelist\Codelist;
 use App\Model\Enum\Family\FamilyType;
 use App\Model\Query\Family\FamilyCountQuery;
+use App\Model\Query\Family\FamilyListQuery;
 use App\Model\Repository\FamilyRepository;
+use App\Model\Repository\OptionRepository;
+use App\Model\Repository\UserRepository;
 use App\Model\Repository\FamilyProposalRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
 use App\Model\Table\FamilyProposalTableMap;
@@ -38,6 +42,9 @@ class FamilyPresenter extends AdminPresenter
 	public function __construct(
 		private readonly FamilyRepository $familyRepository,
 		private readonly FamilyCountQuery $familyCountQuery,
+		private readonly FamilyListQuery $familyListQuery,
+		private readonly OptionRepository $optionRepository,
+		private readonly UserRepository $userRepository,
 		private readonly FamilyProposalRepository $familyProposalRepository,
 		private readonly FamilyInfoFormFactory $familyInfoFormFactory,
 		private readonly FamilyProjectInfoFormFactory $familyProjectInfoFormFactory,
@@ -77,10 +84,10 @@ class FamilyPresenter extends AdminPresenter
 		$this->template->managerUser = $user;
 		$this->template->firstLetter = $firstLetter;
 		$this->template->canManageFamilies = $canManageFamilies;
-		$this->template->countries = $this->familyRepository->findCountryOptions();
-		$this->template->statuses = $this->familyRepository->findStatusOptions();
-		$this->template->partners = $this->familyRepository->findPartnerOptions();
-		$this->template->cities = $this->familyRepository->findCityOptions();
+		$this->template->countries = $this->optionRepository->findOptions(Codelist::COUNTRY);
+		$this->template->statuses = $this->optionRepository->findOptions(Codelist::FAMILY_STATUS);
+		$this->template->partners = $this->optionRepository->findOptions(Codelist::PARTNER);
+		$this->template->cities = $this->familyListQuery->findCities(FamilyType::FAMILY);
 		$this->template->managerCounts = $canManageFamilies ? $this->familyCountQuery->countByManager(FamilyType::FAMILY) : [];
 	}
 
@@ -157,7 +164,7 @@ class FamilyPresenter extends AdminPresenter
 
 		return $this->familyShortInfoFormFactory->create(
 			$family,
-			$this->familyRepository->findCountrySelectOptions(),
+			$this->optionRepository->findOptions(Codelist::COUNTRY),
 		);
 	}
 
@@ -219,19 +226,19 @@ class FamilyPresenter extends AdminPresenter
 	protected function createComponentFamilyInfoForm(): Form
 	{
 		$family = $this->getFamily();
-		$userOptions = $this->familyRepository->findUserSelectOptions([
+		$userOptions = $this->userRepository->findOptions([
 			(int) $family['acquiredByUserId'],
 			(int) $family['userId'],
 		]);
 
 		return $this->familyInfoFormFactory->create(
 			$family,
-			$this->familyRepository->findFamilyTypeOptions(),
-			$this->familyRepository->findPartnerSelectOptions(),
+			$this->optionRepository->findOptions(Codelist::FAMILY_TYPE),
+			$this->optionRepository->findOptions(Codelist::PARTNER, withEmpty: true),
 			$userOptions,
-			$this->familyRepository->findStatusSelectOptions(),
-			$this->familyRepository->findDocumentStatusSelectOptions(),
-			$this->familyRepository->findWorkStatusStaffOptions(),
+			$this->optionRepository->findOptions(Codelist::FAMILY_STATUS, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::DOCUMENT_STATUS, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::WORK_STATUS_STAFF, withEmpty: true),
 		);
 	}
 

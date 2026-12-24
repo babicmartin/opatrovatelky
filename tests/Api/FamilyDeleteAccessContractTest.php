@@ -97,19 +97,42 @@ final class FamilyDeleteAccessContractTest extends DatabaseTestCase
 		self::assertSame(0, $this->countChanges());
 	}
 
-	public function testFamilyWithATurnusStays(): void
+	/** @return array<string, array{?string}> */
+	public static function turnusStarts(): array
+	{
+		return [
+			'with a start date' => ['2026-06-01'],
+			'without a start date' => [null],
+		];
+	}
+
+	#[DataProvider('turnusStarts')]
+	public function testFamilyWithATurnusStays(?string $dateFrom): void
 	{
 		$this->loginAs(UserRole::CEO);
 		$id = TestDatabase::createFamily();
 		$params = ['action' => 'update', 'id' => $id];
 		$post = $this->readDeleteForm($this->renderPresenter(self::Presenter, $params), self::FormId);
 		// The turnus was added after the page had been opened.
-		TestDatabase::createTurnus([TurnusTableMap::COL_FAMILY_ID => $id]);
+		TestDatabase::createTurnus([TurnusTableMap::COL_FAMILY_ID => $id, TurnusTableMap::COL_DATE_FROM => $dateFrom]);
 
 		self::assertInstanceOf(RedirectResponse::class, $this->runFormRequest(self::Presenter, 'POST', $params, $post));
 		self::assertFalse($this->isDeleted($id));
 		self::assertSame(0, $this->countChanges());
 		self::assertStringNotContainsString(self::FormId, $this->renderPresenter(self::Presenter, $params));
+	}
+
+	public function testDeletedTurnusDoesNotKeepTheFamily(): void
+	{
+		$this->loginAs(UserRole::CEO);
+		$id = TestDatabase::createFamily();
+		TestDatabase::createTurnus([TurnusTableMap::COL_FAMILY_ID => $id, TurnusTableMap::COL_DELETED => 1]);
+		$params = ['action' => 'update', 'id' => $id];
+		$post = $this->readDeleteForm($this->renderPresenter(self::Presenter, $params), self::FormId);
+
+		self::assertInstanceOf(RedirectResponse::class, $this->runFormRequest(self::Presenter, 'POST', $params, $post));
+		self::assertTrue($this->isDeleted($id));
+		self::assertSame(1, $this->countChanges());
 	}
 
 	protected function tearDown(): void

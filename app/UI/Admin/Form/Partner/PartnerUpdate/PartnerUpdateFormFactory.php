@@ -2,6 +2,7 @@
 
 namespace App\UI\Admin\Form\Partner\PartnerUpdate;
 
+use App\Model\DTO\Partner\PartnerDetail;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Form\Factory\BaseFormFactory;
 use Nette\Application\UI\Form;
@@ -16,12 +17,11 @@ final readonly class PartnerUpdateFormFactory
 	}
 
 	/**
-	 * @param array<string, mixed> $partner
 	 * @param array<int, string> $countryOptions
 	 * @param array<int, string> $statusOptions
 	 */
 	public function create(
-		array $partner,
+		PartnerDetail $partner,
 		array $countryOptions,
 		array $statusOptions,
 	): Form {
@@ -29,55 +29,55 @@ final readonly class PartnerUpdateFormFactory
 			throw new \Nette\Application\ForbiddenRequestException('Prístup zamietnutý');
 		}
 
-		$form = $this->baseFormFactory->createAutosave('partner-update-form', (int) $partner['id']);
+		$form = $this->baseFormFactory->createAutosave('partner-update-form', $partner->id);
 		$form->addText('name', 'Názov firmy')
-			->setDefaultValue((string) $partner['name'])
+			->setDefaultValue($partner->name)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('street', 'Ulica')
-			->setDefaultValue((string) $partner['street'])
+			->setDefaultValue($partner->street)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('streetNumber', 'Číslo ulice')
-			->setDefaultValue((string) $partner['streetNumber'])
+			->setDefaultValue($partner->streetNumber)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('psc', 'PSČ')
-			->setDefaultValue((string) $partner['psc'])
+			->setDefaultValue($partner->psc)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('city', 'Mesto')
-			->setDefaultValue((string) $partner['city'])
+			->setDefaultValue($partner->city)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addSelect('state', 'Krajina', $countryOptions)
-			->setDefaultValue((int) $partner['state'])
+			->setDefaultValue($partner->countryId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addText('dateStart', 'Začiatok spolupráce')
-			->setDefaultValue($partner['dateStart'] instanceof \DateTimeImmutable ? $partner['dateStart']->format('d.m.Y') : '')
+			->setDefaultValue($partner->dateStart?->format('d.m.Y') ?? '')
 			->setHtmlAttribute('class', 'form-control updateDate datepicker js-autosave-control')
 			->setHtmlAttribute('autocomplete', 'off');
 		$form->addText('personSurname', 'Kontaktná osoba - priezvisko')
-			->setDefaultValue((string) $partner['personSurname'])
+			->setDefaultValue($partner->personSurname)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('personName', 'Kontaktná osoba - meno')
-			->setDefaultValue((string) $partner['personName'])
+			->setDefaultValue($partner->personName)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('ico', 'IČO')
-			->setDefaultValue((string) $partner['ico'])
+			->setDefaultValue($partner->ico)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('icDph', 'IČ DPH')
-			->setDefaultValue((string) $partner['icDph'])
+			->setDefaultValue($partner->icDph)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('web', 'Web')
-			->setDefaultValue((string) $partner['web'])
+			->setDefaultValue($partner->web)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('phone', 'Telefónne číslo')
-			->setDefaultValue((string) $partner['phone'])
+			->setDefaultValue($partner->phone)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('email', 'Email')
-			->setDefaultValue((string) $partner['email'])
+			->setDefaultValue($partner->email)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addSelect('status', 'Status', $statusOptions)
-			->setDefaultValue((int) $partner['status'])
+			->setDefaultValue($partner->statusId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addTextArea('notice', 'Poznámka')
-			->setDefaultValue((string) $partner['notice'])
+			->setDefaultValue($partner->notice)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control h100');
 
 		return $form;

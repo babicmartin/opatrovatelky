@@ -3,9 +3,12 @@
 namespace App\UI\Admin\Project;
 
 use App\Model\Enum\Acl\Resource;
+use App\Model\Enum\Codelist\Codelist;
 use App\Model\Enum\Family\FamilyType;
 use App\Model\Query\Family\FamilyCountQuery;
+use App\Model\Query\Family\FamilyListQuery;
 use App\Model\Repository\FamilyRepository;
+use App\Model\Repository\OptionRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
 use App\Model\Table\FamilyTableMap;
 use App\UI\Admin\AdminPresenter;
@@ -21,6 +24,8 @@ class ProjectPresenter extends AdminPresenter
 	public function __construct(
 		private readonly FamilyRepository $familyRepository,
 		private readonly FamilyCountQuery $familyCountQuery,
+		private readonly FamilyListQuery $familyListQuery,
+		private readonly OptionRepository $optionRepository,
 		private readonly ChangeAuditLogger $changeAuditLogger,
 	) {
 		parent::__construct();
@@ -53,10 +58,10 @@ class ProjectPresenter extends AdminPresenter
 		$this->template->managerUser = $user;
 		$this->template->firstLetter = $firstLetter;
 		$this->template->canManageProjects = $canManageProjects;
-		$this->template->countries = $this->familyRepository->findCountryOptions();
-		$this->template->statuses = $this->familyRepository->findStatusOptions();
-		$this->template->partners = $this->familyRepository->findPartnerOptions();
-		$this->template->cities = $this->familyRepository->findCityOptionsForProjects();
+		$this->template->countries = $this->optionRepository->findOptions(Codelist::COUNTRY);
+		$this->template->statuses = $this->optionRepository->findOptions(Codelist::FAMILY_STATUS);
+		$this->template->partners = $this->optionRepository->findOptions(Codelist::PARTNER);
+		$this->template->cities = $this->familyListQuery->findCities(FamilyType::PROJECT);
 		$this->template->managerCounts = $canManageProjects ? $this->familyCountQuery->countByManager(FamilyType::PROJECT) : [];
 	}
 

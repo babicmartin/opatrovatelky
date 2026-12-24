@@ -1,0 +1,3 @@
+ALTER TABLE sany_users
+	ENGINE = InnoDB,
+	ADD COLUMN session_version INT UNSIGNED NOT NULL DEFAULT 0;

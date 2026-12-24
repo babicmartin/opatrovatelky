@@ -68,17 +68,6 @@ class CountryRepository extends BaseRepository
 		return (int) $row->{CountryTableMap::COL_ID};
 	}
 
-	/**
-	 * @param array{name:mixed,german:mixed} $data
-	 */
-	public function updateTextFields(int $id, array $data): void
-	{
-		$this->update($id, [
-			CountryTableMap::COL_NAME => (string) ($data['name'] ?? ''),
-			CountryTableMap::COL_GERMAN => (string) ($data['german'] ?? ''),
-		]);
-	}
-
 	public function updateImage(int $id, string $image): void
 	{
 		$this->update($id, [

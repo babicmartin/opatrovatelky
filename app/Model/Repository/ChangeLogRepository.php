@@ -206,44 +206,6 @@ class ChangeLogRepository extends BaseRepository
 	}
 
 	/**
-	 * @return array<int|string, string>
-	 */
-	public function findUserOptions(): array
-	{
-		$c = ChangeLogTableMap::TABLE_NAME;
-		$u = UserTableMap::TABLE_NAME;
-		$sql = "
-			SELECT DISTINCT
-				$u." . UserTableMap::COL_ID . " AS id,
-				$u." . UserTableMap::COL_NAME . " AS user_name,
-				$u." . UserTableMap::COL_SECOND_NAME . " AS user_second_name,
-				$u." . UserTableMap::COL_EMAIL . " AS user_email,
-				$u." . UserTableMap::COL_ACRONYM . " AS user_acronym
-			FROM $c
-			INNER JOIN $u ON $u." . UserTableMap::COL_ID . " = $c." . ChangeLogTableMap::COL_USER_ID . "
-			ORDER BY $u." . UserTableMap::COL_SECOND_NAME . " ASC, $u." . UserTableMap::COL_NAME . " ASC
-		";
-
-		$options = [];
-		foreach ($this->database->query($sql)->fetchAll() as $row) {
-			$name = trim((string) ($row->user_name ?? '') . ' ' . (string) ($row->user_second_name ?? ''));
-			if ($name === '') {
-				$name = (string) ($row->user_email ?? '');
-			}
-			if ($name === '') {
-				$name = (string) ($row->user_acronym ?? '');
-			}
-			if ($name === '') {
-				$name = 'Používateľ #' . (int) $row->id;
-			}
-
-			$options[(string) (int) $row->id] = $name;
-		}
-
-		return $options;
-	}
-
-	/**
 	 * @param array<string, mixed> $filters
 	 */
 	private function buildFilterWhere(array $filters, string $changeTableAlias, string $userTableAlias): SqlLiteral

@@ -1,11 +1,13 @@
 parameters:
+    # one file a day, log/app-2026-12-24.log; the handler deletes the oldest ones itself
     logPath: %rootDir%/log/app.log
+    logMaxFiles: 30
     logLevel: Monolog\Logger::DEBUG
     logChannel: 'app'
 
 services:
     monolog.handler:
-        class: Monolog\Handler\StreamHandler(%logPath%, %logLevel%)
+        class: Monolog\Handler\RotatingFileHandler(%logPath%, %logMaxFiles%, %logLevel%)
 
     monolog:
         class: Monolog\Logger

@@ -18,6 +18,22 @@ security:
 
 http:
 	cookieSecure: auto
+	headers:
+		X-Powered-By: null
+	frames: false
+	# Templates and confirmation buttons use inline scripts, therefore unsafe-inline.
+	# A new foreign server must be added here, otherwise the browser blocks it (SecurityHeadersHttpTest).
+	csp:
+		default-src: self
+		script-src: [self, unsafe-inline, https://code.jquery.com, https://cdnjs.cloudflare.com]
+		style-src: [self, unsafe-inline, https://code.jquery.com, https://cdnjs.cloudflare.com, https://fonts.googleapis.com]
+		font-src: [self, 'data:', https://cdnjs.cloudflare.com, https://fonts.gstatic.com]
+		img-src: [self, 'data:', https://code.jquery.com]
+		connect-src: self
+		object-src: none
+		base-uri: none
+		form-action: self
+		frame-ancestors: none
 
 session:
 	expiration: 1 day

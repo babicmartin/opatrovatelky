@@ -2,7 +2,6 @@
 
 namespace App\Model\Repository;
 
-use App\Model\Enum\Babysitter\PersonType;
 use App\Model\Table\FamilyProposalTableMap;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
@@ -50,6 +49,7 @@ class FamilyProposalRepository extends BaseRepository
 				$status." . StatusProposalTableMap::COL_COLOR . " AS proposal_status_color,
 				$f." . FamilyTableMap::COL_NAME . " AS family_name,
 				$f." . FamilyTableMap::COL_SURNAME . " AS family_surname,
+				$f." . FamilyTableMap::COL_DELETED . " AS family_deleted,
 				$f." . FamilyTableMap::COL_PARTNER_ID . " AS partner_id,
 				$b." . OpatrovatelkaTableMap::COL_NAME . " AS babysitter_name,
 				$b." . OpatrovatelkaTableMap::COL_SURNAME . " AS babysitter_surname,
@@ -157,49 +157,6 @@ class FamilyProposalRepository extends BaseRepository
 	}
 
 	/**
-	 * @return array<int, string>
-	 */
-	public function findStatusOptions(): array
-	{
-		$options = [0 => '---'];
-		$rows = $this->database->table(StatusProposalTableMap::TABLE_NAME)
-			->order(StatusProposalTableMap::COL_STATUS . ' ASC');
-
-		foreach ($rows as $row) {
-			$options[(int) $row->{StatusProposalTableMap::COL_ID}] = (string) $row->{StatusProposalTableMap::COL_STATUS};
-		}
-
-		return $options;
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findBabysitterOptions(int $selectedId = 0): array
-	{
-		$options = [0 => '---'];
-		$rows = $this->database->table(OpatrovatelkaTableMap::TABLE_NAME)
-			->where(OpatrovatelkaTableMap::COL_ACTIVE, 1)
-			->where(OpatrovatelkaTableMap::COL_TYPE, PersonType::BABYSITTER->value)
-			->where(OpatrovatelkaTableMap::COL_POHLAVIE . ' > ?', 0)
-			->where(OpatrovatelkaTableMap::COL_COUNTRY . ' > ?', 0)
-			->order(OpatrovatelkaTableMap::COL_SURNAME . ' ASC, ' . OpatrovatelkaTableMap::COL_NAME . ' ASC');
-
-		foreach ($rows as $row) {
-			$options[(int) $row->{OpatrovatelkaTableMap::COL_ID}] = $this->formatBabysitterOption($row);
-		}
-
-		if ($selectedId > 0 && !isset($options[$selectedId])) {
-			$row = $this->database->table(OpatrovatelkaTableMap::TABLE_NAME)->get($selectedId);
-			if ($row !== null) {
-				$options[$selectedId] = $this->formatBabysitterOption($row);
-			}
-		}
-
-		return $options;
-	}
-
-	/**
 	 * @return array<string, mixed>
 	 */
 	private function mapListRow(Row $row): array
@@ -207,6 +164,7 @@ class FamilyProposalRepository extends BaseRepository
 		return [
 			'id' => (int) $row->id,
 			'familyId' => (int) ($row->family_id ?? 0),
+			'isFamilyDeleted' => (int) $row->family_deleted === 1,
 			'babysitterId' => (int) ($row->babysitter_id ?? 0),
 			'partnerId' => (int) ($row->partner_id ?? 0),
 			'status' => (string) ($row->proposal_status ?? ''),
@@ -219,14 +177,5 @@ class FamilyProposalRepository extends BaseRepository
 			'userColor' => (string) ($row->user_color ?? ''),
 			'partnerName' => (string) ($row->partner_name ?? ''),
 		];
-	}
-
-	private function formatBabysitterOption(\Nette\Database\Table\ActiveRow $row): string
-	{
-		return trim((string) $row->{OpatrovatelkaTableMap::COL_SURNAME}
-			. ' '
-			. (string) $row->{OpatrovatelkaTableMap::COL_NAME}
-			. ' '
-			. (string) $row->{OpatrovatelkaTableMap::COL_CLIENT_NUMBER});
 	}
 }

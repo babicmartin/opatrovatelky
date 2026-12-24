@@ -11,6 +11,9 @@ final class LoginRateLimiter
 	/** Failed attempts on one account, from any address. */
 	private const int MAX_ACCOUNT_FAILURES = 10;
 
+	/** Failed attempts on one account from a browser its owner has already signed in from, see KnownDeviceCookie. */
+	private const int MAX_DEVICE_FAILURES = 10;
+
 	/**
 	 * Failed attempts from one address, on any account. Higher than the account limit,
 	 * so one person's mistakes do not lock out colleagues behind the same address.
@@ -18,6 +21,9 @@ final class LoginRateLimiter
 	private const int MAX_IP_FAILURES = 30;
 	private const string WINDOW_MODIFIER = '-15 minutes';
 	private const string BLOCK_MODIFIER = '+10 minutes';
+
+	/** The limits look 15 minutes back; who signed in and when stays in the security audit log. */
+	private const string KEEP_MODIFIER = '-30 days';
 
 	/** Width of security_login_attempts.email; a longer value would not be stored, so the attempt would not count. */
 	private const int MAX_EMAIL_LENGTH = 190;
@@ -29,13 +35,24 @@ final class LoginRateLimiter
 	}
 
 	/**
+	 * A known browser is limited by its own failures only. Wrong passwords sent by somebody else, even from
+	 * the same office address, would otherwise lock the owner out of the account.
+	 *
+	 * @param string|null $deviceId verified by KnownDeviceCookie for this very e-mail
 	 * @throws LoginRateLimitUnavailableException when the attempts cannot be read
 	 */
-	public function getBlockedUntil(string $email, string $ipAddress): ?DateTimeImmutable
+	public function getBlockedUntil(string $email, string $ipAddress, ?string $deviceId = null): ?DateTimeImmutable
 	{
 		$since = new DateTimeImmutable(self::WINDOW_MODIFIER);
 
 		try {
+			if ($deviceId !== null) {
+				return $this->resolveBlockedUntil(
+					$this->loginAttemptRepository->findFailureSummaryByDevice($this->normalizeEmail($email), $deviceId, $since),
+					self::MAX_DEVICE_FAILURES,
+				);
+			}
+
 			$accountSummary = $this->loginAttemptRepository->findFailureSummaryByEmail($this->normalizeEmail($email), $since);
 			$ipSummary = $this->loginAttemptRepository->findFailureSummaryByIpAddress($this->normalizeIpAddress($ipAddress), $since);
 		} catch (\Throwable $exception) {
@@ -59,14 +76,15 @@ final class LoginRateLimiter
 	public function recordSuccess(string $email, string $ipAddress): void
 	{
 		$this->recordAttempt($email, $ipAddress, true, null);
+		$this->deleteExpiredAttempts();
 	}
 
 	/**
 	 * @throws LoginRateLimitUnavailableException when the attempt cannot be stored
 	 */
-	public function recordFailure(string $email, string $ipAddress, string $failureReason): void
+	public function recordFailure(string $email, string $ipAddress, string $failureReason, ?string $deviceId = null): void
 	{
-		$this->recordAttempt($email, $ipAddress, false, $failureReason);
+		$this->recordAttempt($email, $ipAddress, false, $failureReason, $deviceId);
 	}
 
 	public function normalizeEmail(string $email): string
@@ -98,7 +116,13 @@ final class LoginRateLimiter
 		return $ipAddress !== '' ? $ipAddress : 'unknown';
 	}
 
-	private function recordAttempt(string $email, string $ipAddress, bool $success, ?string $failureReason): void
+	private function recordAttempt(
+		string $email,
+		string $ipAddress,
+		bool $success,
+		?string $failureReason,
+		?string $deviceId = null,
+	): void
 	{
 		try {
 			$this->loginAttemptRepository->recordAttempt(
@@ -106,10 +130,24 @@ final class LoginRateLimiter
 				$this->normalizeIpAddress($ipAddress),
 				$success,
 				$failureReason,
+				$deviceId,
 			);
 		} catch (\Throwable $exception) {
 			$this->logger->error('Login attempt logging failed: ' . $exception->getMessage());
 			throw new LoginRateLimitUnavailableException('Login attempt could not be stored.', 0, $exception);
+		}
+	}
+
+	/**
+	 * The application has no cron, old attempts are therefore deleted during a successful login.
+	 * They no longer count, so a failure here must not stop the login.
+	 */
+	private function deleteExpiredAttempts(): void
+	{
+		try {
+			$this->loginAttemptRepository->deleteOlderThan(new DateTimeImmutable(self::KEEP_MODIFIER));
+		} catch (\Throwable $exception) {
+			$this->logger->error('Expired login attempts could not be deleted: ' . $exception->getMessage());
 		}
 	}
 }

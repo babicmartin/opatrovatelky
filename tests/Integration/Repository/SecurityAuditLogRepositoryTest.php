@@ -2,6 +2,7 @@
 
 namespace Tests\Integration\Repository;
 
+use App\Model\Query\Audit\AuditUserQuery;
 use App\Model\Repository\SecurityAuditLogRepository;
 use App\Model\Table\SecurityAuditLogTableMap;
 use App\Model\Table\UserTableMap;
@@ -76,7 +77,7 @@ final class SecurityAuditLogRepositoryTest extends DatabaseTestCase
 		self::assertSame([
 			$fixtures['users']['anna'] => 'Anna Auditova',
 			$fixtures['users']['boris'] => 'Boris Bezpecny',
-		], $repository->findLoginUserOptions());
+		], $this->getContainer()->getByType(AuditUserQuery::class)->findLoginUsers(array_keys($repository->getLoginEventOptions())));
 	}
 
 	/**

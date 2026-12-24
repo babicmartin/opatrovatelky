@@ -4,6 +4,7 @@ namespace App\Model\Query\Partner;
 
 use App\Model\DTO\Stats\PartnerFamilyCount;
 use App\Model\Enum\Family\FamilyStatus;
+use App\Model\Enum\Family\FamilyType;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\PartnerTableMap;
 use Nette\Database\Explorer;
@@ -18,7 +19,7 @@ final readonly class PartnerCountQuery
 
 	/**
 	 * Every partner with the number of active families, zero included, the newest partner first.
-	 * Projects and deleted families count too.
+	 * Neither projects nor deleted families count.
 	 *
 	 * @return list<PartnerFamilyCount>
 	 */
@@ -37,9 +38,12 @@ final readonly class PartnerCountQuery
 					COUNT(f.' . FamilyTableMap::COL_ID . ') AS total
 				FROM ' . PartnerTableMap::TABLE_NAME . ' p
 				LEFT JOIN ' . FamilyTableMap::TABLE_NAME . ' f ON f.' . FamilyTableMap::COL_PARTNER_ID . ' = p.' . PartnerTableMap::COL_ID . '
+					AND f.' . FamilyTableMap::COL_TYPE . ' = ?
 					AND f.' . FamilyTableMap::COL_STATUS . ' = ?
+					AND f.' . FamilyTableMap::COL_DELETED . ' = 0
 				GROUP BY p.' . PartnerTableMap::COL_ID . ', p.' . PartnerTableMap::COL_NAME . '
 				ORDER BY p.' . PartnerTableMap::COL_ID . ' DESC',
+				FamilyType::FAMILY->value,
 				FamilyStatus::ACTIVE,
 			)->fetchAll(),
 		);

@@ -3,6 +3,7 @@
 namespace Tests\E2E;
 
 use App\Model\Enum\UserRole\UserRole;
+use App\Model\Security\KnownDeviceCookie;
 use App\Model\Security\MediaAccessCookie;
 use App\Model\Table\SecurityAuditLogTableMap;
 use App\Model\Table\SecurityLoginAttemptTableMap;
@@ -132,6 +133,96 @@ final class LoginSessionHttpTest extends DatabaseTestCase
 			'login_blocked ' . $colleague,
 			'login_success ' . self::Email,
 		], $events);
+	}
+
+
+	public function testWrongPasswordsOfAColleagueDoNotLockTheOwnerOutOfAKnownBrowser(): void
+	{
+		$login = $this->web->login(self::Email, self::Password);
+		self::assertSame(303, $login->getStatusCode());
+		$cookies = array_values(array_filter(
+			$login->getHeader('Set-Cookie'),
+			static fn (string $header): bool => str_starts_with($header, KnownDeviceCookie::Name . '='),
+		));
+		self::assertCount(1, $cookies);
+		$attributes = explode('; ', $cookies[0]);
+		self::assertContains('HttpOnly', $attributes);
+		self::assertContains('SameSite=Lax', $attributes);
+		self::assertStringNotContainsString(self::Email, rawurldecode($cookies[0]));
+		self::assertSame(303, $this->web->submitForm('/change-log', 'frm-logoutForm')->getStatusCode());
+
+		$colleague = $this->openBrowser();
+		$this->failLogins($colleague, 10);
+		$this->assertLoginRejected($colleague->login(self::Email, self::Password));
+
+		// The cookie is no password: a wrong one is refused here as well.
+		$this->assertLoginRejected($this->web->login(self::Email, 'incorrect-password'));
+		$this->assertLoginRequired();
+		$this->assertLoginSucceeds();
+	}
+
+
+	public function testKnownBrowserIsBlockedByItsOwnTenFailures(): void
+	{
+		$this->assertLoginSucceeds();
+		self::assertSame(303, $this->web->submitForm('/change-log', 'frm-logoutForm')->getStatusCode());
+
+		$this->failLogins($this->web, 10);
+
+		$this->assertLoginRejected($this->web->login(self::Email, self::Password));
+		$this->assertLoginRequired();
+	}
+
+
+	/** @return array<string, array{string}> */
+	public static function unusableDeviceCookies(): array
+	{
+		return [
+			'cookie of another account' => ['foreign'],
+			'account ID rewritten' => ['rewritten'],
+			'expired' => ['expired'],
+			'validity prolonged' => ['prolonged'],
+			'issued before a password change' => ['password changed'],
+			'not a cookie of the application' => ['garbage'],
+		];
+	}
+
+
+	#[DataProvider('unusableDeviceCookies')]
+	public function testUnusableDeviceCookieDoesNotAvoidTheBlock(string $case): void
+	{
+		$foreignId = TestDatabase::createUser([
+			UserTableMap::COL_EMAIL => 'attacker@example.test',
+			UserTableMap::COL_PASSWORD => password_hash(self::Password, PASSWORD_BCRYPT, ['cost' => 4]),
+		]);
+		$isForeign = in_array($case, ['foreign', 'rewritten'], true);
+		self::assertSame(303, $this->web->login($isForeign ? 'attacker@example.test' : self::Email, self::Password)->getStatusCode());
+		$cookie = $this->web->cookieValue(KnownDeviceCookie::Name);
+		self::assertIsString($cookie);
+		[$userId, $expiresAt, $deviceId, $signature] = explode('.', $cookie);
+		self::assertSame((string) ($isForeign ? $foreignId : $this->userId), $userId);
+
+		if ($case === 'password changed') {
+			$this->getDatabase()->table(UserTableMap::TABLE_NAME)->wherePrimary($this->userId)
+				->update([UserTableMap::COL_PASSWORD => password_hash(self::Password, PASSWORD_ARGON2ID)]);
+		}
+		$expired = (string) (time() - 1);
+		$cookie = match ($case) {
+			'foreign', 'password changed' => $cookie,
+			'rewritten' => implode('.', [$this->userId, $expiresAt, $deviceId, $signature]),
+			'expired' => implode('.', [$userId, $expired, $deviceId, $this->signDevice($userId . '.' . $expired . '.' . $deviceId)]),
+			'prolonged' => implode('.', [$userId, (int) $expiresAt + 1, $deviceId, $signature]),
+			default => "' OR 1=1 --",
+		};
+
+		$browser = $this->openBrowser();
+		$browser->setCookie(KnownDeviceCookie::Name, $cookie);
+		$this->failLogins($browser, 10);
+		$this->assertLoginRejected($browser->login(self::Email, self::Password));
+
+		// Ten more wrong passwords would be free if the cookie had its own count.
+		self::assertSame(0, $this->getDatabase()->table(SecurityLoginAttemptTableMap::TABLE_NAME)
+			->where(SecurityLoginAttemptTableMap::COL_FAILURE_REASON . ' LIKE ?', '%:%')->count('*'));
 	}
 
 
@@ -416,6 +507,21 @@ final class LoginSessionHttpTest extends DatabaseTestCase
 	{
 		self::assertSame(200, $response->getStatusCode());
 		self::assertStringContainsString('Prihlásenie sa nepodarilo', (string) $response->getBody());
+	}
+
+
+	private function failLogins(TestWebClient $browser, int $count): void
+	{
+		for ($attempt = 1; $attempt <= $count; $attempt++) {
+			$this->assertLoginRejected($browser->login(self::Email, 'incorrect-password'));
+		}
+	}
+
+
+	/** Valid signature, so only the expired time stands in the way. */
+	private function signDevice(string $payload): string
+	{
+		return hash_hmac('sha256', KnownDeviceCookie::Name . '|' . $payload, $this->readPasswordState()['hash']);
 	}
 
 

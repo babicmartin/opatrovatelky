@@ -251,7 +251,10 @@ class MissingRegistryListControl extends Control
 	 */
 	private function getUserOptions(): array
 	{
-		return $this->userOptions ??= $this->userRepository->findSelectOptions();
+		return $this->userOptions ??= $this->userRepository->findOptions(array_map(
+			static fn (MissingRegistryRecord $record): int => $record->userId,
+			$this->getRows(),
+		));
 	}
 
 	private function createPaginator(): Paginator

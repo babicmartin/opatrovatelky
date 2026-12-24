@@ -2,7 +2,11 @@
 
 namespace App\UI\Admin\Partner;
 
+use App\Model\DTO\Partner\PartnerDetail;
 use App\Model\Enum\Acl\Resource;
+use App\Model\Enum\Codelist\Codelist;
+use App\Model\Query\Family\FamilyListQuery;
+use App\Model\Repository\OptionRepository;
 use App\Model\Repository\PartnerRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
 use App\Model\Table\PartnerTableMap;
@@ -19,11 +23,12 @@ class PartnerPresenter extends AdminPresenter
 
 	private int $partnerId = 0;
 
-	/** @var array<string, mixed>|null */
-	private ?array $partner = null;
+	private ?PartnerDetail $partner = null;
 
 	public function __construct(
 		private readonly PartnerRepository $partnerRepository,
+		private readonly FamilyListQuery $familyListQuery,
+		private readonly OptionRepository $optionRepository,
 		private readonly PartnerUpdateFormFactory $partnerUpdateFormFactory,
 		private readonly PartnerDocumentsControlFactory $partnerDocumentsControlFactory,
 		private readonly ChangeAuditLogger $changeAuditLogger,
@@ -40,8 +45,8 @@ class PartnerPresenter extends AdminPresenter
 	{
 		$this->template->status = $status;
 		$this->template->country = $country;
-		$this->template->countries = $this->partnerRepository->findCountryOptions();
-		$this->template->statuses = $this->partnerRepository->findStatusOptions();
+		$this->template->countries = $this->optionRepository->findOptions(Codelist::COUNTRY);
+		$this->template->statuses = $this->optionRepository->findOptions(Codelist::PARTNER_STATUS);
 		$this->template->canManagePartner = $this->getUser()->isAllowed(Resource::PARTNER->value);
 	}
 
@@ -52,7 +57,7 @@ class PartnerPresenter extends AdminPresenter
 		}
 
 		$this->partnerId = $id;
-		$this->partner = $this->partnerRepository->findUpdateRow($id);
+		$this->partner = $this->partnerRepository->find($id);
 		if ($this->partner === null) {
 			$this->error('Partner neexistuje.', 404);
 		}
@@ -62,7 +67,7 @@ class PartnerPresenter extends AdminPresenter
 		$this->template->canManagePartner = $this->getUser()->isAllowed(Resource::PARTNER->value);
 		$this->template->canOpenFamily = $this->getUser()->isAllowed(Resource::FAMILY->value);
 		$this->template->canOpenPartnerFamily = $this->getUser()->isAllowed(Resource::PARTNER_FAMILY->value);
-		$this->template->familyRows = $this->partnerRepository->findFamiliesForPartner($id);
+		$this->template->familyRows = $this->familyListQuery->findForPartner($id);
 	}
 
 	public function handleCreate(): void
@@ -74,8 +79,8 @@ class PartnerPresenter extends AdminPresenter
 	{
 		return $this->partnerUpdateFormFactory->create(
 			$this->getPartner(),
-			$this->partnerRepository->findCountrySelectOptions(),
-			$this->partnerRepository->findStatusSelectOptions(),
+			$this->optionRepository->findOptions(Codelist::COUNTRY, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::PARTNER_STATUS, withEmpty: true),
 		);
 	}
 
@@ -109,13 +114,10 @@ class PartnerPresenter extends AdminPresenter
 		$this->redirect('update', $id);
 	}
 
-	/**
-	 * @return array<string, mixed>
-	 */
-	private function getPartner(): array
+	private function getPartner(): PartnerDetail
 	{
 		if ($this->partner === null) {
-			$this->partner = $this->partnerRepository->findUpdateRow($this->partnerId);
+			$this->partner = $this->partnerRepository->find($this->partnerId);
 			if ($this->partner === null) {
 				$this->error('Partner neexistuje.', 404);
 			}

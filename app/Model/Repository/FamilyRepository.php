@@ -3,27 +3,31 @@
 namespace App\Model\Repository;
 
 use App\Model\Enum\Family\FamilyType;
+use App\Model\Service\Turnus\TurnusInvoicePaymentStatusService;
 use App\Model\Table\CountryTableMap;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\PartnerTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
-use App\Model\Table\SelectFamilyProjectTableMap;
 use App\Model\Table\SelectWorkPositionTableMap;
-use App\Model\Table\SelectWorkStatusStaffTableMap;
-use App\Model\Table\StatusDocumentTableMap;
 use App\Model\Table\StatusFamilyTableMap;
 use App\Model\Table\StatusTurnusTableMap;
 use App\Model\Table\TurnusTableMap;
 use App\Model\Table\UserTableMap;
+use App\Model\Utils\Date\DateService;
+use Nette\Database\Explorer;
 use Nette\Database\Row;
 use Nette\Database\Table\ActiveRow;
+use Nette\Database\Table\Selection;
 
 class FamilyRepository extends BaseRepository
 {
-	private const array UNPAID_INVOICE_STATUSES = [0, 1, 2, 4, 6];
-	private const array UNPAID_INVOICE_EXCLUDED_TURNUS_STATUSES = [0, 30];
-	private const array UNPAID_INVOICE_EXCLUDED_BABYSITTERS = [21, 22, 23, 107, 111, 358];
-	private const int GERMANY_COUNTRY_ID = 3;
+	public function __construct(
+		Explorer $database,
+		DateService $dateService,
+		private readonly TurnusInvoicePaymentStatusService $invoicePaymentStatusService,
+	) {
+		parent::__construct($database, $dateService);
+	}
 
 	protected function getTableName(): string
 	{
@@ -108,9 +112,15 @@ class FamilyRepository extends BaseRepository
 		];
 	}
 
+	/**
+	 * A deleted family stays as it was, its detail cannot be opened.
+	 */
 	public function generateClientNumberIfMissing(int $id): void
 	{
-		$row = $this->getItem($id);
+		$row = $this->findAll()
+			->where(FamilyTableMap::COL_ID, $id)
+			->where(FamilyTableMap::COL_DELETED, 0)
+			->fetch();
 		if ($row === null || (string) ($row->{FamilyTableMap::COL_CLIENT_NUMBER} ?? '') !== '') {
 			return;
 		}
@@ -152,12 +162,14 @@ class FamilyRepository extends BaseRepository
 		return (int) $row->{TurnusTableMap::COL_ID};
 	}
 
+	/**
+	 * Any turnus that is not deleted keeps the family, also one without a start date.
+	 */
 	public function canDeleteFamily(int $familyId): bool
 	{
 		return $this->database->table(TurnusTableMap::TABLE_NAME)
 			->where(TurnusTableMap::COL_FAMILY_ID, $familyId)
 			->where(TurnusTableMap::COL_DELETED, 0)
-			->where(TurnusTableMap::COL_DATE_FROM . ' IS NOT NULL')
 			->count('*') === 0;
 	}
 
@@ -170,6 +182,28 @@ class FamilyRepository extends BaseRepository
 		$this->update($familyId, [
 			FamilyTableMap::COL_DELETED => 1,
 		]);
+	}
+
+	/**
+	 * Whether the detail of the family or project can be opened; a deleted one cannot.
+	 */
+	public function exists(int $id): bool
+	{
+		return $this->findAll()
+			->where(FamilyTableMap::COL_ID, $id)
+			->where(FamilyTableMap::COL_DELETED, 0)
+			->fetch() !== null;
+	}
+
+	/**
+	 * @return bool false when there is no such deleted family or project
+	 */
+	public function restore(int $id): bool
+	{
+		return $this->findAll()
+			->where(FamilyTableMap::COL_ID, $id)
+			->where(FamilyTableMap::COL_DELETED, 1)
+			->update([FamilyTableMap::COL_DELETED => 0]) === 1;
 	}
 
 	/**
@@ -354,141 +388,6 @@ class FamilyRepository extends BaseRepository
 	}
 
 	/**
-	 * @return list<array{id:int,name:string}>
-	 */
-	public function findCountryOptions(): array
-	{
-		return array_map(
-			static fn ($row): array => [
-				'id' => (int) $row->{CountryTableMap::COL_ID},
-				'name' => (string) ($row->{CountryTableMap::COL_NAME} ?? ''),
-			],
-			array_values($this->database->table(CountryTableMap::TABLE_NAME)->order(CountryTableMap::COL_NAME . ' ASC')->fetchAll()),
-		);
-	}
-
-	/**
-	 * @return list<array{id:int,status:string}>
-	 */
-	public function findStatusOptions(): array
-	{
-		return array_map(
-			static fn ($row): array => [
-				'id' => (int) $row->{StatusFamilyTableMap::COL_ID},
-				'status' => (string) ($row->{StatusFamilyTableMap::COL_STATUS} ?? ''),
-			],
-			array_values($this->database->table(StatusFamilyTableMap::TABLE_NAME)->order(StatusFamilyTableMap::COL_STATUS . ' ASC')->fetchAll()),
-		);
-	}
-
-	/**
-	 * @return list<array{id:int,name:string}>
-	 */
-	public function findPartnerOptions(): array
-	{
-		return array_map(
-			static fn ($row): array => [
-				'id' => (int) $row->{PartnerTableMap::COL_ID},
-				'name' => (string) ($row->{PartnerTableMap::COL_NAME} ?? ''),
-			],
-			array_values($this->database->table(PartnerTableMap::TABLE_NAME)->order(PartnerTableMap::COL_NAME . ' ASC')->fetchAll()),
-		);
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findFamilyTypeOptions(): array
-	{
-		$options = [];
-		$rows = $this->database->table(SelectFamilyProjectTableMap::TABLE_NAME)
-			->order(SelectFamilyProjectTableMap::COL_SLOVAK . ' DESC');
-
-		foreach ($rows as $row) {
-			$options[(int) $row->{SelectFamilyProjectTableMap::COL_ID}] = (string) $row->{SelectFamilyProjectTableMap::COL_SLOVAK};
-		}
-
-		return $options;
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findPartnerSelectOptions(): array
-	{
-		return $this->formatOptionRows(PartnerTableMap::TABLE_NAME, PartnerTableMap::COL_NAME, PartnerTableMap::COL_NAME . ' ASC', true);
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findCountrySelectOptions(): array
-	{
-		return $this->formatOptionRows(CountryTableMap::TABLE_NAME, CountryTableMap::COL_NAME, CountryTableMap::COL_NAME . ' ASC');
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findStatusSelectOptions(): array
-	{
-		return $this->formatOptionRows(StatusFamilyTableMap::TABLE_NAME, StatusFamilyTableMap::COL_STATUS, StatusFamilyTableMap::COL_STATUS . ' ASC', true);
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findDocumentStatusSelectOptions(): array
-	{
-		return $this->formatOptionRows(StatusDocumentTableMap::TABLE_NAME, StatusDocumentTableMap::COL_STATUS, StatusDocumentTableMap::COL_STATUS . ' ASC', true);
-	}
-
-	/**
-	 * @return array<int, string>
-	 */
-	public function findWorkStatusStaffOptions(): array
-	{
-		return $this->formatOptionRows(SelectWorkStatusStaffTableMap::TABLE_NAME, SelectWorkStatusStaffTableMap::COL_CONTRACT, SelectWorkStatusStaffTableMap::COL_CONTRACT . ' ASC', true);
-	}
-
-	/**
-	 * @param list<int> $includeUserIds
-	 * @return array<int, string>
-	 */
-	public function findUserSelectOptions(array $includeUserIds = []): array
-	{
-		$options = [0 => '---'];
-		$rows = $this->database->table(UserTableMap::TABLE_NAME)
-			->where(UserTableMap::COL_ACTIVE, 1)
-			->where(UserTableMap::COL_PERMISSION . ' < ?', 10)
-			->order(UserTableMap::COL_SECOND_NAME . ' ASC, ' . UserTableMap::COL_NAME . ' ASC');
-
-		foreach ($rows as $row) {
-			$options[(int) $row->{UserTableMap::COL_ID}] = $this->formatUserOption($row);
-		}
-
-		$includeUserIds = array_values(array_unique(array_filter(
-			$includeUserIds,
-			static fn (int $userId): bool => $userId > 0,
-		)));
-
-		if ($includeUserIds !== []) {
-			$includedRows = $this->database->table(UserTableMap::TABLE_NAME)
-				->where(UserTableMap::COL_ID, $includeUserIds)
-				->order(UserTableMap::COL_SECOND_NAME . ' ASC, ' . UserTableMap::COL_NAME . ' ASC');
-
-			foreach ($includedRows as $row) {
-				$id = (int) $row->{UserTableMap::COL_ID};
-				if (!array_key_exists($id, $options)) {
-					$options[$id] = $this->formatUserOption($row);
-				}
-			}
-		}
-
-		return $options;
-	}
-
-	/**
 	 * @return list<array<string, mixed>>
 	 */
 	public function findTurnusRowsForFamily(int $familyId): array
@@ -540,70 +439,62 @@ class FamilyRepository extends BaseRepository
 				'familyProjectNumber' => (string) ($row->family_project_number ?? ''),
 				'babysitterName' => trim((string) ($row->babysitter_name ?? '') . ' ' . (string) ($row->babysitter_surname ?? '')),
 				'workPosition' => (string) ($row->work_position ?? ''),
-				'isInvoiceUnpaid' => $this->isInvoiceUnpaid($row),
+				'isInvoiceUnpaid' => $this->invoicePaymentStatusService->isInvoiceUnpaid(
+					invoiceStatusId: (int) $row->invoice_status_id,
+					turnusStatusId: (int) $row->status_id,
+					babysitterId: (int) $row->babysitter_id,
+					familyCountryId: (int) $row->family_state,
+				),
 			],
 			$this->database->query($sql, $familyId)->fetchAll(),
 		);
 	}
 
-	private function isInvoiceUnpaid(Row $row): bool
-	{
-		return !in_array((int) ($row->babysitter_id ?? 0), self::UNPAID_INVOICE_EXCLUDED_BABYSITTERS, true)
-			&& in_array((int) ($row->invoice_status_id ?? 0), self::UNPAID_INVOICE_STATUSES, true)
-			&& !in_array((int) ($row->status_id ?? 0), self::UNPAID_INVOICE_EXCLUDED_TURNUS_STATUSES, true)
-			&& (int) ($row->family_state ?? 0) === self::GERMANY_COUNTRY_ID;
-	}
-
 	/**
-	 * @return list<string>
-	 */
-	public function findCityOptions(): array
-	{
-		return $this->findCityOptionsByType(FamilyType::FAMILY);
-	}
-
-	/**
-	 * @return list<string>
-	 */
-	public function findCityOptionsForProjects(): array
-	{
-		return $this->findCityOptionsByType(FamilyType::PROJECT);
-	}
-
-	/**
-	 * @return list<string>
-	 */
-	private function findCityOptionsByType(FamilyType $type): array
-	{
-		$rows = $this->database->table(FamilyTableMap::TABLE_NAME)
-			->select('DISTINCT(' . FamilyTableMap::COL_CITY . ') AS city')
-			->where(FamilyTableMap::COL_TYPE, $type->value)
-			->order(FamilyTableMap::COL_CITY . ' ASC')
-			->fetchAll();
-
-		return array_values(array_filter(
-			array_map(static fn ($row): string => (string) ($row->city ?? ''), array_values($rows)),
-			static fn (string $city): bool => $city !== '',
-		));
-	}
-
-	/**
+	 * Families offered in a turnus: all that are not deleted and the one already saved in the turnus.
+	 *
 	 * @return array<int, string>
 	 */
-	private function formatOptionRows(string $table, string $labelColumn, string $order, bool $includeEmpty = false): array
+	public function findOptionsForTurnus(int $savedFamilyId = 0): array
 	{
-		$options = $includeEmpty ? [0 => '---'] : [];
-		$rows = $this->database->table($table)->order($order);
+		return $this->createOptions($this->findAll(), $savedFamilyId, ', ');
+	}
 
-		foreach ($rows as $row) {
-			$options[(int) $row->id] = (string) ($row->{$labelColumn} ?? '');
+	/**
+	 * Families offered in a task: active ones that are not deleted and the one already saved in the task.
+	 *
+	 * @return array<int, string>
+	 */
+	public function findOptionsForTodo(int $savedFamilyId = 0): array
+	{
+		return $this->createOptions($this->findAll()->where(FamilyTableMap::COL_ACTIVE, 1), $savedFamilyId, ' ');
+	}
+
+	/**
+	 * @param Selection<ActiveRow> $families
+	 * @param int $savedId added to the end when the selection does not have it, 0 = nobody
+	 * @return array<int, string>
+	 */
+	private function createOptions(Selection $families, int $savedId, string $numberSeparator): array
+	{
+		$options = [0 => '---'];
+		foreach ($families->where(FamilyTableMap::COL_DELETED, 0)->order(FamilyTableMap::COL_SURNAME . ' ASC, ' . FamilyTableMap::COL_NAME . ' ASC') as $row) {
+			$options[(int) $row->{FamilyTableMap::COL_ID}] = $this->formatOption($row, $numberSeparator);
+		}
+
+		$saved = $savedId > 0 && !isset($options[$savedId]) ? $this->getItem($savedId) : null;
+		if ($saved !== null) {
+			$options[$savedId] = $this->formatOption($saved, $numberSeparator);
 		}
 
 		return $options;
 	}
 
-	private function formatUserOption(ActiveRow $row): string
+	private function formatOption(ActiveRow $row, string $numberSeparator): string
 	{
-		return trim((string) $row->{UserTableMap::COL_SECOND_NAME} . ' ' . (string) $row->{UserTableMap::COL_NAME});
+		return trim(
+			$row->{FamilyTableMap::COL_SURNAME} . ' ' . $row->{FamilyTableMap::COL_NAME}
+			. $numberSeparator . $row->{FamilyTableMap::COL_CLIENT_NUMBER},
+		) . ((int) $row->{FamilyTableMap::COL_DELETED} === 1 ? ' (zmazaná)' : '');
 	}
 }

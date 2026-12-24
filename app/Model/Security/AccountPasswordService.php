@@ -26,6 +26,16 @@ final readonly class AccountPasswordService
 	}
 
 
+	/**
+	 * Costs as much as verify() with a current hash. Called when no account has the given e-mail,
+	 * otherwise the faster refusal would tell who has an account (SEC-030).
+	 */
+	public function simulateVerification(): void
+	{
+		$this->passwords->hash('no account');
+	}
+
+
 	public function upgradeHashIfNeeded(
 		int $userId,
 		int $verifiedVersion,

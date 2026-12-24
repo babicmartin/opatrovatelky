@@ -51,6 +51,7 @@ final class AuthorizatorFactoryTest extends TestCase
 		'change-log' => UserRole::CEO,
 		'login-log' => UserRole::CEO,
 		'partnerFamily' => UserRole::CEO,
+		'deleted-record' => UserRole::CEO,
 		'userManagementAdmin' => UserRole::ADMIN,
 	];
 

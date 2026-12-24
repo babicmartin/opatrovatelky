@@ -2,8 +2,13 @@
 
 namespace App\UI\Admin\Agency;
 
+use App\Model\DTO\Agency\AgencyDetail;
 use App\Model\Enum\Acl\Resource;
+use App\Model\Enum\Codelist\Codelist;
+use App\Model\Query\Babysitter\BabysitterListQuery;
+use App\Model\Query\Family\FamilyListQuery;
 use App\Model\Repository\AgencyRepository;
+use App\Model\Repository\OptionRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
 use App\Model\Table\AgencyTableMap;
 use App\UI\Admin\AdminPresenter;
@@ -19,11 +24,13 @@ class AgencyPresenter extends AdminPresenter
 
 	private int $agencyId = 0;
 
-	/** @var array<string, mixed>|null */
-	private ?array $agency = null;
+	private ?AgencyDetail $agency = null;
 
 	public function __construct(
 		private readonly AgencyRepository $agencyRepository,
+		private readonly BabysitterListQuery $babysitterListQuery,
+		private readonly FamilyListQuery $familyListQuery,
+		private readonly OptionRepository $optionRepository,
 		private readonly AgencyUpdateFormFactory $agencyUpdateFormFactory,
 		private readonly AgencyDocumentsControlFactory $agencyDocumentsControlFactory,
 		private readonly ChangeAuditLogger $changeAuditLogger,
@@ -40,8 +47,8 @@ class AgencyPresenter extends AdminPresenter
 	{
 		$this->template->status = $status;
 		$this->template->country = $country;
-		$this->template->countries = $this->agencyRepository->findCountryOptions();
-		$this->template->statuses = $this->agencyRepository->findStatusOptions();
+		$this->template->countries = $this->optionRepository->findOptions(Codelist::COUNTRY);
+		$this->template->statuses = $this->optionRepository->findOptions(Codelist::PARTNER_STATUS);
 		$this->template->canManageAgency = $this->getUser()->isAllowed(Resource::AGENCY->value);
 	}
 
@@ -52,7 +59,7 @@ class AgencyPresenter extends AdminPresenter
 		}
 
 		$this->agencyId = $id;
-		$this->agency = $this->agencyRepository->findUpdateRow($id);
+		$this->agency = $this->agencyRepository->find($id);
 		if ($this->agency === null) {
 			$this->error('Agentúra neexistuje.', 404);
 		}
@@ -62,8 +69,8 @@ class AgencyPresenter extends AdminPresenter
 		$this->template->canManageAgency = $this->getUser()->isAllowed(Resource::AGENCY->value);
 		$this->template->canOpenBabysitter = $this->getUser()->isAllowed(Resource::BABYSITTER->value);
 		$this->template->canOpenFamily = $this->getUser()->isAllowed(Resource::FAMILY->value);
-		$this->template->babysitterRows = $this->agencyRepository->findBabysittersForAgency($id);
-		$this->template->familyRows = $this->agencyRepository->findFamiliesForAgency($id);
+		$this->template->babysitterRows = $this->babysitterListQuery->findForAgency($id);
+		$this->template->familyRows = $this->familyListQuery->findForAgency($id);
 	}
 
 	public function handleCreate(): void
@@ -75,8 +82,8 @@ class AgencyPresenter extends AdminPresenter
 	{
 		return $this->agencyUpdateFormFactory->create(
 			$this->getAgency(),
-			$this->agencyRepository->findCountrySelectOptions(),
-			$this->agencyRepository->findStatusSelectOptions(),
+			$this->optionRepository->findOptions(Codelist::COUNTRY, withEmpty: true),
+			$this->optionRepository->findOptions(Codelist::PARTNER_STATUS, withEmpty: true),
 		);
 	}
 
@@ -110,13 +117,10 @@ class AgencyPresenter extends AdminPresenter
 		$this->redirect('update', $id);
 	}
 
-	/**
-	 * @return array<string, mixed>
-	 */
-	private function getAgency(): array
+	private function getAgency(): AgencyDetail
 	{
 		if ($this->agency === null) {
-			$this->agency = $this->agencyRepository->findUpdateRow($this->agencyId);
+			$this->agency = $this->agencyRepository->find($this->agencyId);
 			if ($this->agency === null) {
 				$this->error('Agentúra neexistuje.', 404);
 			}

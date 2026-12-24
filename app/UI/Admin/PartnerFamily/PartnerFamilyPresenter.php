@@ -2,6 +2,7 @@
 
 namespace App\UI\Admin\PartnerFamily;
 
+use App\Model\DTO\Partner\PartnerDetail;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Enum\Partner\EngagementType;
 use App\Model\Repository\PartnerRepository;
@@ -63,12 +64,9 @@ class PartnerFamilyPresenter extends AdminPresenter
 	}
 
 
-	/**
-	 * @return array<string, mixed>
-	 */
-	private function loadPartner(int $id): array
+	private function loadPartner(int $id): PartnerDetail
 	{
-		$partner = $this->partnerRepository->findUpdateRow($id);
+		$partner = $this->partnerRepository->find($id);
 		if ($partner === null) {
 			$this->error('Partner neexistuje.', 404);
 		}

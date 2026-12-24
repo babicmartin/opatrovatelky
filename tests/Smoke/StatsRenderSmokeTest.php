@@ -14,13 +14,13 @@ use App\Model\Table\PartnerTableMap;
 use App\Model\Table\StatusFamilyTableMap;
 use App\Model\Table\UserTableMap;
 use Dom\Element;
-use Dom\HTMLDocument;
 use Nette\Application\IPresenterFactory;
 use Nette\Application\Request as ApplicationRequest;
 use Nette\Application\UI\Control;
 use Nette\Application\UI\Presenter;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\PHPUnit\DatabaseTestCase;
+use Tests\Support\PHPUnit\HtmlReader;
 use Tests\Support\PHPUnit\PresenterWorkflowTrait;
 use Tests\Support\PHPUnit\QueryCounter;
 
@@ -30,6 +30,7 @@ use Tests\Support\PHPUnit\QueryCounter;
  */
 final class StatsRenderSmokeTest extends DatabaseTestCase
 {
+	use HtmlReader;
 	use PresenterWorkflowTrait;
 	use QueryCounter;
 
@@ -121,14 +122,14 @@ final class StatsRenderSmokeTest extends DatabaseTestCase
 
 		$emptyLink = $this->detailLink('partner', $this->emptyPartnerId);
 		$link = $this->detailLink('partner', $this->partnerId);
-		// The deleted family still counts, the paused one does not.
+		// Neither the deleted family nor the paused one nor the project counts.
 		self::assertSame([
 			['Partner bez rodiny', '0', $emptyLink, $emptyLink],
-			['Partner s rodinou', '2', $link, $link],
+			['Partner s rodinou', '1', $link, $link],
 		], $rows);
 	}
 
-	public function testStatsPageCountsEveryRowIncludingDeletedOnesProjectsAndWorkers(): void
+	public function testStatsPageCountsTheSameRowsAsTheListsItLinksTo(): void
 	{
 		$boxes = $this->findAll($this->renderDocument('Admin:Stats'), '.col-3 > .divone');
 		self::assertCount(8, $boxes);
@@ -147,20 +148,17 @@ final class StatsRenderSmokeTest extends DatabaseTestCase
 		], $headings);
 		self::assertSame([
 			[
-				[['Aktívna', '2', '#198754', $this->listLink('babysitter', ['status' => 1])]],
-				[
-					['Slovensko', '1', null, $this->listLink('babysitter', ['country' => self::Slovakia])],
-					['Nemecko', '1', 'de.svg', $this->listLink('babysitter', ['country' => $this->germanyId])],
-				],
+				[['Aktívna', '1', '#198754', $this->listLink('babysitter', ['status' => 1])]],
+				[['Slovensko', '1', null, $this->listLink('babysitter', ['country' => self::Slovakia])]],
 			],
 			[
 				[
-					['Aktívna', '4', '#198754', $this->listLink('family', ['status' => self::StatusActive])],
+					['Aktívna', '2', '#198754', $this->listLink('family', ['status' => self::StatusActive])],
 					['Pozastavená', '1', '#dc3545', $this->listLink('family', ['status' => self::StatusPaused])],
 				],
 				[
-					['Slovensko', '2', null, $this->listLink('family', ['country' => self::Slovakia])],
-					['Nemecko', '3', 'de.svg', $this->listLink('family', ['country' => $this->germanyId])],
+					['Slovensko', '1', null, $this->listLink('family', ['country' => self::Slovakia])],
+					['Nemecko', '2', 'de.svg', $this->listLink('family', ['country' => $this->germanyId])],
 				],
 			],
 			[
@@ -176,9 +174,9 @@ final class StatsRenderSmokeTest extends DatabaseTestCase
 
 	public function testFamilyListShowsEveryManagerWithTheNumberOfActiveFamilies(): void
 	{
-		// The deleted family still counts, a manager without a family stays in the list.
+		// The deleted family does not count, a manager without a family stays in the list.
 		self::assertSame([
-			['Adela Spravkyna - 2 rodiny', $this->listLink('family', ['user' => $this->adelaId, 'status' => self::StatusActive])],
+			['Adela Spravkyna - 1 rodina', $this->listLink('family', ['user' => $this->adelaId, 'status' => self::StatusActive])],
 			['Boris Spravca - 0 rodín', $this->listLink('family', ['user' => $this->borisId, 'status' => self::StatusActive])],
 		], $this->readManagers('Admin:Family'));
 	}
@@ -265,6 +263,7 @@ final class StatsRenderSmokeTest extends DatabaseTestCase
 			FamilyTableMap::COL_SURNAME => 'Projektova',
 			FamilyTableMap::COL_TYPE => FamilyType::PROJECT->value,
 			FamilyTableMap::COL_STATE => $this->germanyId,
+			FamilyTableMap::COL_PARTNER_ID => $this->partnerId,
 			FamilyTableMap::COL_USER_ID => $this->borisId,
 		]);
 	}
@@ -277,14 +276,6 @@ final class StatsRenderSmokeTest extends DatabaseTestCase
 			UserTableMap::COL_EMAIL => strtolower($name) . '@example.test',
 			UserTableMap::COL_PERMISSION => UserRole::DEALER->getPermissionId(),
 		]);
-	}
-
-	private function renderDocument(string $presenter): Element
-	{
-		$html = HTMLDocument::createFromString($this->renderPresenter($presenter), LIBXML_NOERROR, 'UTF-8');
-		self::assertNotNull($html->documentElement);
-
-		return $html->documentElement;
 	}
 
 	private function getPanel(string $id): Element
@@ -356,26 +347,6 @@ final class StatsRenderSmokeTest extends DatabaseTestCase
 			fn (Element $link): array => [$this->text($link), $link->getAttribute('href')],
 			$this->findAll($this->renderDocument($presenter), 'a.btn.btn-success[href*="user="]'),
 		);
-	}
-
-	/**
-	 * @return list<Element>
-	 */
-	private function findAll(Element $parent, string $selector): array
-	{
-		return array_values(iterator_to_array($parent->querySelectorAll($selector)));
-	}
-
-	private function text(?Element $element): string
-	{
-		return trim((string) preg_replace('~\s+~u', ' ', (string) $element?->textContent));
-	}
-
-	private function readColor(?Element $element): ?string
-	{
-		$style = (string) $element?->getAttribute('style');
-
-		return preg_match('~(?:^|;)\s*background(?:-color)?:\s*([^;]+)~', $style, $match) === 1 ? trim($match[1]) : null;
 	}
 
 	private function detailLink(string $module, int $id): string

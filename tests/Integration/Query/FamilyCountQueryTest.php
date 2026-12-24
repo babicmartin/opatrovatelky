@@ -52,13 +52,13 @@ final class FamilyCountQueryTest extends DatabaseTestCase
 		foreach ([$firstId, $adminId] as $userId) {
 			TestDatabase::createFamily([FamilyTableMap::COL_USER_ID => $userId]);
 		}
-		// Today's behaviour: a deleted family counts for its manager, a family of another status does not.
+		// Neither a deleted family nor a family of another status counts for its manager.
 		TestDatabase::createFamily([FamilyTableMap::COL_USER_ID => $firstId, FamilyTableMap::COL_DELETED => 1]);
 		TestDatabase::createFamily([FamilyTableMap::COL_USER_ID => $firstId, FamilyTableMap::COL_STATUS => 2]);
 		TestDatabase::createFamily([FamilyTableMap::COL_USER_ID => $thirdId, FamilyTableMap::COL_TYPE => FamilyType::PROJECT->value]);
 
 		self::assertEquals([
-			new ManagerCount($firstId, 'Adela', 'Test', 2),
+			new ManagerCount($firstId, 'Adela', 'Test', 1),
 			new ManagerCount($secondId, 'Boris', 'Test', 0),
 			new ManagerCount($thirdId, 'Boris', 'Test', 0),
 		], $this->query()->countByManager(FamilyType::FAMILY));

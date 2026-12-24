@@ -3,7 +3,11 @@
 namespace App\UI\Admin\Proposal;
 
 use App\Model\Enum\Acl\Resource;
+use App\Model\Enum\Codelist\Codelist;
+use App\Model\Repository\BabysitterRepository;
 use App\Model\Repository\FamilyProposalRepository;
+use App\Model\Repository\FamilyRepository;
+use App\Model\Repository\OptionRepository;
 use App\UI\Admin\AdminPresenter;
 use App\UI\Admin\Control\Proposal\ProposalList\ProposalListPresenterTrait;
 use App\UI\Admin\Form\Proposal\ProposalUpdate\ProposalUpdateFormFactory;
@@ -20,6 +24,9 @@ class ProposalPresenter extends AdminPresenter
 
 	public function __construct(
 		private readonly FamilyProposalRepository $familyProposalRepository,
+		private readonly FamilyRepository $familyRepository,
+		private readonly BabysitterRepository $babysitterRepository,
+		private readonly OptionRepository $optionRepository,
 		private readonly ProposalUpdateFormFactory $proposalUpdateFormFactory,
 	) {
 		parent::__construct();
@@ -43,6 +50,8 @@ class ProposalPresenter extends AdminPresenter
 		}
 
 		$this->template->proposal = $this->proposal;
+		$this->template->canOpenFamily = $this->getUser()->isAllowed(Resource::FAMILY->value)
+			&& $this->familyRepository->exists((int) $this->proposal['familyId']);
 	}
 
 	protected function createComponentProposalUpdateForm(): Form
@@ -54,8 +63,8 @@ class ProposalPresenter extends AdminPresenter
 
 		return $this->proposalUpdateFormFactory->create(
 			$proposal,
-			$this->familyProposalRepository->findStatusOptions(),
-			$this->familyProposalRepository->findBabysitterOptions((int) $proposal['babysitterId']),
+			$this->optionRepository->findOptions(Codelist::PROPOSAL_STATUS, withEmpty: true),
+			$this->babysitterRepository->findOptionsForProposal((int) $proposal['babysitterId']),
 		);
 	}
 }

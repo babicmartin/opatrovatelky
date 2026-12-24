@@ -4,6 +4,7 @@ namespace App\UI\Admin\LoginLog;
 
 use App\Model\Enum\Acl\Resource;
 use App\Model\Factory\PaginatorFactory;
+use App\Model\Query\Audit\AuditUserQuery;
 use App\Model\Repository\SecurityAuditLogRepository;
 use App\UI\Admin\AdminPresenter;
 
@@ -13,6 +14,7 @@ final class LoginLogPresenter extends AdminPresenter
 
 	public function __construct(
 		private readonly SecurityAuditLogRepository $securityAuditLogRepository,
+		private readonly AuditUserQuery $auditUserQuery,
 		private readonly PaginatorFactory $paginatorFactory,
 	) {
 		parent::__construct();
@@ -30,8 +32,9 @@ final class LoginLogPresenter extends AdminPresenter
 		$pageCount = 1;
 		$this->template->rows = $this->securityAuditLogRepository->findLoginRows($currentPage, self::ITEMS_PER_PAGE, $pageCount, $filters);
 		$this->template->filters = $filters;
-		$this->template->eventOptions = $this->securityAuditLogRepository->getLoginEventOptions();
-		$this->template->userOptions = $this->securityAuditLogRepository->findLoginUserOptions();
+		$eventOptions = $this->securityAuditLogRepository->getLoginEventOptions();
+		$this->template->eventOptions = $eventOptions;
+		$this->template->userOptions = $this->auditUserQuery->findLoginUsers(array_keys($eventOptions));
 		$this->template->paginator = $this->paginatorFactory->createFromPageCount(
 			$currentPage,
 			$pageCount,

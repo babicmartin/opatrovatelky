@@ -2,11 +2,12 @@
 
 namespace Tests\Integration;
 
+use App\Model\DTO\Agency\AgencyDetail;
 use App\Model\DTO\MissingRegistry\MissingRegistryInput;
 use App\Model\DTO\MissingRegistry\MissingRegistryRecord;
+use App\Model\DTO\Partner\PartnerDetail;
 use App\Model\Enum\MissingRegistry\MissingType;
 use App\Model\Enum\UserRole\UserRole;
-use App\Model\Form\DTO\Admin\Todo\TodoUpdate\TodoUpdateForm;
 use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserPasswordUpdateForm;
 use App\Model\Table\TodoClientTableMap;
 use App\Model\Table\UserTableMap;
@@ -34,10 +35,10 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 		$this->loginAs(UserRole::ADMIN);
 		$agencyForm = $this->getContainer()
 			->getByType(AgencyUpdateFormFactory::class)
-			->create($this->companyFormData(10, 'Agency default'), [1 => 'Slovensko', 2 => 'Rakúsko'], [1 => 'Aktívny']);
+			->create(new AgencyDetail(...$this->companyFormData(10, 'Agency default')), [1 => 'Slovensko', 2 => 'Rakúsko'], [1 => 'Aktívny']);
 		$partnerForm = $this->getContainer()
 			->getByType(PartnerUpdateFormFactory::class)
-			->create($this->companyFormData(11, 'Partner default'), [1 => 'Slovensko', 2 => 'Rakúsko'], [1 => 'Aktívny']);
+			->create(new PartnerDetail(...$this->companyFormData(11, 'Partner default')), [1 => 'Slovensko', 2 => 'Rakúsko'], [1 => 'Aktívny']);
 
 		self::assertSame('agency-update-form js-autosave-form', $agencyForm->getElementPrototype()->class);
 		self::assertSame('10', $this->controlValue($agencyForm, 'id'));
@@ -60,7 +61,6 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 			TodoClientTableMap::COL_TITLE => 'Todo default',
 			TodoClientTableMap::COL_STATUS => 2,
 		]);
-		$todoDto = null;
 		$todoForm = $this->getContainer()
 			->getByType(TodoUpdateFormFactory::class)
 			->create([
@@ -76,9 +76,7 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 				'title' => 'Todo default',
 				'description' => 'Description default',
 				'answer' => 'Answer default',
-			], [0 => '---', 1 => 'Family'], [0 => '---', 2 => 'Babysitter'], [0 => '---', 3 => 'From', 4 => 'To'], [2 => 'Status'], function (TodoUpdateForm $form) use (&$todoDto): void {
-				$todoDto = $form;
-			});
+			], [0 => '---', 1 => 'Family'], [0 => '---', 2 => 'Babysitter'], [0 => '---', 3 => 'From', 4 => 'To'], [2 => 'Status']);
 		$proposalForm = $this->getContainer()
 			->getByType(ProposalUpdateFormFactory::class)
 			->create([
@@ -102,36 +100,19 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 			), [3 => 'User', 4 => 'Other'], function (MissingRegistryInput $input) use (&$missingPayload): void {
 				$missingPayload = $input;
 			});
-		$countryPayload = null;
 		$countryForm = $this->getContainer()
 			->getByType(CountryUpdateFormFactory::class)
 			->create([
 				'id' => 40,
 				'name' => 'Country default',
 				'german' => 'German default',
-			], function (int $id, array $values) use (&$countryPayload): void {
-				$countryPayload = ['id' => $id, 'values' => $values];
-			});
+			]);
 
 		self::assertSame('Todo default', $this->controlValue($todoForm, 'title'));
 		self::assertSame('01.07.2026', $this->controlValue($proposalForm, 'dateStartingWork'));
 		self::assertSame(true, $this->controlValue($missingForm, 'typePn'));
 		self::assertSame('Country default', $this->controlValue($countryForm, 'name'));
 
-		$this->submit($todoForm, [
-			'id' => $todoId,
-			'familyId' => 1,
-			'babysitterId' => 2,
-			'todoFromUser' => 3,
-			'todoToUser1' => 4,
-			'todoToUser2' => 0,
-			'todoCreated' => '11.06.2026',
-			'todoDeadline' => '12.06.2026',
-			'status' => 2,
-			'title' => 'Todo submitted',
-			'description' => 'Description submitted',
-			'answer' => 'Answer submitted',
-		]);
 		// The hidden `id` names another record: the form hands over values only, never an id to write to.
 		$this->submit($missingForm, [
 			'id' => 31,
@@ -147,15 +128,7 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 			'typeDovolenka' => true,
 			'notice' => 'Missing submitted',
 		]);
-		$this->submit($countryForm, [
-			'id' => 40,
-			'name' => 'Country submitted',
-			'german' => 'German submitted',
-		]);
 
-		self::assertInstanceOf(TodoUpdateForm::class, $todoDto);
-		self::assertSame('Todo submitted', $todoDto->title);
-		self::assertSame('2026-06-11', $todoDto->todoCreated?->format('Y-m-d'));
 		self::assertInstanceOf(MissingRegistryInput::class, $missingPayload);
 		self::assertSame(4, $missingPayload->userId);
 		self::assertSame('2026-08-05', $missingPayload->dateFrom?->format('Y-m-d'));
@@ -165,9 +138,6 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 			$missingPayload->types,
 		);
 		self::assertSame('Missing submitted', $missingPayload->notice);
-		self::assertIsArray($countryPayload);
-		self::assertSame(40, $countryPayload['id']);
-		self::assertSame('Country submitted', $countryPayload['values']['name']);
 	}
 
 	public function testUserFormsMapDtosAndValidatePasswordAndUploadForms(): void
@@ -244,8 +214,7 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 					'title' => '',
 					'description' => '',
 					'answer' => '',
-				], [0 => '---'], [0 => '---'], [0 => '---'], [0 => '---'], static function (): void {
-				});
+				], [0 => '---'], [0 => '---'], [0 => '---'], [0 => '---']);
 		});
 
 		// Agencies and partners start at DEALER.
@@ -254,12 +223,12 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 		$this->assertForbidden(function (): void {
 			$this->getContainer()
 				->getByType(AgencyUpdateFormFactory::class)
-				->create($this->companyFormData(60, 'Denied agency'), [1 => 'Slovensko'], [1 => 'Aktívny']);
+				->create(new AgencyDetail(...$this->companyFormData(60, 'Denied agency')), [1 => 'Slovensko'], [1 => 'Aktívny']);
 		});
 		$this->assertForbidden(function (): void {
 			$this->getContainer()
 				->getByType(PartnerUpdateFormFactory::class)
-				->create($this->companyFormData(61, 'Denied partner'), [1 => 'Slovensko'], [1 => 'Aktívny']);
+				->create(new PartnerDetail(...$this->companyFormData(61, 'Denied partner')), [1 => 'Slovensko'], [1 => 'Aktívny']);
 		});
 
 		// Countries and user management start at CEO.
@@ -268,8 +237,7 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 		$this->assertForbidden(function (): void {
 			$this->getContainer()
 				->getByType(CountryUpdateFormFactory::class)
-				->create(['id' => 63, 'name' => 'Denied country', 'german' => 'Denied'], static function (): void {
-				});
+				->create(['id' => 63, 'name' => 'Denied country', 'german' => 'Denied']);
 		});
 		$this->assertForbidden(function (): void {
 			$this->getContainer()
@@ -286,7 +254,9 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 	}
 
 	/**
-	 * @return array<string, mixed>
+	 * Values of a PartnerDetail or an AgencyDetail, both have the same ones.
+	 *
+	 * @return array{id: int, name: string, street: string, streetNumber: string, psc: string, city: string, countryId: int, dateStart: \DateTimeImmutable, personSurname: string, personName: string, ico: string, icDph: string, web: string, phone: string, email: string, statusId: int, notice: string}
 	 */
 	private function companyFormData(int $id, string $name): array
 	{
@@ -297,7 +267,7 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 			'streetNumber' => '1',
 			'psc' => '81101',
 			'city' => 'City',
-			'state' => 1,
+			'countryId' => 1,
 			'dateStart' => new \DateTimeImmutable('2026-01-15'),
 			'personSurname' => 'Surname',
 			'personName' => 'Name',
@@ -306,7 +276,7 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 			'web' => 'example.test',
 			'phone' => '+421900111222',
 			'email' => 'company@example.test',
-			'status' => 1,
+			'statusId' => 1,
 			'notice' => 'Default notice',
 		];
 	}

@@ -5,8 +5,10 @@ namespace App\UI\Admin\Control\Document;
 use App\Model\DataProvider\Directory\DirectoryProvider;
 use App\Model\DataProvider\Directory\StorageDirProvider;
 use App\Model\Enum\Acl\Resource;
+use App\Model\Enum\Codelist\Codelist;
 use App\Model\Form\Factory\BaseFormFactory;
 use App\Model\Repository\FileRepository;
+use App\Model\Repository\OptionRepository;
 use App\Model\Service\Audit\ChangeAuditLogger;
 use App\Model\Table\FileTableMap;
 use App\Model\Utils\Date\DateService;
@@ -52,8 +54,12 @@ abstract class DocumentsControl extends Control
 	/** @var list<array<string, mixed>>|null */
 	private ?array $documents = null;
 
+	/** @var array<int, string>|null */
+	private ?array $statusOptions = null;
+
 	public function __construct(
 		private readonly FileRepository $fileRepository,
+		private readonly OptionRepository $optionRepository,
 		private readonly BaseFormFactory $baseFormFactory,
 		private readonly ConfirmedDeleteFormFactory $confirmedDeleteFormFactory,
 		private readonly DirectoryProvider $directoryProvider,
@@ -108,7 +114,6 @@ abstract class DocumentsControl extends Control
 		$template->setFile($this->getTemplateFile());
 		$template->title = $this->title;
 		$template->documents = $this->getDocuments();
-		$template->statusOptions = $this->hasStatus() ? $this->fileRepository->findStatusOptions() : [];
 		$template->typeImageBasePath = $this->storageDirProvider->getDocumentTypeImages();
 		$template->canManage = $this->user->isAllowed($this->getRequiredResource()->value);
 		$template->maxFileSize = self::MAX_FILE_SIZE;
@@ -154,7 +159,7 @@ abstract class DocumentsControl extends Control
 				->setHtmlAttribute('class', 'form-control updateDate datepicker js-autosave-control')
 				->setHtmlAttribute('autocomplete', 'off');
 			if ($this->hasStatus()) {
-				$form->addSelect('status', 'Status', $this->fileRepository->findStatusOptions())
+				$form->addSelect('status', 'Status', $this->getStatusOptions())
 					->setDefaultValue((int) $document['status'])
 					->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 			}
@@ -271,6 +276,16 @@ abstract class DocumentsControl extends Control
 		};
 
 		return $form;
+	}
+
+	/**
+	 * Read once for the whole list, every document has the same choice.
+	 *
+	 * @return array<int, string>
+	 */
+	private function getStatusOptions(): array
+	{
+		return $this->statusOptions ??= $this->optionRepository->findOptions(Codelist::DOCUMENT_STATUS, withEmpty: true);
 	}
 
 	private function assertCanManage(): void

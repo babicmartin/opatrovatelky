@@ -47,6 +47,7 @@ use App\Model\Table\TurnusTableMap;
 use App\Model\Table\UserTableMap;
 use App\Model\Utils\Date\DateService;
 use App\Model\Utils\Validator\ColorValidator;
+use App\Model\Utils\Validator\EmailValidator;
 use DateTimeInterface;
 use Nette\Database\Explorer;
 use Nette\Database\Table\ActiveRow;
@@ -63,6 +64,7 @@ final class AutosaveFieldUpdateService
 		private readonly DateService $dateService,
 		private readonly ChangeLogRepository $changeLogRepository,
 		private readonly User $user,
+		private readonly EmailValidator $emailValidator,
 	) {
 	}
 
@@ -120,6 +122,10 @@ final class AutosaveFieldUpdateService
 			return true;
 		}
 
+		if (($definition['loginEmail'] ?? false) && !$this->isFreeLoginEmail($definition, $entityId, $this->stringifyValue($newDbValue))) {
+			return false;
+		}
+
 		if ($definition['valueType'] === 'select' && !$this->isSelectable($definition, (int) $newDbValue)) {
 			return false;
 		}
@@ -166,24 +172,41 @@ final class AutosaveFieldUpdateService
 	}
 
 	/**
+	 * The database compares the e-mails the same way as at login, so another spelling of a colleague's e-mail
+	 * is taken as well (SEC-020).
+	 *
+	 * @param array<string, mixed> $definition
+	 */
+	private function isFreeLoginEmail(array $definition, int $entityId, string $email): bool
+	{
+		return $this->emailValidator->isEmail($email)
+			&& $this->database->table($definition['table'])
+				->where($definition['column'], $email)
+				->where('id != ?', $entityId)
+				->count('*') === 0;
+	}
+
+	/**
 	 * "---" (0) is a choice of every list except the `required` ones; any other value has to exist in the list.
 	 *
 	 * @param array<string, mixed> $definition
 	 */
 	private function isSelectable(array $definition, int $value): bool
 	{
-		return ($value === 0 && !($definition['required'] ?? false)) || $this->findOption($definition, $value) !== null;
+		return ($value === 0 && !($definition['required'] ?? false)) || $this->findOption($definition, $value, $definition['selectableWhere'] ?? []) !== null;
 	}
 
 	/**
 	 * @param array<string, mixed> $definition
+	 * @param array<string, int> $where narrows what may be chosen; the audit label of a stored value is read without it
 	 */
-	private function findOption(array $definition, int $value): ?ActiveRow
+	private function findOption(array $definition, int $value, array $where = []): ?ActiveRow
 	{
 		$option = $definition['option'];
 
 		return $this->database->table($option['table'])
 			->where($option['idColumn'], $value)
+			->where($where)
 			->fetch();
 	}
 
@@ -424,6 +447,7 @@ final class AutosaveFieldUpdateService
 		$existingFamily = ['where' => [FamilyTableMap::COL_DELETED => 0]];
 		$existingTurnus = ['where' => [TurnusTableMap::COL_DELETED => 0]];
 		$required = ['required' => true];
+		$livingFamily = ['selectableWhere' => [FamilyTableMap::COL_DELETED => 0]];
 
 		return [
 			'agency.update' => $this->context(AgencyTableMap::TABLE_NAME, [
@@ -576,7 +600,7 @@ final class AutosaveFieldUpdateService
 			], $existingFamily),
 			'turnus.update' => $this->context(TurnusTableMap::TABLE_NAME, [
 				'status' => $this->select(TurnusTableMap::COL_STATUS, 'Status', StatusTurnusTableMap::TABLE_NAME, StatusTurnusTableMap::COL_ID, StatusTurnusTableMap::COL_STATUS),
-				'familyId' => $this->select(TurnusTableMap::COL_FAMILY_ID, 'Rodina', FamilyTableMap::TABLE_NAME, FamilyTableMap::COL_ID, [FamilyTableMap::COL_SURNAME, FamilyTableMap::COL_NAME, FamilyTableMap::COL_CLIENT_NUMBER]),
+				'familyId' => $this->select(TurnusTableMap::COL_FAMILY_ID, 'Rodina', FamilyTableMap::TABLE_NAME, FamilyTableMap::COL_ID, [FamilyTableMap::COL_SURNAME, FamilyTableMap::COL_NAME, FamilyTableMap::COL_CLIENT_NUMBER]) + $livingFamily,
 				'babysitterId' => $this->select(TurnusTableMap::COL_BABYSITTER_ID, 'Opatrovateľka', OpatrovatelkaTableMap::TABLE_NAME, OpatrovatelkaTableMap::COL_ID, [OpatrovatelkaTableMap::COL_SURNAME, OpatrovatelkaTableMap::COL_NAME, OpatrovatelkaTableMap::COL_CLIENT_NUMBER]),
 				'dateFrom' => $this->date(TurnusTableMap::COL_DATE_FROM, 'Nástup'),
 				'dateTo' => $this->date(TurnusTableMap::COL_DATE_TO, 'Ukončenie'),
@@ -611,7 +635,7 @@ final class AutosaveFieldUpdateService
 				'statusA1' => $this->select(TurnusTableMap::COL_STATUS_A1, 'Status A1', StatusDocumentA1TableMap::TABLE_NAME, StatusDocumentA1TableMap::COL_ID, StatusDocumentA1TableMap::COL_STATUS),
 			], $existingTurnus),
 			'todo.update' => $this->context(TodoClientTableMap::TABLE_NAME, [
-				'familyId' => $this->select(TodoClientTableMap::COL_FAMILY_ID, 'Rodina', FamilyTableMap::TABLE_NAME, FamilyTableMap::COL_ID, [FamilyTableMap::COL_SURNAME, FamilyTableMap::COL_NAME, FamilyTableMap::COL_CLIENT_NUMBER]),
+				'familyId' => $this->select(TodoClientTableMap::COL_FAMILY_ID, 'Rodina', FamilyTableMap::TABLE_NAME, FamilyTableMap::COL_ID, [FamilyTableMap::COL_SURNAME, FamilyTableMap::COL_NAME, FamilyTableMap::COL_CLIENT_NUMBER]) + $livingFamily,
 				'babysitterId' => $this->select(TodoClientTableMap::COL_BABYSITTER_ID, 'Opatrovateľka', OpatrovatelkaTableMap::TABLE_NAME, OpatrovatelkaTableMap::COL_ID, [OpatrovatelkaTableMap::COL_SURNAME, OpatrovatelkaTableMap::COL_NAME, OpatrovatelkaTableMap::COL_CLIENT_NUMBER]),
 				'todoFromUser' => $this->select(TodoClientTableMap::COL_TODO_FROM_USER, 'Úlohu zadal', UserTableMap::TABLE_NAME, UserTableMap::COL_ID, [UserTableMap::COL_NAME, UserTableMap::COL_SECOND_NAME]),
 				'todoToUser1' => $this->select(TodoClientTableMap::COL_TODO_TO_USER_1, 'Úlohu spracováva 1', UserTableMap::TABLE_NAME, UserTableMap::COL_ID, [UserTableMap::COL_NAME, UserTableMap::COL_SECOND_NAME]),
@@ -648,7 +672,7 @@ final class AutosaveFieldUpdateService
 				'name' => $this->text(UserTableMap::COL_NAME, 'Meno'),
 				'secondName' => $this->text(UserTableMap::COL_SECOND_NAME, 'Priezvisko'),
 				'acronym' => $this->text(UserTableMap::COL_ACRONYM, 'Skratka'),
-				'email' => $this->text(UserTableMap::COL_EMAIL, 'Email'),
+				'email' => $this->text(UserTableMap::COL_EMAIL, 'Email') + ['stringInput' => true, 'loginEmail' => true],
 				'color' => $this->text(UserTableMap::COL_COLOR, 'Farba') + ['pattern' => ColorValidator::PATTERN],
 			]),
 			'user.access' => $this->context(UserTableMap::TABLE_NAME, [

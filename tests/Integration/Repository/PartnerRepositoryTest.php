@@ -2,62 +2,77 @@
 
 namespace Tests\Integration\Repository;
 
+use App\Model\DTO\Partner\PartnerDetail;
 use App\Model\Repository\PartnerRepository;
-use App\Model\Table\FamilyTableMap;
 use App\Model\Table\PartnerTableMap;
+use DateTimeImmutable;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\PHPUnit\DatabaseTestCase;
 
 final class PartnerRepositoryTest extends DatabaseTestCase
 {
-	public function testPartnerRepositoryCreatesAndFilters(): void
+	public function testNewPartnerHasOnlyTheDefaultCountryAndCanBeOpened(): void
 	{
-		$repository = $this->getContainer()->getByType(PartnerRepository::class);
-		$partnerId = $repository->createEmptyPartner();
+		$id = $this->repository()->createEmptyPartner();
 
-		$this->getDatabase()->table(PartnerTableMap::TABLE_NAME)->wherePrimary($partnerId)->update([
-			PartnerTableMap::COL_NAME => 'Agent 5 partner',
+		self::assertEquals(
+			new PartnerDetail($id, '', '', '', '', '', 1, null, '', '', '', '', '', '', '', 0, ''),
+			$this->repository()->find($id),
+		);
+	}
+
+	public function testFindReturnsEveryStoredValue(): void
+	{
+		$id = TestDatabase::createPartner([
+			PartnerTableMap::COL_NAME => 'Partner',
+			PartnerTableMap::COL_STREET => 'Hlavná',
+			PartnerTableMap::COL_STREET_NUMBER => '12/A',
+			PartnerTableMap::COL_PSC => '81101',
+			PartnerTableMap::COL_CITY => 'Bratislava',
 			PartnerTableMap::COL_STATE => 2,
 			PartnerTableMap::COL_DATE_START => '2026-02-20',
-			PartnerTableMap::COL_WEB => 'https://partner.example.test',
-			PartnerTableMap::COL_EMAIL => '<span>partner@example.test</span>',
+			PartnerTableMap::COL_PERSON_SURNAME => 'Kontaktná',
+			PartnerTableMap::COL_PERSON_NAME => 'Klára',
+			PartnerTableMap::COL_ICO => '12345678',
+			PartnerTableMap::COL_IC_DPH => 'SK12345678',
+			PartnerTableMap::COL_WEB => 'partner.example.test',
+			PartnerTableMap::COL_PHONE => '+421 900 111 222',
+			PartnerTableMap::COL_EMAIL => 'Partner <partner@example.test>',
 			PartnerTableMap::COL_STATUS => 1,
 			PartnerTableMap::COL_NOTICE => 'Partner notice',
 		]);
-		TestDatabase::createPartner([
-			PartnerTableMap::COL_NAME => 'Other partner',
-			PartnerTableMap::COL_STATE => 1,
-			PartnerTableMap::COL_STATUS => 1,
-		]);
-		$familyId = TestDatabase::createFamily([
-			FamilyTableMap::COL_NAME => 'Greta',
-			FamilyTableMap::COL_SURNAME => 'Partner',
-			FamilyTableMap::COL_STATE => 2,
-			FamilyTableMap::COL_PARTNER_ID => $partnerId,
-			FamilyTableMap::COL_STATUS => 1,
-		]);
-		TestDatabase::createFamily([
-			FamilyTableMap::COL_SURNAME => 'Inactive status',
-			FamilyTableMap::COL_PARTNER_ID => $partnerId,
-			FamilyTableMap::COL_STATUS => 2,
-		]);
 
-		$updateRow = $repository->findUpdateRow($partnerId);
-		$rows = $repository->findPartnerRows(2, 1);
-		$families = $repository->findFamiliesForPartner($partnerId);
+		self::assertEquals(new PartnerDetail(
+			id: $id,
+			name: 'Partner',
+			street: 'Hlavná',
+			streetNumber: '12/A',
+			psc: '81101',
+			city: 'Bratislava',
+			countryId: 2,
+			dateStart: new DateTimeImmutable('2026-02-20'),
+			personSurname: 'Kontaktná',
+			personName: 'Klára',
+			ico: '12345678',
+			icDph: 'SK12345678',
+			web: 'partner.example.test',
+			phone: '+421 900 111 222',
+			email: 'Partner <partner@example.test>',
+			statusId: 1,
+			notice: 'Partner notice',
+		), $this->repository()->find($id));
+	}
 
-		self::assertNotNull($updateRow);
-		self::assertSame('Agent 5 partner', $updateRow['name']);
-		self::assertSame('2026-02-20', $updateRow['dateStart']->format('Y-m-d'));
-		self::assertSame('Partner notice', $updateRow['notice']);
-		self::assertCount(1, $rows);
-		self::assertSame($partnerId, $rows[0]['id']);
-		self::assertSame('https://partner.example.test', $rows[0]['websiteUrl']);
-		self::assertSame('partner@example.test', $rows[0]['emailLabel']);
-		self::assertSame('Rakúsko', $repository->findCountrySelectOptions()[2]);
-		self::assertSame('Aktívny', $repository->findStatusSelectOptions()[1]);
-		self::assertCount(2, $families);
-		self::assertSame($familyId, $families[0]['id']);
-		self::assertSame('Partner', $families[0]['surname']);
+	public function testFindDoesNotReturnAnInactiveOrUnknownPartner(): void
+	{
+		$inactiveId = TestDatabase::createPartner([PartnerTableMap::COL_ACTIVE => 0]);
+
+		self::assertNull($this->repository()->find($inactiveId));
+		self::assertNull($this->repository()->find($inactiveId + 1));
+	}
+
+	private function repository(): PartnerRepository
+	{
+		return $this->getContainer()->getByType(PartnerRepository::class);
 	}
 }

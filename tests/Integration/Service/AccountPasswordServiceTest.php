@@ -3,14 +3,19 @@
 namespace Tests\Integration\Service;
 
 use App\Model\Enum\UserRole\UserRole;
+use App\Model\Repository\UserRepository;
 use App\Model\Security\AccountPasswordService;
 use App\Model\Security\AdminAuthenticator;
+use App\Model\Security\SecurityAuditLogger;
 use App\Model\Table\SecurityAuditLogTableMap;
 use App\Model\Table\UserTableMap;
 use Nette\Database\Connection;
 use Nette\Database\ResultSet;
 use Nette\Security\AuthenticationException;
+use Nette\Security\Passwords;
 use Nette\Security\SimpleIdentity;
+use PHPUnit\Framework\Attributes\TestWith;
+use Psr\Log\NullLogger;
 use RuntimeException;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\PHPUnit\DatabaseTestCase;
@@ -54,6 +59,46 @@ final class AccountPasswordServiceTest extends DatabaseTestCase
 			self::assertSame($id, $auth->authenticate('test.user@example.test', 'Reset123!')->getId());
 		} finally {
 			unset($connection->onQuery['resetDuringLogin']);
+		}
+	}
+
+
+	/**
+	 * The hash is what takes the time, so its count is checked instead of a clock (SEC-030).
+	 */
+	#[TestWith(['test.user@example.test'], 'wrong password')]
+	#[TestWith(['nobody@example.test'], 'unknown e-mail')]
+	public function testRefusedLoginAlwaysComputesOnePasswordHash(string $email): void
+	{
+		TestDatabase::createUser();
+		$passwords = new class extends Passwords {
+			public int $computed = 0;
+
+			public function hash(#[\SensitiveParameter] string $password): string
+			{
+				$this->computed++;
+				return parent::hash($password);
+			}
+
+			public function verify(#[\SensitiveParameter] string $password, string $hash): bool
+			{
+				$this->computed++;
+				return parent::verify($password, $hash);
+			}
+		};
+		$container = $this->getContainer();
+		$service = new AccountPasswordService(
+			$this->getDatabase(),
+			$container->getByType(UserRepository::class),
+			$passwords,
+			$container->getByType(SecurityAuditLogger::class),
+		);
+
+		try {
+			(new AdminAuthenticator($service, $this->getDatabase(), new NullLogger()))->authenticate($email, 'wrong password');
+			self::fail('The login had to be refused.');
+		} catch (AuthenticationException) {
+			self::assertSame(1, $passwords->computed);
 		}
 	}
 

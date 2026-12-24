@@ -16,7 +16,7 @@
 	<div class="pdfOverflow">
 		<div class="pdfBlock1Box1">&nbsp;</div>
 		<div class="pdfBlock1Box2">
-			<div class="pdfBlock1Box2Text1">{$translation[1]['german']|noescape}</div>
+			<div class="pdfBlock1Box2Text1">{$translation[1]['german']}</div>
 			<div class="pdfBlock1Box2Text2">{$birthday}</div>
 		</div>
 	</div>
@@ -26,7 +26,7 @@
 			<div class="pdfBlock1Icon"><img src="{$imagesDir}/ikona-dom.png" class="pdfBlock1Icon"></div>
 		</div>
 		<div class="pdfBlock1Box2">
-			<div class="pdfBlock1Box2Text1">{$translation[2]['german']|noescape}</div>
+			<div class="pdfBlock1Box2Text1">{$translation[2]['german']}</div>
 			<div class="pdfBlock1Box2Text2">{$babysitter['city']}</div>
 			<div class="pdfBlock1Box2Text2">{$babysitter['street']}</div>
 			{if (int) $babysitter['country'] > 0}
@@ -41,7 +41,7 @@
 				<div class="pdfBlock1Icon"><img src="{$imagesDir}/ikona-mobil.png" class="pdfBlock1Icon"></div>
 			</div>
 			<div class="pdfBlock1Box2">
-				<div class="pdfBlock1Box2Text1">{$translation[3]['german']|noescape}</div>
+				<div class="pdfBlock1Box2Text1">{$translation[3]['german']}</div>
 				{if $babysitter['phone'] !== ''}
 					<div class="pdfBlock1Box2Text2">{$babysitter['phone']}</div>
 				{/if}
@@ -56,7 +56,7 @@
 				<div><img src="{$imagesDir}/ikona-mail.png" class="pdfBlock1Icon" style="margin-top:-5px;"></div>
 			</div>
 			<div class="pdfBlock1Box2">
-				<div class="pdfBlock1Box2Text1">{$translation[4]['german']|noescape}</div>
+				<div class="pdfBlock1Box2Text1">{$translation[4]['german']}</div>
 				{if $babysitter['email'] !== ''}
 					<div class="pdfBlock1Box2Text2">{$babysitter['email']}</div>
 				{/if}
@@ -69,7 +69,7 @@
 			<div><img src="{$imagesDir}/ikona-narodnost.png" class="pdfBlock1Icon"></div>
 		</div>
 		<div class="pdfBlock1Box2">
-			<div class="pdfBlock1Box2Text1">{$translation[5]['german']|noescape}</div>
+			<div class="pdfBlock1Box2Text1">{$translation[5]['german']}</div>
 			{if (int) $babysitter['country'] > 0}
 				<div class="pdfBlock1Box2Text2">{$data->countryName}</div>
 			{/if}
@@ -81,7 +81,7 @@
 			<div><img src="{$imagesDir}/ikona-vyska.png" class="pdfBlock1Icon"></div>
 		</div>
 		<div class="pdfBlock1Box2">
-			<div class="pdfBlock1Box2Text1">{$translation[6]['german']|noescape}</div>
+			<div class="pdfBlock1Box2Text1">{$translation[6]['german']}</div>
 			<div class="pdfBlock1Box2Text2">
 				{if (int) $babysitter['height'] > 0}{$babysitter['height']} cm{/if}
 				{if (int) $babysitter['weight'] > 0} / {$babysitter['weight']} kg{/if}
@@ -94,7 +94,7 @@
 			<div><img src="{$imagesDir}/ikona-fajcenie.png" class="pdfBlock1Icon"></div>
 		</div>
 		<div class="pdfBlock1Box2">
-			<div class="pdfBlock1Box2Text1">{$translation[7]['german']|noescape}</div>
+			<div class="pdfBlock1Box2Text1">{$translation[7]['german']}</div>
 			<div class="pdfBlock1Box2Text2">{$data->smokerGerman}</div>
 		</div>
 	</div>
@@ -104,7 +104,7 @@
 			<div><img src="{$imagesDir}/ikona-alergie.png" class="pdfBlock1Icon"></div>
 		</div>
 		<div class="pdfBlock1Box2">
-			<div class="pdfBlock1Box2Text1">{$translation[8]['german']|noescape}</div>
+			<div class="pdfBlock1Box2Text1">{$translation[8]['german']}</div>
 			<div class="pdfBlock1Box2Text2">
 				{if $babysitter['allergyDetail'] !== ''}{$babysitter['allergyDetail']|breaklines}{else}{$data->allergyGerman}{/if}
 			</div>
@@ -116,7 +116,7 @@
 	<div class="pdfOverflow pt5">
 		<div class="pdfBlock1Box1" style="height:20px;">&nbsp;</div>
 		<div class="pdfBlock1Box2" style="height:20px;">
-			<div class="pdfBlock1Box2Text1">{$translation[9]['german']|noescape}</div>
+			<div class="pdfBlock1Box2Text1">{$translation[9]['german']}</div>
 		</div>
 	</div>
 
@@ -136,7 +136,7 @@
 	<div class="pdfOverflow pt10" style="padding-bottom:10px;">
 		<div class="pdfBlock1Box1"></div>
 		<div class="pdfBlock1Box2">
-			<div class="pdfBlock1Box2Text1">{$translation[11]['german']|noescape}</div>
+			<div class="pdfBlock1Box2Text1">{$translation[11]['german']}</div>
 			<div class="pdfBlock1Box2Text2">{$babysitter['languageSkillsOther']}</div>
 		</div>
 	</div>
@@ -145,9 +145,9 @@
 {define mainPartTitle1, string $icon, string $title, string $width}
 	<div style="text-align:right; width:500px; float:right;">
 		{if $icon === ''}
-			<div style="float:right; width:{$width}; line-height:50px; color:#8a2061; font-size:24px; letter-spacing:-1px;">{$title|noescape}</div>
+			<div style="float:right; width:{$width}; line-height:50px; color:#8a2061; font-size:24px; letter-spacing:-1px;">{$title}</div>
 		{else}
-			<div style="float:right; width:{$width}; line-height:50px; color:#8a2061; font-size:24px; letter-spacing:-1px;">{$title|noescape}</div><div><img src="{$imagesDir}/{$icon}.png" style="width:50px; font-weight:bold;"></div>
+			<div style="float:right; width:{$width}; line-height:50px; color:#8a2061; font-size:24px; letter-spacing:-1px;">{$title}</div><div><img src="{$imagesDir}/{$icon}.png" style="width:50px; font-weight:bold;"></div>
 		{/if}
 	</div>
 {/define}
@@ -158,7 +158,7 @@
 			<div><img alt="icon" src="{$imagesDir}/{$icon}.png" class="pdfBlock1Icon"></div>
 		</div>
 		<div class="pdfBlock1Box4">
-			<div class="pdfBlock1Box2Text5">{$title|noescape}</div>
+			<div class="pdfBlock1Box2Text5">{$title}</div>
 			<div class="pdfBlock1Box2Text4">{$text|breaklines}</div>
 		</div>
 	</div>
@@ -170,11 +170,11 @@
 			<div><img alt="icon" src="{$imagesDir}/{$icon}.png" class="pdfBlock1Icon"></div>
 		</div>
 		<div class="pdfBlock1Box5">
-			<div class="pdfBlock1Box2Text5">{$title1|noescape}</div>
+			<div class="pdfBlock1Box2Text5">{$title1}</div>
 			<div class="pdfBlock1Box2Text6">{$text1|breaklines}</div>
 		</div>
 		<div class="pdfBlock1Box5">
-			<div class="pdfBlock1Box2Text5">{$title2|noescape}</div>
+			<div class="pdfBlock1Box2Text5">{$title2}</div>
 			<div class="pdfBlock1Box2Text6">{$text2|breaklines}</div>
 		</div>
 	</div>
@@ -198,7 +198,7 @@
 			<div><img alt="icon" src="{$imagesDir}/{$icon}.png" class="pdfBlock1Icon"></div>
 		</div>
 		<div class="pdfBlock1Box4" style="margin:left:20px;">
-			<div style="line-height:30px; color:#8a2061; font-size:24px; letter-spacing:-1px;">{$title|noescape}</div>
+			<div style="line-height:30px; color:#8a2061; font-size:24px; letter-spacing:-1px;">{$title}</div>
 			<div class=""><img src="{$imagesDir}/hodnotenie-5x5.png" style="height:60px; margin-top:-10px;"></div>
 			<div class="pdfBlock1Box2Text4">{$text|breaklines}</div>
 		</div>

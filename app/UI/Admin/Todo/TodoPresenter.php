@@ -3,8 +3,12 @@
 namespace App\UI\Admin\Todo;
 
 use App\Model\Enum\Acl\Resource;
-use App\Model\Form\DTO\Admin\Todo\TodoUpdate\TodoUpdateForm;
+use App\Model\Enum\Codelist\Codelist;
+use App\Model\Repository\BabysitterRepository;
+use App\Model\Repository\FamilyRepository;
+use App\Model\Repository\OptionRepository;
 use App\Model\Repository\TodoClientRepository;
+use App\Model\Repository\UserRepository;
 use App\Model\Security\Authorization\TodoAccessPolicy;
 use App\Model\Service\Audit\ChangeAuditLogger;
 use App\Model\Table\TodoClientTableMap;
@@ -26,6 +30,10 @@ class TodoPresenter extends AdminPresenter
 
 	public function __construct(
 		private readonly TodoClientRepository $todoClientRepository,
+		private readonly FamilyRepository $familyRepository,
+		private readonly BabysitterRepository $babysitterRepository,
+		private readonly UserRepository $userRepository,
+		private readonly OptionRepository $optionRepository,
 		private readonly TodoUpdateFormFactory $todoUpdateFormFactory,
 		private readonly ChangeAuditLogger $changeAuditLogger,
 		private readonly TodoAccessPolicy $policy,
@@ -66,7 +74,8 @@ class TodoPresenter extends AdminPresenter
 
 		$this->template->id = $id;
 		$this->template->todo = $this->todo;
-		$this->template->canOpenFamily = $this->getUser()->isAllowed(Resource::FAMILY->value);
+		$this->template->canOpenFamily = $this->getUser()->isAllowed(Resource::FAMILY->value)
+			&& $this->familyRepository->exists((int) $this->todo['familyId']);
 		$this->template->canOpenBabysitter = $this->getUser()->isAllowed(Resource::BABYSITTER->value);
 	}
 
@@ -81,15 +90,14 @@ class TodoPresenter extends AdminPresenter
 
 		return $this->todoUpdateFormFactory->create(
 			$todo,
-			$this->todoClientRepository->findFamilyOptions((int) $todo['familyId']),
-			$this->todoClientRepository->findBabysitterOptions((int) $todo['babysitterId']),
-			$this->todoClientRepository->findUserOptions([
+			$this->familyRepository->findOptionsForTodo((int) $todo['familyId']),
+			$this->babysitterRepository->findOptionsForTodo((int) $todo['babysitterId']),
+			$this->userRepository->findOptions([
 				(int) $todo['todoFromUser'],
 				(int) $todo['todoToUser1'],
 				(int) $todo['todoToUser2'],
 			]),
-			$this->todoClientRepository->findStatusOptions(),
-			$this->todoUpdateFormSucceeded(...),
+			$this->optionRepository->findOptions(Codelist::TODO_STATUS, withEmpty: true),
 		);
 	}
 
@@ -108,23 +116,6 @@ class TodoPresenter extends AdminPresenter
 		$form->getElementPrototype()->setAttribute('style', 'display:inline-block; margin:0;');
 
 		return $form;
-	}
-
-	private function todoUpdateFormSucceeded(TodoUpdateForm $form): void
-	{
-		if ($this->getAllowedTodo($form->id) === null) {
-			$this->error('Na úpravu tejto úlohy nemáte oprávnenie alebo neexistuje.', 403);
-		}
-
-		$this->tryHandleAutosavePartialRequest();
-		$this->todoClientRepository->updateFromForm($form);
-
-		if ($this->isAjax()) {
-			$this->sendJson(['success' => true]);
-		}
-
-		$this->flashMessage('Úloha bola uložená.', 'success');
-		$this->redirect('this');
 	}
 
 	private function createTodoFormSucceeded(Form $form): void

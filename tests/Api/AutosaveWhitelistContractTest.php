@@ -152,6 +152,41 @@ final class AutosaveWhitelistContractTest extends DatabaseTestCase
 		}
 	}
 
+	/**
+	 * @return iterable<string, array{string, string, string}>
+	 */
+	public static function formsWithFamily(): iterable
+	{
+		yield 'turnus' => ['Admin:Turnus', 'turnus.update', TurnusTableMap::TABLE_NAME];
+		yield 'todo' => ['Admin:Todo', 'todo.update', TodoClientTableMap::TABLE_NAME];
+	}
+
+	/**
+	 * A deleted family stays where it already is stored, but nobody can choose it.
+	 */
+	#[DataProvider('formsWithFamily')]
+	public function testDeletedFamilyCannotBeChosenButTheStoredOneStays(string $presenter, string $context, string $table): void
+	{
+		$this->loginAs(UserRole::ADMIN);
+		$livingId = TestDatabase::createFamily([FamilyTableMap::COL_SURNAME => 'Nezmazana']);
+		$deletedId = TestDatabase::createFamily([FamilyTableMap::COL_SURNAME => 'Zmazana', FamilyTableMap::COL_DELETED => 1]);
+
+		$id = $this->createRecord($table, ['family_id' => $livingId]);
+		$before = $this->readRow($table, $id);
+		self::assertFalse($this->autosave($presenter, $context, $id, 'familyId', (string) $deletedId)['success']);
+		self::assertSame($before, $this->readRow($table, $id));
+
+		$id = $this->createRecord($table, ['family_id' => $deletedId]);
+		self::assertSame(['success' => true], $this->autosave($presenter, $context, $id, 'familyId', (string) $deletedId));
+		self::assertSame(0, $this->countChanges());
+
+		self::assertSame(['success' => true], $this->autosave($presenter, $context, $id, 'familyId', (string) $livingId));
+		self::assertSame((string) $livingId, $this->readRow($table, $id)['family_id']);
+		$change = $this->getDatabase()->table(ChangeLogTableMap::TABLE_NAME)->fetch();
+		self::assertNotNull($change);
+		self::assertStringContainsString('Zmazana', (string) $change->{ChangeLogTableMap::COL_OLD_VALUE_LABEL}, 'The log names the deleted family too.');
+	}
+
 	public function testBabysitterTypeCannotBeEmptied(): void
 	{
 		$this->loginAs(UserRole::CEO);

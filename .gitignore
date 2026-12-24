@@ -42,7 +42,7 @@ Thumbs.db
 /www/assets/plugins/
 /www/assets/switcher/
 
-# Reports and SQL migrations (run on the database by hand)
+# Reports (SQL migrations are in migrations/, run on the database by hand)
 /report/
 
 # Values of this machine (passwords, MEDIA_COOKIE_SECRET): only the template and the test values are shared

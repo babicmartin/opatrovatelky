@@ -5,9 +5,9 @@
 {varType ?string $city}
 {varType ?int $managerUser}
 {varType ?string $firstLetter}
-{varType array $countries}
-{varType array $statuses}
-{varType array $partners}
+{varType array<int, string> $countries}
+{varType array<int, string> $statuses}
+{varType array<int, string> $partners}
 {varType string[] $cities}
 {varType App\Model\DTO\Stats\ManagerCount[] $managerCounts}
 {varType bool $canManageProjects}
@@ -38,7 +38,7 @@
 				<div class="fw-bold">Krajina:</div>
 				<select name="filter-country" id="filter-country" class="form-select filter-project">
 					<option value="">---</option>
-					<option n:foreach="$countries as $filterCountry" value="{$filterCountry['id']}" n:attr="selected: $country === $filterCountry['id']">{$filterCountry['name']}</option>
+					<option n:foreach="$countries as $optionId => $optionLabel" value="{$optionId}" n:attr="selected: $country === $optionId">{$optionLabel}</option>
 				</select>
 			</div>
 
@@ -46,7 +46,7 @@
 				<div class="fw-bold">Partner</div>
 				<select name="filter-partner" id="filter-partner" class="form-select filter-project">
 					<option value="">---</option>
-					<option n:foreach="$partners as $filterPartner" value="{$filterPartner['id']}" n:attr="selected: $partner === $filterPartner['id']">{$filterPartner['name']}</option>
+					<option n:foreach="$partners as $optionId => $optionLabel" value="{$optionId}" n:attr="selected: $partner === $optionId">{$optionLabel}</option>
 				</select>
 			</div>
 
@@ -62,7 +62,7 @@
 				<div class="fw-bold">Status:</div>
 				<select name="filter-status" id="filter-status" class="form-select filter-project">
 					<option value="">---</option>
-					<option n:foreach="$statuses as $filterStatus" value="{$filterStatus['id']}" n:attr="selected: $status === $filterStatus['id']">{$filterStatus['status']}</option>
+					<option n:foreach="$statuses as $optionId => $optionLabel" value="{$optionId}" n:attr="selected: $status === $optionId">{$optionLabel}</option>
 				</select>
 			</div>
 		</div>

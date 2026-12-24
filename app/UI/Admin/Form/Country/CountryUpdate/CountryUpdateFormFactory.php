@@ -18,33 +18,22 @@ final class CountryUpdateFormFactory
 	}
 
 	/**
+	 * Saved field by field, which also logs who changed what (SEC-038).
+	 *
 	 * @param array{id:int,name:string,german:string} $country
-	 * @param callable(int, array{name:mixed,german:mixed}): void $onSuccess
 	 */
-	public function create(array $country, callable $onSuccess): Form
+	public function create(array $country): Form
 	{
 		$this->assertAllowed();
 
-		$form = $this->baseFormFactory->create();
-		$form->getElementPrototype()->setAttribute('class', 'country-update-form js-autosave-form');
+		$form = $this->baseFormFactory->createAutosave('country-update-form', $country['id']);
 
-		$form->addHidden('id', (string) $country['id']);
 		$form->addText('name', 'Názov krajiny')
 			->setDefaultValue($country['name'])
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('german', 'Preklad')
 			->setDefaultValue($country['german'])
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
-		$form->addSubmit('save', 'Uložiť')
-			->setHtmlAttribute('class', 'd-none');
-
-		$form->onSuccess[] = function (Form $form, ArrayHash $values) use ($onSuccess): void {
-			$this->assertAllowed();
-			$onSuccess((int) $values->id, [
-				'name' => $values->name,
-				'german' => $values->german,
-			]);
-		};
 
 		return $form;
 	}

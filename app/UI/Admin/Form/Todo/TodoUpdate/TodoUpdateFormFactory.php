@@ -2,30 +2,27 @@
 
 namespace App\UI\Admin\Form\Todo\TodoUpdate;
 
-use App\Model\Form\DTO\Admin\Todo\TodoUpdate\TodoUpdateForm;
 use App\Model\Form\Factory\BaseFormFactory;
 use App\Model\Security\Authorization\TodoAccessPolicy;
-use App\Model\Utils\Date\DateService;
 use Nette\Application\ForbiddenRequestException;
 use Nette\Application\UI\Form;
-use Nette\Utils\ArrayHash;
 
 final readonly class TodoUpdateFormFactory
 {
 	public function __construct(
 		private BaseFormFactory $baseFormFactory,
 		private TodoAccessPolicy $policy,
-		private DateService $dateService,
 	) {
 	}
 
 	/**
+	 * Saved field by field, which also logs who changed what (SEC-038).
+	 *
 	 * @param array<string, mixed> $todo
 	 * @param array<int, string> $familyOptions
 	 * @param array<int, string> $babysitterOptions
 	 * @param array<int, string> $userOptions
 	 * @param array<int, string> $statusOptions
-	 * @param callable(TodoUpdateForm): void $onSuccess
 	 */
 	public function create(
 		array $todo,
@@ -33,16 +30,13 @@ final readonly class TodoUpdateFormFactory
 		array $babysitterOptions,
 		array $userOptions,
 		array $statusOptions,
-		callable $onSuccess,
 	): Form {
 		if (!$this->policy->canEdit((int) $todo['id'])) {
 			throw new ForbiddenRequestException('Prístup zamietnutý');
 		}
 
-		$form = $this->baseFormFactory->create();
-		$form->getElementPrototype()->setAttribute('class', 'todo-update-form js-autosave-form');
+		$form = $this->baseFormFactory->createAutosave('todo-update-form', (int) $todo['id']);
 
-		$form->addHidden('id', (string) $todo['id']);
 		$form->addSelect('familyId', 'Rodina', $familyOptions)
 			->setDefaultValue((int) $todo['familyId'])
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
@@ -78,29 +72,6 @@ final readonly class TodoUpdateFormFactory
 		$form->addTextArea('answer', 'Odpoveď')
 			->setDefaultValue((string) $todo['answer'])
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control h300');
-		$form->addSubmit('save', 'Uložiť')
-			->setHtmlAttribute('class', 'd-none');
-
-		$form->onSuccess[] = function (Form $form, ArrayHash $values) use ($onSuccess): void {
-			if (!$this->policy->canEdit((int) $values->id)) {
-				throw new ForbiddenRequestException('Prístup zamietnutý');
-			}
-
-			$onSuccess(new TodoUpdateForm(
-				(int) $values->id,
-				(int) $values->familyId,
-				(int) $values->babysitterId,
-				(int) $values->todoFromUser,
-				(int) $values->todoToUser1,
-				(int) $values->todoToUser2,
-				$this->dateService->tryCreateFromUserInput((string) $values->todoCreated),
-				$this->dateService->tryCreateFromUserInput((string) $values->todoDeadline),
-				(int) $values->status,
-				(string) $values->title,
-				(string) $values->description,
-				(string) $values->answer,
-			));
-		};
 
 		return $form;
 	}

@@ -4,11 +4,13 @@ namespace Tests\E2E;
 
 use App\Model\DataProvider\Directory\DirectoryProvider;
 use App\Model\DataProvider\Directory\StorageDirProvider;
+use App\Model\Enum\Babysitter\PersonType;
 use App\Model\Enum\UserRole\UserRole;
 use App\Model\Repository\BabysitterVideoRepository;
 use App\Model\Table\BabysitterVideoTableMap;
 use App\Model\Table\ChangeLogTableMap;
 use App\Model\Table\FileTableMap;
+use App\Model\Table\OpatrovatelkaTableMap;
 use App\Model\Table\UserTableMap;
 use Dom\HTMLDocument;
 use GuzzleHttp\Psr7\Message;
@@ -307,6 +309,57 @@ final class BabysitterPrivateFilesHttpTest extends DatabaseTestCase
 			self::assertSame($before, $this->readFileState($card));
 			self::assertSame($auditCount, $this->getDatabase()->table(ChangeLogTableMap::TABLE_NAME)->count('*'));
 		}
+	}
+
+
+	/** @return array<string, array{array<string, int>, int}> */
+	public static function cardsWithAPdf(): array
+	{
+		return [
+			'babysitter' => [[], 200],
+			'deactivated card' => [[OpatrovatelkaTableMap::COL_ACTIVE => 0], 404],
+			'worker' => [[OpatrovatelkaTableMap::COL_TYPE => PersonType::WORKER->value], 403],
+		];
+	}
+
+
+	/**
+	 * The PDF stays on the disk, so its address must not work for a card the detail page refuses.
+	 * @param array<string, int> $change
+	 */
+	#[DataProvider('cardsWithAPdf')]
+	public function testPdfIsServedOnlyForACardThatMayHaveIt(array $change, int $expectedCode): void
+	{
+		$container = $this->getContainer();
+		$directory = $container->getByType(StorageDirProvider::class)->getBabysitterPdf();
+		self::assertStringStartsWith('temp/test/', $directory);
+		$path = $container->getByType(DirectoryProvider::class)->getRootDir() . '/' . $directory . '/' . $this->first->ownerId . '.pdf';
+		$contents = "%PDF-1.4\n%Profile of alpha\n%%EOF\n";
+		FileSystem::write($path, $contents);
+		if ($change !== []) {
+			$this->getDatabase()->table(OpatrovatelkaTableMap::TABLE_NAME)->wherePrimary($this->first->ownerId)->update($change);
+		}
+		// The list page does not load the card, so nothing but the signal itself can refuse it.
+		$link = '/babysitter/default/' . $this->first->ownerId . '?do=downloadPdf';
+
+		try {
+			$response = $this->web->get($link);
+			$this->web->stop();
+			$this->web = new TestWebClient();
+			$guest = $this->web->get($link);
+		} finally {
+			FileSystem::delete($path);
+		}
+
+		if ($expectedCode === 200) {
+			$this->assertFileResponse($response, 'attachment', 'babysitter-' . $this->first->ownerId . '.pdf', $contents);
+		} else {
+			self::assertSame($expectedCode, $response->getStatusCode());
+			self::assertFalse($response->hasHeader('Content-Disposition'));
+			self::assertStringNotContainsString('Profile of alpha', (string) $response->getBody());
+		}
+		self::assertSame(302, $guest->getStatusCode());
+		self::assertSame('/login/', parse_url($guest->getHeaderLine('Location'), PHP_URL_PATH));
 	}
 
 

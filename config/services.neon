@@ -19,6 +19,7 @@ services:
 	- App\Model\Service\Clock\ClockService
 	- App\Model\Repository\ChangeLogRepository
 	- App\Model\Service\Audit\ChangeAuditLogger
+	- App\Model\Service\DeletedRecord\DeletedRecordRestoreService
 	- App\Model\Service\Autosave\AutosaveFieldUpdateService
 	- App\Model\Service\MissingRegistry\MissingRegistryWriteService
 	- App\Model\Service\MissingRegistry\MissingRegistryDayCounter

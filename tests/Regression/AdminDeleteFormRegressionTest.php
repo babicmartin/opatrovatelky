@@ -5,11 +5,14 @@ namespace Tests\Regression;
 use App\Model\Enum\UserRole\UserRole;
 use App\Model\Table\ChangeLogTableMap;
 use App\Model\Table\FamilyTableMap;
+use App\Model\Table\StatusFaTableMap;
 use App\Model\Table\TurnusTableMap;
+use Dom\HTMLDocument;
 use Nette\Application\BadRequestException;
 use Nette\Application\Responses\RedirectResponse;
 use Nette\Application\Responses\TextResponse;
 use Nette\Application\UI\Presenter;
+use Nette\Utils\Json;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\PHPUnit\ConfirmedFormWorkflowTrait;
@@ -124,6 +127,38 @@ final class AdminDeleteFormRegressionTest extends DatabaseTestCase
 			self::assertSame(404, $exception->getCode());
 		}
 		self::assertSame($auditCount + 1, $logs->count('*'));
+	}
+
+	/** @return iterable<string, array{int, string, string}> */
+	public static function turnusInvoices(): iterable
+	{
+		$question = 'Naozaj chcete odstrániť turnus?';
+		foreach ([0 => 'without a status', 1 => 'status 1', 3 => 'status 3', 5 => 'status 5'] as $status => $name) {
+			yield 'invoice ' . $name => [$status, 'PF-1', $question];
+		}
+		foreach ([2, 4, 6] as $status) {
+			yield 'invoice status ' . $status => [$status, 'PF-1', 'Turnus má faktúru v stave Stav ' . $status . ', predfaktúra PF-1. ' . $question];
+		}
+		yield 'without a number' => [4, ' ', 'Turnus má faktúru v stave Stav 4, predfaktúra bez čísla. ' . $question];
+		yield 'number with quotes and a tag' => [4, '"\');alert(1)</b>', 'Turnus má faktúru v stave Stav 4, predfaktúra "\');alert(1)</b>. ' . $question];
+	}
+
+	#[DataProvider('turnusInvoices')]
+	public function testTurnusConfirmationNamesTheInvoiceThatWaitsForPayment(int $status, string $number, string $message): void
+	{
+		$this->loginAs(UserRole::DEALER_JUNIOR);
+		foreach ([2, 3, 4, 5, 6] as $id) {
+			TestDatabase::insert(StatusFaTableMap::TABLE_NAME, [StatusFaTableMap::COL_ID => $id, StatusFaTableMap::COL_STATUS => 'Stav ' . $id]);
+		}
+		$id = TestDatabase::createTurnus([TurnusTableMap::COL_INVOICE_STATUS => $status, TurnusTableMap::COL_PREINVOICE_NUMBER => $number]);
+
+		$html = $this->renderPresenter('Admin:Turnus', ['action' => 'update', 'id' => $id]);
+
+		$button = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8')->querySelector('#frm-deleteTurnusForm [name="delete"]');
+		self::assertSame('return confirm(' . Json::encode($message) . ');', $button?->getAttribute('onclick'));
+		// The question does not stop anybody from deleting.
+		self::assertInstanceOf(RedirectResponse::class, $this->runFormRequest('Admin:Turnus', 'POST', ['action' => 'update', 'id' => $id], $this->readDeleteForm($html, 'frm-deleteTurnusForm')));
+		self::assertSame(1, (int) $this->getDatabase()->table(TurnusTableMap::TABLE_NAME)->get($id)?->{TurnusTableMap::COL_DELETED});
 	}
 
 	protected function tearDown(): void

@@ -69,6 +69,7 @@ final class AdminCrudPresenterSmokeTest extends DatabaseTestCase
 		yield 'Translation' => ['Admin:Translation', UserRole::CEO];
 		yield 'ChangeLog' => ['Admin:ChangeLog', UserRole::CEO];
 		yield 'LoginLog' => ['Admin:LoginLog', UserRole::CEO];
+		yield 'DeletedRecord' => ['Admin:DeletedRecord', UserRole::CEO];
 		// Admin:PartnerFamily (CEO) needs a partner id; PartnerFamilyPresenterSmokeTest covers both sides.
 	}
 

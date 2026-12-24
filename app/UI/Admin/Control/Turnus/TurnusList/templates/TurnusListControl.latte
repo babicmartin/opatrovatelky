@@ -75,7 +75,7 @@
 					<td class="tcenter">{if $row['dateFrom'] !== null}{$row['dateFrom']|date:'j.n.Y'}{/if}</td>
 					<td class="tcenter">{if $row['dateTo'] !== null}{$row['dateTo']|date:'j.n.Y'}{/if}</td>
 					<td class="ps-4">
-						{if $canOpenFamily && $row['familyId'] > 0}
+						{if $canOpenFamily && $row['familyId'] > 0 && !$row['isFamilyDeleted']}
 							<a href="{plink :Admin:Family:update, id: $row['familyId']}" class="filterLink">
 								{include countryFlag, $row['countryImage']}
 								{$row['familyName']}

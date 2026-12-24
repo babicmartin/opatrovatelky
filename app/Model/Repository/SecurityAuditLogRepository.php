@@ -98,45 +98,11 @@ final class SecurityAuditLogRepository extends BaseRepository
 	}
 
 	/**
-	 * @return array<string, string>
+	 * @return non-empty-array<string, string>
 	 */
 	public function getLoginEventOptions(): array
 	{
 		return self::LOGIN_EVENT_OPTIONS;
-	}
-
-	/**
-	 * @return array<int|string, string>
-	 */
-	public function findLoginUserOptions(): array
-	{
-		$a = SecurityAuditLogTableMap::TABLE_NAME;
-		$u = UserTableMap::TABLE_NAME;
-		$where = $this->buildLoginEventWhere($a);
-		$sql = "
-			SELECT DISTINCT
-				$u." . UserTableMap::COL_ID . " AS id,
-				$u." . UserTableMap::COL_NAME . " AS user_name,
-				$u." . UserTableMap::COL_SECOND_NAME . " AS user_second_name,
-				$u." . UserTableMap::COL_EMAIL . " AS user_email,
-				$u." . UserTableMap::COL_ACRONYM . " AS user_acronym
-			FROM $a
-			INNER JOIN $u ON $u." . UserTableMap::COL_ID . " = $a." . SecurityAuditLogTableMap::COL_USER_ID . "
-			WHERE ?
-			ORDER BY $u." . UserTableMap::COL_SECOND_NAME . " ASC, $u." . UserTableMap::COL_NAME . " ASC
-		";
-
-		$options = [];
-		foreach ($this->database->query($sql, $where)->fetchAll() as $row) {
-			$name = $this->formatUserName($row);
-			if ($name === '') {
-				$name = 'Používateľ #' . (int) $row->id;
-			}
-
-			$options[(string) (int) $row->id] = $name;
-		}
-
-		return $options;
 	}
 
 	/**
@@ -195,14 +161,6 @@ final class SecurityAuditLogRepository extends BaseRepository
 		}
 
 		return $this->database::literal(implode(' AND ', $where), ...$params);
-	}
-
-	private function buildLoginEventWhere(string $auditTableAlias): SqlLiteral
-	{
-		return $this->database::literal(
-			$this->buildLoginEventWhereSql($auditTableAlias),
-			...array_keys(self::LOGIN_EVENT_OPTIONS),
-		);
 	}
 
 	private function buildLoginEventWhereSql(string $auditTableAlias): string

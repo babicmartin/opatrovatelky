@@ -31,6 +31,7 @@ final class AdminAuthenticator implements Authenticator, IdentityHandler
 	{
 		$user = $this->findByEmail($username);
 		if ($user === null) {
+			$this->passwords->simulateVerification();
 			throw new AuthenticationException('Užívateľ neexistuje.');
 		}
 
@@ -125,7 +126,6 @@ final class AdminAuthenticator implements Authenticator, IdentityHandler
 			'status' => self::INACTIVE_ACCOUNT_STATUS,
 			'context' => $context,
 			'userId' => (int) $user->{UserTableMap::COL_ID},
-			'email' => (string) $user->{UserTableMap::COL_EMAIL},
 		]);
 	}
 

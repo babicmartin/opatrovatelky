@@ -103,7 +103,7 @@ class MissingCalendarControl extends Control
 
 		$canManageAll = $this->policy->canManageAll();
 		$form = $this->formFactory->createEntryForm(
-			$canManageAll ? $this->policy->getAssignableUsers() : null,
+			$canManageAll ? $this->policy->getSelectableUsers($this->calendarBuilder->findUserIds($this->year)) : null,
 			$this->policy->canManageDoctorNote(),
 			$canManageAll ? null : $this->policy->getLockedBefore(),
 			$this->entryFormSucceeded(...),

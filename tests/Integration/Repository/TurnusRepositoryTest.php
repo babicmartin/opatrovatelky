@@ -7,7 +7,6 @@ use App\Model\Table\AgencyTableMap;
 use App\Model\Table\FamilyTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
 use App\Model\Table\PartnerTableMap;
-use App\Model\Table\StatusDocumentA1TableMap;
 use App\Model\Table\TurnusTableMap;
 use App\Model\Table\UserTableMap;
 use Tests\Support\Database\TestDatabase;
@@ -148,10 +147,7 @@ final class TurnusRepositoryTest extends DatabaseTestCase
 		self::assertSame('Filter turnus agency', $rows[0]['agencyName']);
 		self::assertSame('A4', $rows[0]['userAcronym']);
 		self::assertSame('Aktívny', $rows[0]['status']);
-		self::assertSame('Vybavené', $repository->findStatusA1SelectOptions()[1]);
-		self::assertSame('Aktívny', $repository->findStatusOptions()[1]);
-		self::assertSame('Filter turnus agency', $repository->findAgencyFilterOptions(0, 1, 0, 2)[$agencyId]);
-		self::assertSame('Rakúsko', $repository->findCountryFilterOptions(0, 1, 0, $agencyId)[2]);
+		self::assertTrue($rows[0]['isInvoiceUnpaid']);
 	}
 
 	public function testFindForMonthReturnsOnlyAustriaTurnusOverlappingMonth(): void
@@ -211,39 +207,57 @@ final class TurnusRepositoryTest extends DatabaseTestCase
 		self::assertSame('2', $rows[0]['holiday']);
 	}
 
-	public function testUpdateStatusA1SoftDeleteAndSelectOptions(): void
+	public function testSoftDeleteKeepsTheRow(): void
 	{
 		$repository = $this->repository();
 		$turnusId = TestDatabase::createTurnus();
 
-		$repository->updateStatusA1($turnusId, 1);
 		$repository->softDelete($turnusId);
 
 		$row = $this->getDatabase()->table(TurnusTableMap::TABLE_NAME)->get($turnusId);
 
 		self::assertNotNull($row);
-		self::assertSame(1, (int) $row->{TurnusTableMap::COL_STATUS_A1});
 		self::assertSame(1, (int) $row->{TurnusTableMap::COL_DELETED});
-		self::assertSame('Vybavené', $this->getDatabase()->table(StatusDocumentA1TableMap::TABLE_NAME)->get(1)?->{StatusDocumentA1TableMap::COL_STATUS});
-		self::assertSame('Mesačne', $repository->findPaymentPeriodSelectOptions()[1]);
-		self::assertSame('Opatrovanie', $repository->findWorkPositionSelectOptions()[1]);
 	}
 
-	public function testAssigneeOptionsIncludeOnlyTheCurrentlyAssignedAdmin(): void
+	public function testRestoreWaitsForTheDeletedFamily(): void
 	{
-		$assignedId = TestDatabase::createUser();
-		$otherId = TestDatabase::createUser([UserTableMap::COL_EMAIL => 'other.admin@example.test']);
-		$dealerId = TestDatabase::createUser([
-			UserTableMap::COL_EMAIL => 'dealer@example.test',
-			UserTableMap::COL_PERMISSION => 3,
-		]);
-
 		$repository = $this->repository();
-		self::assertArrayNotHasKey($assignedId, $repository->findUserSelectOptions());
-		$options = $repository->findUserSelectOptions($assignedId);
-		self::assertArrayHasKey($assignedId, $options);
-		self::assertArrayHasKey($dealerId, $options);
-		self::assertArrayNotHasKey($otherId, $options);
+		$create = static fn (int $familyId, int $deleted = 1): int => TestDatabase::createTurnus([
+			TurnusTableMap::COL_FAMILY_ID => $familyId,
+			TurnusTableMap::COL_DELETED => $deleted,
+		]);
+		$livingFamilyId = TestDatabase::createFamily();
+		$id = $create($livingFamilyId);
+		$otherId = $create($livingFamilyId);
+		$blockedId = $create(TestDatabase::createFamily([FamilyTableMap::COL_DELETED => 1]));
+		self::assertTrue($repository->isDeleted($id));
+
+		self::assertTrue($repository->restore($id));
+		self::assertFalse($repository->isDeleted($id));
+		self::assertTrue($repository->isDeleted($otherId));
+		self::assertFalse($repository->restore($id));
+		self::assertFalse($repository->restore($blockedId));
+		self::assertTrue($repository->isDeleted($blockedId));
+		self::assertFalse($repository->isDeleted(999_999));
+		// A family that no longer exists cannot be restored first, so it does not block its turnus.
+		self::assertTrue($repository->restore($create(999_999)));
+		self::assertTrue($repository->restore($create(0)));
+	}
+
+	public function testUnpaidInvoicesOnTheHomepageLeaveOutDeletedTurnuses(): void
+	{
+		$babysitterId = TestDatabase::createBabysitter();
+		$create = static fn (int $deleted): int => TestDatabase::createTurnus([
+			TurnusTableMap::COL_BABYSITTER_ID => $babysitterId,
+			TurnusTableMap::COL_INVOICE_STATUS => 1,
+			TurnusTableMap::COL_WORKING_STATUS => 2,
+			TurnusTableMap::COL_DELETED => $deleted,
+		]);
+		$id = $create(0);
+		$create(1);
+
+		self::assertSame([$id], array_column($this->repository()->findUnpaidInvoicesForHomepage(), 'id'));
 	}
 
 	private function repository(): TurnusRepository

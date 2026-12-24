@@ -30,4 +30,5 @@ enum Resource: string
 	case MISSING = 'missing-registry';
 	case MISSING_MANAGE_ALL = 'missingRegistryManageAll';
 	case PARTNER_FAMILY = 'partnerFamily';
+	case DELETED_RECORD = 'deleted-record';
 }

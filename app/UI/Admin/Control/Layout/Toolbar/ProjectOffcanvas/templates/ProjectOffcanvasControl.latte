@@ -25,7 +25,7 @@
 							<tbody>
 								{foreach $lastProjects as $project}
 									<tr>
-										<td><a href="{plink :Admin:Project:update, id: $project->id}" class="titleLink">{$project->surname} {$project->name}</a></td>
+										<td><a href="{plink :Admin:Family:update, id: $project->id}" class="titleLink">{$project->surname} {$project->name}</a></td>
 										<td class="tcenter">
 											{if $project->statusLabel !== ''}
 												<a href="{plink :Admin:Project:default, status: $project->statusId}" class="filterLink">

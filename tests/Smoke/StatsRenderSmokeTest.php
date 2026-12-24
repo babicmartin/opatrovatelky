@@ -13,11 +13,14 @@ use App\Model\Table\OpatrovatelkaTableMap;
 use App\Model\Table\PartnerTableMap;
 use App\Model\Table\StatusFamilyTableMap;
 use App\Model\Table\UserTableMap;
+use App\Router\RouterFactory;
 use Dom\Element;
 use Nette\Application\IPresenterFactory;
 use Nette\Application\Request as ApplicationRequest;
 use Nette\Application\UI\Control;
 use Nette\Application\UI\Presenter;
+use Nette\Http\Request as HttpRequest;
+use Nette\Http\UrlScript;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\PHPUnit\DatabaseTestCase;
 use Tests\Support\PHPUnit\HtmlReader;
@@ -92,7 +95,7 @@ final class StatsRenderSmokeTest extends DatabaseTestCase
 		$panel = $this->getPanel('projectStatsOffcanvas');
 
 		self::assertSame([
-			['Projektova Pavla', 'Aktívna', '#198754', $this->detailLink('project', $this->projectId)],
+			['Projektova Pavla', 'Aktívna', '#198754', $this->detailLink('family', $this->projectId)],
 		], $this->readLastRecords($panel));
 		self::assertSame(
 			$this->listLink('project', ['status' => self::StatusActive]),
@@ -127,6 +130,31 @@ final class StatsRenderSmokeTest extends DatabaseTestCase
 			['Partner bez rodiny', '0', $emptyLink, $emptyLink],
 			['Partner s rodinou', '1', $link, $link],
 		], $rows);
+	}
+
+	public function testNamesInTheSidePanelsOpenTheRecord(): void
+	{
+		$home = $this->renderDocument('Admin:Home');
+
+		foreach ([
+			'familyStatsOffcanvas' => $this->thirdFamilyId,
+			'projectStatsOffcanvas' => $this->projectId,
+			'partnerStatsOffcanvas' => $this->partnerId,
+		] as $panelId => $recordId) {
+			$links = array_map(
+				static fn (Element $link): string => (string) $link->getAttribute('href'),
+				$this->findAll($home, '#' . $panelId . ' a.titleLink'),
+			);
+			$link = array_find($links, static fn (string $href): bool => str_ends_with($href, '/' . $recordId));
+			self::assertNotNull($link, $panelId);
+
+			$params = RouterFactory::createRouter()->match(new HttpRequest(new UrlScript('http://opatrovatelky.test' . $link, '/')));
+			self::assertNotNull($params, $link);
+			$presenter = $params['presenter'];
+			unset($params['presenter']);
+
+			self::assertStringContainsString('</html>', $this->renderPresenter($presenter, $params), $link);
+		}
 	}
 
 	public function testStatsPageCountsTheSameRowsAsTheListsItLinksTo(): void

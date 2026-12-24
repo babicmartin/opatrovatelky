@@ -252,8 +252,10 @@ class SearchRepository
 			FROM $table
 			LEFT JOIN $country ON $country." . CountryTableMap::COL_ID . " = $table.state
 			LEFT JOIN $status ON $status." . StatusPartnerTableMap::COL_ID . " = $table.status
-			WHERE $table.name LIKE ?
+			WHERE (
+				$table.name LIKE ?
 				OR $table.person_surname LIKE ?
+			) AND $table.active = 1
 			ORDER BY $table.name ASC
 		";
 	}

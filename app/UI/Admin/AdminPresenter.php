@@ -96,6 +96,10 @@ abstract class AdminPresenter extends Presenter
 
 		if (!$this->getUser()->isLoggedIn()) {
 			$this->logger->warning('Admin request redirected to login because user is not logged in.', $this->createUnauthenticatedRequestLogContext($sessionExistsBeforeStart));
+			if ($this->isAjax()) {
+				$this->payload->signedOut = true; // autosaveForm.js tells the user that the field was not saved
+			}
+
 			$this->redirect('@login', ['storeRequestId' => $this->storeRequest()]);
 		}
 

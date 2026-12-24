@@ -3,19 +3,28 @@
 namespace App\UI\Admin\ChangeLog;
 
 use App\Model\Enum\Acl\Resource;
+use App\Model\Enum\Audit\ChangeLogAction;
+use App\Model\Enum\Audit\ChangeLogSection;
 use App\Model\Factory\PaginatorFactory;
 use App\Model\Query\Audit\AuditUserQuery;
-use App\Model\Repository\ChangeLogRepository;
+use App\Model\Query\Audit\ChangeLogFilter;
+use App\Model\Query\Audit\ChangeLogQuery;
+use App\Model\Query\PageRequest;
+use App\Model\Utils\Date\DateService;
 use App\UI\Admin\AdminPresenter;
+use App\UI\Admin\AuditFilterPresenterTrait;
 
 final class ChangeLogPresenter extends AdminPresenter
 {
+	use AuditFilterPresenterTrait;
+
 	private const int ITEMS_PER_PAGE = 50;
 
 	public function __construct(
-		private readonly ChangeLogRepository $changeLogRepository,
+		private readonly ChangeLogQuery $changeLogQuery,
 		private readonly AuditUserQuery $auditUserQuery,
 		private readonly PaginatorFactory $paginatorFactory,
+		private readonly DateService $dateService,
 	) {
 		parent::__construct();
 	}
@@ -27,50 +36,37 @@ final class ChangeLogPresenter extends AdminPresenter
 
 	public function actionDefault(?int $page = null): void
 	{
-		$filters = $this->readFilters();
-		$currentPage = max(1, $page ?? 1);
-		$pageCount = 1;
-		$this->template->rows = $this->changeLogRepository->findRows($currentPage, self::ITEMS_PER_PAGE, $pageCount, $filters);
+		$filters = $this->readFilterTexts('user', 'dateFrom', 'dateTo', 'section', 'status', 'entity', 'q');
+		$pageRequest = new PageRequest($page ?? 1, self::ITEMS_PER_PAGE);
+		$result = $this->changeLogQuery->find($this->createFilter($filters), $pageRequest);
+
+		$this->template->rows = $result->items;
 		$this->template->filters = $filters;
 		$this->template->userOptions = $this->auditUserQuery->findChangeLogUsers();
-		$this->template->sectionOptions = $this->changeLogRepository->getSectionOptions();
-		$this->template->actionOptions = $this->changeLogRepository->getActionOptions();
-		$this->template->paginator = $this->paginatorFactory->createFromPageCount(
-			$currentPage,
-			$pageCount,
-			self::ITEMS_PER_PAGE,
+		$this->template->sectionOptions = ChangeLogSection::options();
+		$this->template->actionOptions = ChangeLogAction::options();
+		$this->template->paginator = $this->paginatorFactory->create(
+			$pageRequest->page,
+			$result->totalCount,
+			$pageRequest->itemsPerPage,
 			'this',
-			$this->createPaginatorParams($filters),
+			$this->removeEmptyFilters($filters),
 		);
 	}
 
 	/**
-	 * @return array{user:string,dateFrom:string,dateTo:string,section:string,status:string,entity:string,q:string}
+	 * @param array<string, string> $texts
 	 */
-	private function readFilters(): array
+	private function createFilter(array $texts): ChangeLogFilter
 	{
-		$request = $this->getHttpRequest();
-
-		return [
-			'user' => trim((string) ($request->getQuery('user') ?? '')),
-			'dateFrom' => trim((string) ($request->getQuery('dateFrom') ?? '')),
-			'dateTo' => trim((string) ($request->getQuery('dateTo') ?? '')),
-			'section' => trim((string) ($request->getQuery('section') ?? '')),
-			'status' => trim((string) ($request->getQuery('status') ?? '')),
-			'entity' => trim((string) ($request->getQuery('entity') ?? '')),
-			'q' => trim((string) ($request->getQuery('q') ?? '')),
-		];
-	}
-
-	/**
-	 * @param array<string, string> $filters
-	 * @return array<string, string>
-	 */
-	private function createPaginatorParams(array $filters): array
-	{
-		return array_filter(
-			$filters,
-			static fn (string $value): bool => $value !== '',
+		return new ChangeLogFilter(
+			userId: $this->parseUserId($texts['user']),
+			dateFrom: $this->dateService->tryCreateFromUserInput($texts['dateFrom']),
+			dateTo: $this->dateService->tryCreateFromUserInput($texts['dateTo']),
+			section: ChangeLogSection::tryFrom($texts['section']),
+			action: ChangeLogAction::tryFrom($texts['status']),
+			entity: $texts['entity'] !== '' ? $texts['entity'] : null,
+			text: $texts['q'] !== '' ? $texts['q'] : null,
 		);
 	}
 }

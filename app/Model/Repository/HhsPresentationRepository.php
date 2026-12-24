@@ -22,43 +22,43 @@ final readonly class HhsPresentationRepository
 
 	public function find(int $id, DateTimeImmutable $generatedAt): ?HhsPresentationData
 	{
-		$row = $this->babysitters->findUpdateRow($id);
-		if ($row === null || $row['type'] !== 1) {
+		$babysitter = $this->babysitters->find($id);
+		if ($babysitter === null || !$babysitter->isBabysitter()) {
 			return null;
 		}
 
 		return new HhsPresentationData(
-			fullName: trim($row['name'] . ' ' . $row['surname']),
-			birthday: $row['birthday']?->format('d.m.Y') ?? '',
-			city: $row['city'],
-			phone: $row['profilShowContact'] === 1 ? $row['phone'] : '',
-			availableFrom: $row['hhs_start_date']?->format('d.m.Y') ?? '',
-			assessment: $row['ratingAgency'],
-			imageFilename: $row['image'],
-			smoker: $this->germanLabel(SelectSmokerTableMap::TABLE_NAME, $row['smoker']),
-			drivingLicence: $this->germanLabel(SelectDrivingLicenceTableMap::TABLE_NAME, $row['drivingLicence']),
-			nightWork: match ($row['hhs_night_work']) {
-				1, '1', true => 'Ja',
-				0, '0', false => 'Nein',
+			fullName: trim($babysitter->name . ' ' . $babysitter->surname),
+			birthday: $babysitter->birthday?->format('d.m.Y') ?? '',
+			city: $babysitter->city,
+			phone: $babysitter->profilShowContact === 1 ? $babysitter->phone : '',
+			availableFrom: $babysitter->hhsStartDate?->format('d.m.Y') ?? '',
+			assessment: $babysitter->ratingAgency,
+			imageFilename: $babysitter->image,
+			smoker: $this->germanLabel(SelectSmokerTableMap::TABLE_NAME, $babysitter->smokerId),
+			drivingLicence: $this->germanLabel(SelectDrivingLicenceTableMap::TABLE_NAME, $babysitter->drivingLicenceId),
+			nightWork: match ($babysitter->hhsNightWork) {
+				1 => 'Ja',
+				0 => 'Nein',
 				default => '',
 			},
-			height: (float) $row['height'] > 0 ? $row['height'] . ' cm' : '',
-			weight: (float) $row['weight'] > 0 ? $row['weight'] . ' kg' : '',
+			height: (float) $babysitter->height > 0 ? $babysitter->height . ' cm' : '',
+			weight: (float) $babysitter->weight > 0 ? $babysitter->weight . ' kg' : '',
 			positions: $this->findPositions($id, $generatedAt),
-			notes: (string) $row['hhs_additional_notes'],
-			germanGrade: match ($row['languageSkills']) {
+			notes: (string) $babysitter->hhsAdditionalNotes,
+			germanGrade: match ($babysitter->languageSkillId) {
 				1, 2 => '2',
 				3, 6 => '3',
 				5 => '4',
 				4 => '5',
 				default => '',
 			},
-			otherLanguages: $row['languageSkillsOther'],
-			monthlyCosts: $this->formatEuros($row['hhs_monthly_costs']),
-			travelCosts: $this->formatEuros($row['hhs_travel_costs']),
-			holidayRate: (string) $row['hhs_holiday_supplement'],
-			author: (string) $row['hhs_created_by_name'],
-			contactPhone: (string) $row['hhs_contact_phone'],
+			otherLanguages: $babysitter->languageSkillsOther,
+			monthlyCosts: $this->formatEuros($babysitter->hhsMonthlyCosts),
+			travelCosts: $this->formatEuros($babysitter->hhsTravelCosts),
+			holidayRate: (string) $babysitter->hhsHolidaySupplement,
+			author: (string) $babysitter->hhsCreatedByName,
+			contactPhone: (string) $babysitter->hhsContactPhone,
 		);
 	}
 
@@ -69,13 +69,13 @@ final readonly class HhsPresentationRepository
 	}
 
 
-	private function formatEuros(float|int|string|null $amount): string
+	private function formatEuros(?float $amount): string
 	{
-		if ($amount === null || $amount === '') {
+		if ($amount === null) {
 			return '';
 		}
 
-		return str_replace(',00 €', ' €', number_format((float) $amount, 2, ',', '') . ' €');
+		return str_replace(',00 €', ' €', number_format($amount, 2, ',', '') . ' €');
 	}
 
 

@@ -2,6 +2,7 @@
 
 namespace App\UI\Admin\Form\Family\FamilyShortInfo;
 
+use App\Model\DTO\Family\FamilyDetail;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Form\Factory\BaseFormFactory;
 use Nette\Application\UI\Form;
@@ -16,21 +17,20 @@ final readonly class FamilyShortInfoFormFactory
 	}
 
 	/**
-	 * @param array<string, mixed> $family
 	 * @param array<int, string> $countryOptions
 	 */
-	public function create(array $family, array $countryOptions): Form
+	public function create(FamilyDetail $family, array $countryOptions): Form
 	{
 		if (!$this->user->isAllowed(Resource::FAMILY->value)) {
 			throw new \Nette\Application\ForbiddenRequestException('Prístup zamietnutý');
 		}
 
-		$form = $this->baseFormFactory->createAutosave('family-short-info-form', (int) $family['id']);
+		$form = $this->baseFormFactory->createAutosave('family-short-info-form', $family->id);
 		$form->addText('deProjectNumber', 'Číslo DE projektu')
-			->setDefaultValue((string) $family['deProjectNumber'])
+			->setDefaultValue($family->deProjectNumber)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addSelect('state', 'Krajina', $countryOptions)
-			->setDefaultValue((int) $family['state'])
+			->setDefaultValue($family->countryId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 
 		return $form;

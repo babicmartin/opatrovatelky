@@ -42,7 +42,7 @@ final class BabysitterPdfService
 
 		$wwwDir = $this->getWwwDir();
 		$imagesDir = $wwwDir . '/img/profil';
-		$profileImageHtml = $this->buildProfileImageHtml((string) $data->babysitter['image'], $wwwDir);
+		$profileImageHtml = $this->buildProfileImageHtml($data->babysitter->image, $wwwDir);
 
 		$html = $this->renderHtml($data, $wwwDir, $imagesDir, $profileImageHtml);
 		$css = $this->loadCss($wwwDir);

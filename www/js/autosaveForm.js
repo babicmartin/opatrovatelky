@@ -175,6 +175,38 @@
 		};
 	}
 
+	function isJson(response) {
+		return (response.headers.get('content-type') || '').indexOf('application/json') !== -1;
+	}
+
+	/*
+	 * The login ended while the page was open, see AdminPresenter::startup(). The page stays as it is,
+	 * so the user can still read what was not saved.
+	 */
+	function showSignedOutMessage() {
+		if (document.getElementById('autosave-signed-out')) {
+			return;
+		}
+
+		var message = document.createElement('div');
+		message.id = 'autosave-signed-out';
+		message.className = 'alert alert-danger';
+		message.setAttribute('role', 'alert');
+		message.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:2000;max-width:90vw;box-shadow:0 4px 16px rgba(0,0,0,.25)';
+		message.textContent = 'Boli ste odhlásený, prihláste sa znova. Posledná zmena sa neuložila. ';
+
+		var button = document.createElement('button');
+		button.type = 'button';
+		button.className = 'btn btn-danger btn-sm';
+		button.textContent = 'Prihlásiť sa';
+		button.addEventListener('click', function () {
+			window.location.reload(); // the server sends a signed-out user to the login and then back to this page
+		});
+
+		message.appendChild(button);
+		document.body.appendChild(message);
+	}
+
 	function getControlState(control) {
 		return getControlValue(control) + '|' + String(control.checked);
 	}
@@ -226,16 +258,21 @@
 				throw new Error('Autosave failed.');
 			}
 
-			if (!request.expectsJson) {
-				return null;
-			}
+			if (!isJson(response)) {
+				if (!request.expectsJson) {
+					return null;
+				}
 
-			if ((response.headers.get('content-type') || '').indexOf('application/json') === -1) {
 				throw new Error('Autosave did not return JSON.');
 			}
 
 			return response.json().then(function (payload) {
-				if (!payload || payload.success !== true) {
+				if (payload && payload.signedOut === true) {
+					showSignedOutMessage();
+					throw new Error('The user is signed out.');
+				}
+
+				if (request.expectsJson && (!payload || payload.success !== true)) {
 					throw new Error(payload && payload.message ? payload.message : 'Autosave was rejected.');
 				}
 

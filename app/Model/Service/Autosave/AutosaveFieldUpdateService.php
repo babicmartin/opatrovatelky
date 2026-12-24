@@ -88,6 +88,16 @@ final class AutosaveFieldUpdateService
 		);
 	}
 
+	/**
+	 * Saves one field outside autosave, with the same checks and the same entry in the change log.
+	 *
+	 * @return bool false when the value was refused
+	 */
+	public function saveField(string $context, int $entityId, string $field, string $value): bool
+	{
+		return $this->updateField($context, $entityId, $field, $value, null, null);
+	}
+
 	private function updateField(string $context, int $entityId, string $field, mixed $rawValue, ?bool $checked, ?int $itemId): bool
 	{
 		$definition = $this->getDefinition($context, $field);

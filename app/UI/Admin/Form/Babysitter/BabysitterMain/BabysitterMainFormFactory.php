@@ -2,6 +2,7 @@
 
 namespace App\UI\Admin\Form\Babysitter\BabysitterMain;
 
+use App\Model\DTO\Babysitter\BabysitterDetail;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Form\Factory\BaseFormFactory;
 use Nette\Application\UI\Form;
@@ -16,7 +17,6 @@ final readonly class BabysitterMainFormFactory
 	}
 
 	/**
-	 * @param array<string, mixed> $babysitter
 	 * @param array<int, string> $typeOptions
 	 * @param array<int, string> $agencyOptions
 	 * @param array<int, string> $workingStatusOptions
@@ -25,7 +25,7 @@ final readonly class BabysitterMainFormFactory
 	 * @param array<int, string> $blacklistOptions
 	 */
 	public function create(
-		array $babysitter,
+		BabysitterDetail $babysitter,
 		array $typeOptions,
 		array $agencyOptions,
 		array $workingStatusOptions,
@@ -37,31 +37,31 @@ final readonly class BabysitterMainFormFactory
 			throw new \Nette\Application\ForbiddenRequestException('Prístup zamietnutý');
 		}
 
-		$form = $this->baseFormFactory->createAutosave('babysitter-main-form', (int) $babysitter['id']);
+		$form = $this->baseFormFactory->createAutosave('babysitter-main-form', $babysitter->id);
 		$type = $form->addSelect('type', 'Typ pracovnej pozície', $typeOptions)
 			->setHtmlAttribute('class', 'form-select updateSelectReload js-autosave-control');
-		if (isset($typeOptions[(int) $babysitter['type']])) {
-			$type->setDefaultValue((int) $babysitter['type']);
+		if ($babysitter->type !== null && isset($typeOptions[$babysitter->type->value])) {
+			$type->setDefaultValue($babysitter->type->value);
 		} else {
 			$type->setPrompt('---'); // an old card without a valid type has to open so that the type can be chosen
 		}
 		$form->addSelect('agencyId', 'Agentúra', $agencyOptions)
-			->setDefaultValue((int) $babysitter['agencyId'])
+			->setDefaultValue($babysitter->agencyId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addSelect('workingStatus', 'Pracovný status', $workingStatusOptions)
-			->setDefaultValue((int) $babysitter['workingStatus'])
+			->setDefaultValue($babysitter->workingStatusId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addSelect('status', 'Status', $statusOptions)
-			->setDefaultValue((int) $babysitter['status'])
+			->setDefaultValue($babysitter->statusId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addSelect('firstContactUserId', 'Prvý kontakt vytvoril', $userOptions)
-			->setDefaultValue((int) $babysitter['firstContactUserId'])
+			->setDefaultValue($babysitter->firstContactUserId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addSelect('blacklist', 'Blacklist', $blacklistOptions)
-			->setDefaultValue((int) $babysitter['blacklist'])
+			->setDefaultValue($babysitter->blacklist)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addTextArea('notice', 'Poznámka')
-			->setDefaultValue((string) $babysitter['notice'])
+			->setDefaultValue($babysitter->notice)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control h200');
 
 		return $form;

@@ -2,6 +2,7 @@
 
 namespace App\UI\Admin\Form\Babysitter\BabysitterEducation;
 
+use App\Model\DTO\Babysitter\BabysitterDetail;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Form\Factory\BaseFormFactory;
 use Nette\Application\UI\Form;
@@ -16,14 +17,13 @@ final readonly class BabysitterEducationFormFactory
 	}
 
 	/**
-	 * @param array<string, mixed> $babysitter
 	 * @param array<int, string> $educationOptions
 	 * @param array<int, string> $drivingOptions
 	 * @param array<int, string> $yesNoOptions
 	 * @param array<int, string> $languageOptions
 	 */
 	public function create(
-		array $babysitter,
+		BabysitterDetail $babysitter,
 		array $educationOptions,
 		array $drivingOptions,
 		array $yesNoOptions,
@@ -33,28 +33,28 @@ final readonly class BabysitterEducationFormFactory
 			throw new \Nette\Application\ForbiddenRequestException('Prístup zamietnutý');
 		}
 
-		$form = $this->baseFormFactory->createAutosave('babysitter-education-form', (int) $babysitter['id']);
+		$form = $this->baseFormFactory->createAutosave('babysitter-education-form', $babysitter->id);
 		$form->getElementPrototype()->setAttribute('style', 'display:contents;');
 		$form->addSelect('education', 'Vzdelanie', $educationOptions)
-			->setDefaultValue((int) $babysitter['education'])
+			->setDefaultValue($babysitter->educationId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addSelect('drivingLicence', 'Vodičský preukaz', $drivingOptions)
-			->setDefaultValue((int) $babysitter['drivingLicence'])
+			->setDefaultValue($babysitter->drivingLicenceId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addSelect('readyDrive', 'Pripravený riadiť', $yesNoOptions)
-			->setDefaultValue((int) $babysitter['readyDrive'])
+			->setDefaultValue($babysitter->readyDrive)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addSelect('languageSkills', 'Jazykové znalosti', $languageOptions)
-			->setDefaultValue((int) $babysitter['languageSkills'])
+			->setDefaultValue($babysitter->languageSkillId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addTextArea('languageSkillsOther', 'Iné jazyky')
-			->setDefaultValue((string) $babysitter['languageSkillsOther'])
+			->setDefaultValue($babysitter->languageSkillsOther)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control h100');
 		$form->addSelect('course', 'Kurzy', $yesNoOptions)
-			->setDefaultValue((int) $babysitter['course'])
+			->setDefaultValue($babysitter->course)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addTextArea('courseDetail', 'Kurzy - detail')
-			->setDefaultValue((string) $babysitter['courseDetail'])
+			->setDefaultValue($babysitter->courseDetail)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control h200');
 
 		return $form;

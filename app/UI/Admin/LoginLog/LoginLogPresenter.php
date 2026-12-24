@@ -3,19 +3,27 @@
 namespace App\UI\Admin\LoginLog;
 
 use App\Model\Enum\Acl\Resource;
+use App\Model\Enum\Audit\LoginEvent;
 use App\Model\Factory\PaginatorFactory;
 use App\Model\Query\Audit\AuditUserQuery;
-use App\Model\Repository\SecurityAuditLogRepository;
+use App\Model\Query\Audit\LoginLogFilter;
+use App\Model\Query\Audit\LoginLogQuery;
+use App\Model\Query\PageRequest;
+use App\Model\Utils\Date\DateService;
 use App\UI\Admin\AdminPresenter;
+use App\UI\Admin\AuditFilterPresenterTrait;
 
 final class LoginLogPresenter extends AdminPresenter
 {
+	use AuditFilterPresenterTrait;
+
 	private const int ITEMS_PER_PAGE = 50;
 
 	public function __construct(
-		private readonly SecurityAuditLogRepository $securityAuditLogRepository,
+		private readonly LoginLogQuery $loginLogQuery,
 		private readonly AuditUserQuery $auditUserQuery,
 		private readonly PaginatorFactory $paginatorFactory,
+		private readonly DateService $dateService,
 	) {
 		parent::__construct();
 	}
@@ -27,49 +35,35 @@ final class LoginLogPresenter extends AdminPresenter
 
 	public function actionDefault(?int $page = null): void
 	{
-		$filters = $this->readFilters();
-		$currentPage = max(1, $page ?? 1);
-		$pageCount = 1;
-		$this->template->rows = $this->securityAuditLogRepository->findLoginRows($currentPage, self::ITEMS_PER_PAGE, $pageCount, $filters);
+		$filters = $this->readFilterTexts('event', 'user', 'dateFrom', 'dateTo', 'ip', 'q');
+		$pageRequest = new PageRequest($page ?? 1, self::ITEMS_PER_PAGE);
+		$result = $this->loginLogQuery->find($this->createFilter($filters), $pageRequest);
+
+		$this->template->rows = $result->items;
 		$this->template->filters = $filters;
-		$eventOptions = $this->securityAuditLogRepository->getLoginEventOptions();
-		$this->template->eventOptions = $eventOptions;
-		$this->template->userOptions = $this->auditUserQuery->findLoginUsers(array_keys($eventOptions));
-		$this->template->paginator = $this->paginatorFactory->createFromPageCount(
-			$currentPage,
-			$pageCount,
-			self::ITEMS_PER_PAGE,
+		$this->template->eventOptions = LoginEvent::options();
+		$this->template->userOptions = $this->auditUserQuery->findLoginUsers();
+		$this->template->paginator = $this->paginatorFactory->create(
+			$pageRequest->page,
+			$result->totalCount,
+			$pageRequest->itemsPerPage,
 			'this',
-			$this->createPaginatorParams($filters),
+			$this->removeEmptyFilters($filters),
 		);
 	}
 
 	/**
-	 * @return array{event:string,user:string,dateFrom:string,dateTo:string,ip:string,q:string}
+	 * @param array<string, string> $texts
 	 */
-	private function readFilters(): array
+	private function createFilter(array $texts): LoginLogFilter
 	{
-		$request = $this->getHttpRequest();
-
-		return [
-			'event' => trim((string) ($request->getQuery('event') ?? '')),
-			'user' => trim((string) ($request->getQuery('user') ?? '')),
-			'dateFrom' => trim((string) ($request->getQuery('dateFrom') ?? '')),
-			'dateTo' => trim((string) ($request->getQuery('dateTo') ?? '')),
-			'ip' => trim((string) ($request->getQuery('ip') ?? '')),
-			'q' => trim((string) ($request->getQuery('q') ?? '')),
-		];
-	}
-
-	/**
-	 * @param array<string, string> $filters
-	 * @return array<string, string>
-	 */
-	private function createPaginatorParams(array $filters): array
-	{
-		return array_filter(
-			$filters,
-			static fn (string $value): bool => $value !== '',
+		return new LoginLogFilter(
+			event: LoginEvent::tryFrom($texts['event']),
+			userId: $this->parseUserId($texts['user']),
+			dateFrom: $this->dateService->tryCreateFromUserInput($texts['dateFrom']),
+			dateTo: $this->dateService->tryCreateFromUserInput($texts['dateTo']),
+			ipAddress: $texts['ip'] !== '' ? $texts['ip'] : null,
+			text: $texts['q'] !== '' ? $texts['q'] : null,
 		);
 	}
 }

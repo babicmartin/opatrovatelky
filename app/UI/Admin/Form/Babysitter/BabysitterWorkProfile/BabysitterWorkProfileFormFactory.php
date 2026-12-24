@@ -2,6 +2,7 @@
 
 namespace App\UI\Admin\Form\Babysitter\BabysitterWorkProfile;
 
+use App\Model\DTO\Babysitter\BabysitterDetail;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Form\Factory\BaseFormFactory;
 use Nette\Application\UI\Form;
@@ -16,13 +17,12 @@ final readonly class BabysitterWorkProfileFormFactory
 	}
 
 	/**
-	 * @param array<string, mixed> $babysitter
 	 * @param array<int, string> $workPositionOptions
 	 * @param list<int> $qualificationIds
 	 * @param list<int> $preferenceIds
 	 */
 	public function create(
-		array $babysitter,
+		BabysitterDetail $babysitter,
 		array $workPositionOptions,
 		array $qualificationIds,
 		array $preferenceIds,
@@ -31,7 +31,7 @@ final readonly class BabysitterWorkProfileFormFactory
 			throw new \Nette\Application\ForbiddenRequestException('Prístup zamietnutý');
 		}
 
-		$form = $this->baseFormFactory->createAutosave('babysitter-work-profile-form', (int) $babysitter['id']);
+		$form = $this->baseFormFactory->createAutosave('babysitter-work-profile-form', $babysitter->id);
 		$form->getElementPrototype()->setAttribute('style', 'display:contents;');
 		$form->addCheckboxList('qualificationIds', 'Kvalifikácia', $workPositionOptions)
 			->setDefaultValue($qualificationIds)

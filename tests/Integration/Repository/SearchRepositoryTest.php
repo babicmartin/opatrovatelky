@@ -124,6 +124,30 @@ final class SearchRepositoryTest extends DatabaseTestCase
 		self::assertSame([$familyId], array_column($this->repository()->search($type, 'Hladana'), 'id'));
 	}
 
+	/**
+	 * @return iterable<string, array{int, string}>
+	 */
+	public static function searchedCompanyColumns(): iterable
+	{
+		yield 'partner name' => [SearchRepository::TYPE_PARTNER, PartnerTableMap::COL_NAME];
+		yield 'partner contact surname' => [SearchRepository::TYPE_PARTNER, PartnerTableMap::COL_PERSON_SURNAME];
+		yield 'agency name' => [SearchRepository::TYPE_AGENCY, AgencyTableMap::COL_NAME];
+		yield 'agency contact surname' => [SearchRepository::TYPE_AGENCY, AgencyTableMap::COL_PERSON_SURNAME];
+	}
+
+	/**
+	 * Neither the list nor the detail page shows an inactive partner or agency.
+	 */
+	#[DataProvider('searchedCompanyColumns')]
+	public function testInactiveCompanyIsNotFoundByAnyColumn(int $type, string $column): void
+	{
+		$create = $type === SearchRepository::TYPE_PARTNER ? TestDatabase::createPartner(...) : TestDatabase::createAgency(...);
+		$activeId = $create([$column => 'Hladana', PartnerTableMap::COL_ACTIVE => 1]);
+		$create([$column => 'Hladana', PartnerTableMap::COL_ACTIVE => 0]);
+
+		self::assertSame([$activeId], array_column($this->repository()->search($type, 'Hladana'), 'id'));
+	}
+
 	public function testSearchCompaniesTagsPartnersAndAgencies(): void
 	{
 		TestDatabase::createPartner([PartnerTableMap::COL_NAME => 'Partner Hladany']);

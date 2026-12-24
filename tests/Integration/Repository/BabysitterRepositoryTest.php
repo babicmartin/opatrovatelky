@@ -2,15 +2,15 @@
 
 namespace Tests\Integration\Repository;
 
+use App\Model\DTO\Babysitter\BabysitterDetail;
+use App\Model\Enum\Babysitter\PersonType;
 use App\Model\Repository\BabysitterRepository;
-use App\Model\Table\AgencyTableMap;
 use App\Model\Table\BabysitterDiseaseTableMap;
 use App\Model\Table\BabysitterPositionPreferenceTableMap;
 use App\Model\Table\BabysitterQualificationTableMap;
-use App\Model\Table\FamilyTableMap;
 use App\Model\Table\OpatrovatelkaTableMap;
-use App\Model\Table\TurnusTableMap;
-use App\Model\Table\UserTableMap;
+use DateTimeImmutable;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\PHPUnit\DatabaseTestCase;
 
@@ -36,28 +36,189 @@ final class BabysitterRepositoryTest extends DatabaseTestCase
 		self::assertSame('OP' . date('y') . '002', $worker->{OpatrovatelkaTableMap::COL_CLIENT_NUMBER});
 	}
 
-	public function testFindUpdateRowAndListsReturnStoredValuesOfTheBabysitter(): void
+	/** Every value is different, so a swapped column cannot pass. */
+	public function testFindReturnsTheWholeDetail(): void
 	{
-		$repository = $this->repository();
-		$userId = TestDatabase::createUser([
-			UserTableMap::COL_EMAIL => 'agent4.babysitter@example.test',
-		]);
-		$agencyId = TestDatabase::createAgency();
-		$babysitterId = TestDatabase::createBabysitter([
-			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-AG4-001',
+		$id = TestDatabase::createBabysitter([
+			OpatrovatelkaTableMap::COL_TYPE => 2,
+			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'OP-7',
 			OpatrovatelkaTableMap::COL_NAME => 'Klara',
 			OpatrovatelkaTableMap::COL_SURNAME => 'Novakova',
+			OpatrovatelkaTableMap::COL_POHLAVIE => 3,
+			OpatrovatelkaTableMap::COL_COUNTRY => 4,
+			OpatrovatelkaTableMap::COL_STATUS => 5,
 			OpatrovatelkaTableMap::COL_BIRTHDAY => '1981-02-03',
-			OpatrovatelkaTableMap::COL_AGENCY_ID => $agencyId,
-			OpatrovatelkaTableMap::COL_FIRST_CONTACT_USER_ID => $userId,
-			OpatrovatelkaTableMap::COL_BLACKLIST => 2,
-			OpatrovatelkaTableMap::COL_NOTICE => 'Agent 4 notice',
-			OpatrovatelkaTableMap::COL_DAILY_CARE => 2,
-			OpatrovatelkaTableMap::COL_HOURLY_CARE => 1,
+			OpatrovatelkaTableMap::COL_IMAGE => 'klara.jpg',
+			OpatrovatelkaTableMap::COL_SMOKER => 6,
+			OpatrovatelkaTableMap::COL_HEIGHT => '170',
+			OpatrovatelkaTableMap::COL_WEIGHT => '65',
+			OpatrovatelkaTableMap::COL_PHONE => '0900 1',
+			OpatrovatelkaTableMap::COL_PHONE2 => '0900 2',
+			OpatrovatelkaTableMap::COL_EMAIL => 'klara@example.test',
+			OpatrovatelkaTableMap::COL_DRIVING_LICENCE => 7,
+			OpatrovatelkaTableMap::COL_CITY => 'Mesto',
+			OpatrovatelkaTableMap::COL_STREET => 'Ulica',
+			OpatrovatelkaTableMap::COL_POSTAL_CODE => '01001',
+			OpatrovatelkaTableMap::COL_WORKING_STATUS => 8,
+			OpatrovatelkaTableMap::COL_AGENCY_ID => 9,
+			OpatrovatelkaTableMap::COL_CONTACT_PERSON_NAME => 'Kontakt',
+			OpatrovatelkaTableMap::COL_CONTACT_PERSON_PHONE => '0900 3',
+			OpatrovatelkaTableMap::COL_REQUIREMENTS => 'Poziadavky',
+			OpatrovatelkaTableMap::COL_NOTICE => 'Poznamka',
+			OpatrovatelkaTableMap::COL_BLACKLIST => 10,
+			OpatrovatelkaTableMap::COL_FIRST_CONTACT_USER_ID => 11,
+			OpatrovatelkaTableMap::COL_ABOUT => 'O sebe',
+			OpatrovatelkaTableMap::COL_ALLERGY => 12,
+			OpatrovatelkaTableMap::COL_ALLERGY_DETAIL => 'Pel',
+			OpatrovatelkaTableMap::COL_EDUCATION => 13,
+			OpatrovatelkaTableMap::COL_COURSE => 14,
+			OpatrovatelkaTableMap::COL_COURSE_DETAIL => 'Kurz',
+			OpatrovatelkaTableMap::COL_READY_DRIVE => 15,
+			OpatrovatelkaTableMap::COL_HOW_LONG_WORK => '5 rokov',
+			OpatrovatelkaTableMap::COL_HOW_LONG_WORK_GERMAN => '2 roky',
+			OpatrovatelkaTableMap::COL_LANGUAGE_SKILLS => 16,
+			OpatrovatelkaTableMap::COL_LANGUAGE_SKILLS_OTHER => 'Anglictina',
+			OpatrovatelkaTableMap::COL_DAILY_CARE => 17,
+			OpatrovatelkaTableMap::COL_HOURLY_CARE => 18,
+			OpatrovatelkaTableMap::COL_TIME_SCALE => '6 tyzdnov',
+			OpatrovatelkaTableMap::COL_WORK_PLACE => 'Domacnost',
+			OpatrovatelkaTableMap::COL_WORK_DESCRIPTION => 'Popis',
+			OpatrovatelkaTableMap::COL_GENERAL_ACTIVITIES => 'Varenie',
+			OpatrovatelkaTableMap::COL_RATING_AGENCY => 'Hodnotenie',
+			OpatrovatelkaTableMap::COL_PROFIL_SHOW_CONTACT => 19,
+			OpatrovatelkaTableMap::COL_JOB_POSITION_INTEREST => 'Zvarac',
+			OpatrovatelkaTableMap::COL_WORK_SHOES => 20,
+			OpatrovatelkaTableMap::COL_SHOE_SIZE => '42',
+			OpatrovatelkaTableMap::COL_GERMAN_TAX_ID => 'TAX-1',
+			OpatrovatelkaTableMap::COL_ACCOMMODATION_TYPE => 21,
+			OpatrovatelkaTableMap::COL_HHS_START_DATE => '2027-03-15',
+			OpatrovatelkaTableMap::COL_HHS_NIGHT_WORK => 1,
+			OpatrovatelkaTableMap::COL_HHS_ADDITIONAL_NOTES => 'HHS poznamka',
+			OpatrovatelkaTableMap::COL_HHS_MONTHLY_COSTS => 3500.5,
+			OpatrovatelkaTableMap::COL_HHS_TRAVEL_COSTS => 340.25,
+			OpatrovatelkaTableMap::COL_HHS_HOLIDAY_SUPPLEMENT => '75%/Tag',
+			OpatrovatelkaTableMap::COL_HHS_CREATED_BY_NAME => 'Jana',
+			OpatrovatelkaTableMap::COL_HHS_CONTACT_PHONE => '+43 1',
 		]);
-		$otherId = TestDatabase::createBabysitter([
-			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-AG4-002',
-		]);
+
+		self::assertEquals(new BabysitterDetail(
+			id: $id,
+			type: PersonType::WORKER,
+			clientNumber: 'OP-7',
+			name: 'Klara',
+			surname: 'Novakova',
+			genderId: 3,
+			countryId: 4,
+			statusId: 5,
+			birthday: new DateTimeImmutable('1981-02-03'),
+			image: 'klara.jpg',
+			smokerId: 6,
+			height: '170',
+			weight: '65',
+			phone: '0900 1',
+			phone2: '0900 2',
+			email: 'klara@example.test',
+			drivingLicenceId: 7,
+			city: 'Mesto',
+			street: 'Ulica',
+			postalCode: '01001',
+			workingStatusId: 8,
+			agencyId: 9,
+			contactPersonName: 'Kontakt',
+			contactPersonPhone: '0900 3',
+			requirements: 'Poziadavky',
+			notice: 'Poznamka',
+			blacklist: 10,
+			firstContactUserId: 11,
+			about: 'O sebe',
+			allergy: 12,
+			allergyDetail: 'Pel',
+			educationId: 13,
+			course: 14,
+			courseDetail: 'Kurz',
+			readyDrive: 15,
+			howLongWork: '5 rokov',
+			howLongWorkGerman: '2 roky',
+			languageSkillId: 16,
+			languageSkillsOther: 'Anglictina',
+			dailyCare: 17,
+			hourlyCare: 18,
+			timeScale: '6 tyzdnov',
+			workPlace: 'Domacnost',
+			workDescription: 'Popis',
+			generalActivities: 'Varenie',
+			ratingAgency: 'Hodnotenie',
+			profilShowContact: 19,
+			jobPositionInterest: 'Zvarac',
+			workShoes: 20,
+			shoeSize: '42',
+			germanTaxId: 'TAX-1',
+			accommodationTypeId: 21,
+			hhsStartDate: new DateTimeImmutable('2027-03-15'),
+			hhsNightWork: 1,
+			hhsAdditionalNotes: 'HHS poznamka',
+			hhsMonthlyCosts: 3500.5,
+			hhsTravelCosts: 340.25,
+			hhsHolidaySupplement: '75%/Tag',
+			hhsCreatedByName: 'Jana',
+			hhsContactPhone: '+43 1',
+		), $this->repository()->find($id));
+	}
+
+	/** An unfilled HHS answer is not "no" and an unfilled amount is not zero. */
+	public function testFindTellsUnfilledHhsValuesFromZero(): void
+	{
+		$columns = [
+			OpatrovatelkaTableMap::COL_HHS_NIGHT_WORK,
+			OpatrovatelkaTableMap::COL_HHS_MONTHLY_COSTS,
+			OpatrovatelkaTableMap::COL_HHS_TRAVEL_COSTS,
+			OpatrovatelkaTableMap::COL_HHS_ADDITIONAL_NOTES,
+			OpatrovatelkaTableMap::COL_HHS_HOLIDAY_SUPPLEMENT,
+			OpatrovatelkaTableMap::COL_HHS_CREATED_BY_NAME,
+			OpatrovatelkaTableMap::COL_HHS_CONTACT_PHONE,
+		];
+		$read = function (array $values) use ($columns): array {
+			$detail = $this->repository()->find(TestDatabase::createBabysitter(array_combine($columns, $values)));
+			self::assertNotNull($detail);
+
+			return [
+				$detail->hhsNightWork,
+				$detail->hhsMonthlyCosts,
+				$detail->hhsTravelCosts,
+				$detail->hhsAdditionalNotes,
+				$detail->hhsHolidaySupplement,
+				$detail->hhsCreatedByName,
+				$detail->hhsContactPhone,
+			];
+		};
+
+		self::assertSame([null, null, null, null, null, null, null], $read([null, null, null, null, null, null, null]));
+		self::assertSame([0, 0.0, 0.0, '', '', '', ''], $read([0, 0, 0, '', '', '', '']));
+	}
+
+	#[TestWith([1, true, false])]
+	#[TestWith([2, false, true])]
+	#[TestWith([0, false, false])]
+	#[TestWith([9, false, false])]
+	public function testFindOpensAlsoACardWithoutAValidType(int $type, bool $isBabysitter, bool $isWorker): void
+	{
+		$detail = $this->repository()->find(TestDatabase::createBabysitter([OpatrovatelkaTableMap::COL_TYPE => $type]));
+
+		self::assertNotNull($detail);
+		self::assertSame([$isBabysitter, $isWorker], [$detail->isBabysitter(), $detail->isWorker()]);
+	}
+
+	public function testFindDoesNotReturnAnInactiveOrUnknownPerson(): void
+	{
+		self::assertNull($this->repository()->find(TestDatabase::createBabysitter([OpatrovatelkaTableMap::COL_ACTIVE => 0])));
+		self::assertNull($this->repository()->find(999_999));
+	}
+
+	public function testRelatedIdsBelongToThePersonOnly(): void
+	{
+		$repository = $this->repository();
+		$babysitterId = TestDatabase::createBabysitter([OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-AG4-001']);
+		$otherId = TestDatabase::createBabysitter([OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-AG4-002']);
 		foreach ([[$babysitterId, 2], [$babysitterId, 1], [$otherId, 1]] as [$ownerId, $itemId]) {
 			TestDatabase::insert(BabysitterDiseaseTableMap::TABLE_NAME, [
 				BabysitterDiseaseTableMap::COL_BABYSITTER_ID => $ownerId,
@@ -73,69 +234,9 @@ final class BabysitterRepositoryTest extends DatabaseTestCase
 			BabysitterPositionPreferenceTableMap::COL_WORK_POSITION_ID => 1,
 		]);
 
-		$row = $repository->findUpdateRow($babysitterId);
-
-		self::assertNotNull($row);
-		self::assertSame('Klara', $row['name']);
-		self::assertSame('Novakova', $row['surname']);
-		self::assertSame('1981-02-03', $row['birthday']->format('Y-m-d'));
-		self::assertSame($agencyId, $row['agencyId']);
-		self::assertSame($userId, $row['firstContactUserId']);
-		self::assertSame(2, $row['blacklist']);
-		self::assertSame('Agent 4 notice', $row['notice']);
-		self::assertSame(2, $row['dailyCare']);
-		self::assertSame(1, $row['hourlyCare']);
 		self::assertSame([2, 1], $repository->findDiseaseIds($babysitterId));
 		self::assertSame([2, 1], $repository->findQualificationIds($babysitterId));
 		self::assertSame([1], $repository->findPreferenceIds($babysitterId));
-	}
-
-	public function testFindBabysitterRowsAppliesTypeAndFiltersWithPagination(): void
-	{
-		$repository = $this->repository();
-		$agencyId = TestDatabase::createAgency([
-			AgencyTableMap::COL_NAME => 'Filter agency',
-		]);
-		$matchingId = TestDatabase::createBabysitter([
-			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-AG4-101',
-			OpatrovatelkaTableMap::COL_NAME => 'Anna',
-			OpatrovatelkaTableMap::COL_SURNAME => 'Kovacova',
-			OpatrovatelkaTableMap::COL_COUNTRY => 2,
-			OpatrovatelkaTableMap::COL_LANGUAGE_SKILLS => 1,
-			OpatrovatelkaTableMap::COL_WORKING_STATUS => 1,
-			OpatrovatelkaTableMap::COL_POHLAVIE => 1,
-			OpatrovatelkaTableMap::COL_DRIVING_LICENCE => 1,
-			OpatrovatelkaTableMap::COL_SMOKER => 1,
-			OpatrovatelkaTableMap::COL_AGENCY_ID => $agencyId,
-			OpatrovatelkaTableMap::COL_STATUS => 1,
-			OpatrovatelkaTableMap::COL_BIRTHDAY => '1985-05-06',
-		]);
-		TestDatabase::createBabysitter([
-			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'B-AG4-102',
-			OpatrovatelkaTableMap::COL_SURNAME => 'Novakova',
-			OpatrovatelkaTableMap::COL_COUNTRY => 2,
-		]);
-		TestDatabase::createBabysitter([
-			OpatrovatelkaTableMap::COL_CLIENT_NUMBER => 'W-AG4-103',
-			OpatrovatelkaTableMap::COL_SURNAME => 'Kralova',
-			OpatrovatelkaTableMap::COL_COUNTRY => 2,
-			OpatrovatelkaTableMap::COL_TYPE => 2,
-		]);
-
-		$pageCount = 0;
-		$totalCount = 0;
-		$rows = $repository->findBabysitterRows(1, 10, 2, 1, 1, 1, 1, 1, $agencyId, 1, 'K', $pageCount, $totalCount);
-
-		self::assertSame(1, $pageCount);
-		self::assertSame(1, $totalCount);
-		self::assertCount(1, $rows);
-		self::assertSame($matchingId, $rows[0]['id']);
-		self::assertSame('Anna', $rows[0]['name']);
-		self::assertSame('Kovacova', $rows[0]['surname']);
-		self::assertSame('Filter agency', $rows[0]['agencyName']);
-		self::assertSame('Aktívna', $rows[0]['statusLabel']);
-		self::assertNotNull($rows[0]['birthday']);
-		self::assertIsInt($rows[0]['age']);
 	}
 
 	/**
@@ -194,35 +295,6 @@ final class BabysitterRepositoryTest extends DatabaseTestCase
 		self::assertSame($proposed, $repository->findOptionsForProposal(999_999));
 	}
 
-	/**
-	 * The card of a babysitter marks a turnus by the same rule as the turnus list.
-	 */
-	public function testTurnusRowsMarkTheUnpaidInvoiceAndNameItsStatus(): void
-	{
-		$familyId = TestDatabase::createFamily([FamilyTableMap::COL_STATE => 2]);
-		$slovakFamilyId = TestDatabase::createFamily([FamilyTableMap::COL_STATE => 1]);
-		$babysitterId = TestDatabase::createBabysitter();
-		$create = static fn (array $values): int => TestDatabase::createTurnus($values + [
-			TurnusTableMap::COL_FAMILY_ID => $familyId,
-			TurnusTableMap::COL_BABYSITTER_ID => $babysitterId,
-			TurnusTableMap::COL_STATUS => 1,
-			TurnusTableMap::COL_INVOICE_STATUS => 1,
-		]);
-		$unpaidId = $create([]);
-		$withoutStatusId = $create([TurnusTableMap::COL_INVOICE_STATUS => 0]);
-		$paidId = $create([TurnusTableMap::COL_INVOICE_STATUS => 3]);
-		$stornoId = $create([TurnusTableMap::COL_STATUS => 30]);
-		$slovakId = $create([TurnusTableMap::COL_FAMILY_ID => $slovakFamilyId]);
-
-		$rows = array_column($this->repository()->findTurnusRowsForBabysitter($babysitterId), null, 'id');
-
-		self::assertSame([true, 'Neuhradená'], [$rows[$unpaidId]['isInvoiceUnpaid'], $rows[$unpaidId]['invoiceStatusLabel']]);
-		self::assertSame([true, ''], [$rows[$withoutStatusId]['isInvoiceUnpaid'], $rows[$withoutStatusId]['invoiceStatusLabel']]);
-		self::assertFalse($rows[$paidId]['isInvoiceUnpaid']);
-		self::assertFalse($rows[$stornoId]['isInvoiceUnpaid']);
-		self::assertFalse($rows[$slovakId]['isInvoiceUnpaid']);
-	}
-
 	public function testHhsColumnsPopulateBabysitterEntity(): void
 	{
 		$id = TestDatabase::createBabysitter([
@@ -235,10 +307,6 @@ final class BabysitterRepositoryTest extends DatabaseTestCase
 		$entity = (new \App\Model\Factory\OpatrovatelkaFactory())->createFromActiveRow($row);
 		self::assertInstanceOf(\App\Model\Entity\OpatrovatelkaEntity::class, $entity);
 		self::assertSame('2027-03-15', $entity->hhsStartDate?->format('Y-m-d'));
-		$profile = $this->repository()->findUpdateRow($id);
-		self::assertNotNull($profile);
-		self::assertInstanceOf(\DateTimeImmutable::class, $profile['hhs_start_date']);
-		self::assertSame('2027-03-15', $profile['hhs_start_date']->format('Y-m-d'));
 		self::assertSame(0, $entity->hhsNightWork);
 		self::assertSame('Notes', $entity->hhsAdditionalNotes);
 		self::assertSame(3500.0, $entity->hhsMonthlyCosts);

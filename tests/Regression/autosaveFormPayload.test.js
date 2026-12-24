@@ -119,7 +119,7 @@ class FakeFormData {
 	}
 }
 
-function loadAutosaveForm(fetchImpl, onReload = () => {}) {
+function loadAutosaveForm(fetchImpl, onReload = () => {}, messages = []) {
 	const listeners = {};
 	const context = {
 		console,
@@ -131,6 +131,19 @@ function loadAutosaveForm(fetchImpl, onReload = () => {}) {
 			addEventListener: (type, callback) => {
 				listeners[type] = callback;
 			},
+			getElementById: (id) => messages.find((message) => message.id === id) || null,
+			createElement: () => {
+				const element = {
+					style: {},
+					children: [],
+					setAttribute: () => {},
+					addEventListener: (type, callback) => { element[type] = callback; },
+					appendChild: (child) => element.children.push(child),
+				};
+
+				return element;
+			},
+			body: { appendChild: (message) => messages.push(message) },
 		},
 		window: {
 			setTimeout: (callback) => callback(),
@@ -341,6 +354,46 @@ async function testReloadWaitsForTheQueueAndIsCancelledByAnError() {
 	}
 }
 
+async function testSignedOutUserIsToldThatNothingWasSaved() {
+	// With a context the script waits for JSON; a form without one is sent whole and its answer was not read at all.
+	for (const autosaveContext of ['agency.update', undefined]) {
+		const messages = [];
+		let reloads = 0;
+		const listeners = loadAutosaveForm(() => Promise.resolve({
+			ok: true,
+			headers: { get: () => 'application/json; charset=utf-8' },
+			json: () => Promise.resolve({ signedOut: true, redirect: '/login/?storeRequestId=abcde' }),
+		}), () => { reloads += 1; }, messages);
+		const form = createForm({ dataset: autosaveContext ? { autosaveContext } : {} });
+		const street = addText(form, 'street', 'Main');
+		const city = addText(form, 'city', 'Vienna');
+
+		await dispatchChange(listeners.change, street);
+		await dispatchChange(listeners.change, city);
+
+		assert.equal(street.style.border, '2px solid #dc3545');
+		assert.equal(form.classList.contains('is-autosave-saved'), false);
+		assert.equal(messages.length, 1, 'the message is shown once');
+		assert.match(messages[0].textContent, /Boli ste odhlásený, prihláste sa znova/);
+		assert.equal(reloads, 0, 'the unsaved value stays on the page until the user leaves it');
+		messages[0].children[0].click();
+		assert.equal(reloads, 1);
+	}
+}
+
+async function testRefusedFieldShowsNoSignedOutMessage() {
+	const messages = [];
+	const listeners = loadAutosaveForm(() => Promise.resolve({
+		ok: true,
+		headers: { get: () => 'application/json' },
+		json: () => Promise.resolve({ success: false, message: 'Refused' }),
+	}), () => {}, messages);
+
+	await dispatchChange(listeners.change, addText(createForm({ dataset: { autosaveContext: 'agency.update' } }), 'street', 'Main'));
+
+	assert.equal(messages.length, 0);
+}
+
 function testEnterDoesNotSendAWholeAutosaveForm() {
 	const listeners = loadAutosaveForm(() => assert.fail('submit must not save anything'));
 	const isPrevented = (form) => {
@@ -362,6 +415,8 @@ function testEnterDoesNotSendAWholeAutosaveForm() {
 	await testFieldChangedAgainDuringItsOwnSavingIsSavedAgain();
 	await testReloadWaitsForTheQueueAndIsCancelledByAnError();
 	testEnterDoesNotSendAWholeAutosaveForm();
+	await testSignedOutUserIsToldThatNothingWasSaved();
+	await testRefusedFieldShowsNoSignedOutMessage();
 	await testPartialTextPayload();
 	await testPartialCheckboxArrayPayload();
 	await testLegacyFallbackPayload();

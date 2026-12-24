@@ -2,7 +2,10 @@
 
 namespace Tests\Performance;
 
-use App\Model\Repository\BabysitterRepository;
+use App\Model\Enum\Babysitter\PersonType;
+use App\Model\Query\Babysitter\BabysitterListFilter;
+use App\Model\Query\Babysitter\BabysitterListQuery;
+use App\Model\Query\PageRequest;
 use App\Model\Table\OpatrovatelkaTableMap;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\PHPUnit\DatabaseTestCase;
@@ -25,12 +28,10 @@ final class RepositoryQueryPerformanceTest extends DatabaseTestCase
 			]);
 		}
 
-		$repository = $this->getContainer()->getByType(BabysitterRepository::class);
+		$query = $this->getContainer()->getByType(BabysitterListQuery::class);
 
-		$this->assertFasterThan('babysitter_list', 150.0, static function () use ($repository): void {
-			$pageCount = 0;
-			$totalCount = 0;
-			$repository->findBabysitterRows(1, 50, null, null, null, null, null, null, null, null, null, $pageCount, $totalCount);
+		$this->assertFasterThan('babysitter_list', 150.0, static function () use ($query): void {
+			$query->find(new BabysitterListFilter(PersonType::BABYSITTER), new PageRequest(1, 50));
 		});
 	}
 }

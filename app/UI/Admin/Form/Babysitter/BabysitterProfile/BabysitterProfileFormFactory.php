@@ -2,6 +2,7 @@
 
 namespace App\UI\Admin\Form\Babysitter\BabysitterProfile;
 
+use App\Model\DTO\Babysitter\BabysitterDetail;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Form\Factory\BaseFormFactory;
 use Nette\Application\UI\Form;
@@ -16,7 +17,6 @@ final readonly class BabysitterProfileFormFactory
 	}
 
 	/**
-	 * @param array<string, mixed> $babysitter
 	 * @param array<int, string> $smokerOptions
 	 * @param array<int, string> $yesNoOptions
 	 * @param array<int, string> $accommodationOptions
@@ -24,7 +24,7 @@ final readonly class BabysitterProfileFormFactory
 	 * @param list<int> $diseaseIds
 	 */
 	public function create(
-		array $babysitter,
+		BabysitterDetail $babysitter,
 		array $smokerOptions,
 		array $yesNoOptions,
 		array $accommodationOptions,
@@ -35,36 +35,36 @@ final readonly class BabysitterProfileFormFactory
 			throw new \Nette\Application\ForbiddenRequestException('Prístup zamietnutý');
 		}
 
-		$form = $this->baseFormFactory->createAutosave('babysitter-profile-form', (int) $babysitter['id']);
-		$type = (int) $babysitter['type'];
+		$form = $this->baseFormFactory->createAutosave('babysitter-profile-form', $babysitter->id);
+		$isBabysitter = $babysitter->isBabysitter();
 		$form->getElementPrototype()->setAttribute('style', 'display:contents;');
-		$form->addSelect('smoker', 'Fajčiar', $smokerOptions)->setDefaultValue((int) $babysitter['smoker'])->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
-		$form->addSelect('allergy', 'Alergie', $yesNoOptions)->setDefaultValue((int) $babysitter['allergy'])->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
-		$form->addSelect('dailyCare', 'Denná starostlivosť', $yesNoOptions)->setDefaultValue((int) $babysitter['dailyCare'])->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
-		$form->addSelect('hourlyCare', 'Hodinová starostlivosť', $yesNoOptions)->setDefaultValue((int) $babysitter['hourlyCare'])->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
-		$form->addSelect('accommodationType', 'Ubytovanie', $accommodationOptions)->setDefaultValue((int) $babysitter['accommodationType'])->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
-		$form->addSelect('workShoes', 'Pracovná obuv', $yesNoOptions)->setDefaultValue((int) $babysitter['workShoes'])->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
+		$form->addSelect('smoker', 'Fajčiar', $smokerOptions)->setDefaultValue($babysitter->smokerId)->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
+		$form->addSelect('allergy', 'Alergie', $yesNoOptions)->setDefaultValue($babysitter->allergy)->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
+		$form->addSelect('dailyCare', 'Denná starostlivosť', $yesNoOptions)->setDefaultValue($babysitter->dailyCare)->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
+		$form->addSelect('hourlyCare', 'Hodinová starostlivosť', $yesNoOptions)->setDefaultValue($babysitter->hourlyCare)->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
+		$form->addSelect('accommodationType', 'Ubytovanie', $accommodationOptions)->setDefaultValue($babysitter->accommodationTypeId)->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
+		$form->addSelect('workShoes', 'Pracovná obuv', $yesNoOptions)->setDefaultValue($babysitter->workShoes)->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 
 		foreach ([
-			'allergyDetail' => ['Alergie - detail', 'h100'],
-			'howLongWork' => [$type === 1 ? 'Ako dlho pracuje ako opatrovateľka' : 'Prax v obore', 'h100'],
-			'howLongWorkGerman' => ['Ako dlho pracuje v Nemeckých krajinách', 'h100'],
-			'timeScale' => ['Časové rozmedzie', 'h100'],
-			'workPlace' => ['Miesto práce', 'h100'],
-			'jobPositionInterest' => ['Záujem o pracovnú pozíciu', 'h150'],
-			'workDescription' => [$type === 1 ? 'Činnosti pri opatrovanej osobe' : 'Popis pracovných pozícii', 'h300'],
-			'generalActivities' => ['Všeobecné činnosti', 'h300'],
-			'ratingAgency' => ['Hodnotenie agentúry', 'h100'],
-		] as $name => [$label, $heightClass]) {
+			'allergyDetail' => ['Alergie - detail', 'h100', $babysitter->allergyDetail],
+			'howLongWork' => [$isBabysitter ? 'Ako dlho pracuje ako opatrovateľka' : 'Prax v obore', 'h100', $babysitter->howLongWork],
+			'howLongWorkGerman' => ['Ako dlho pracuje v Nemeckých krajinách', 'h100', $babysitter->howLongWorkGerman],
+			'timeScale' => ['Časové rozmedzie', 'h100', $babysitter->timeScale],
+			'workPlace' => ['Miesto práce', 'h100', $babysitter->workPlace],
+			'jobPositionInterest' => ['Záujem o pracovnú pozíciu', 'h150', $babysitter->jobPositionInterest],
+			'workDescription' => [$isBabysitter ? 'Činnosti pri opatrovanej osobe' : 'Popis pracovných pozícii', 'h300', $babysitter->workDescription],
+			'generalActivities' => ['Všeobecné činnosti', 'h300', $babysitter->generalActivities],
+			'ratingAgency' => ['Hodnotenie agentúry', 'h100', $babysitter->ratingAgency],
+		] as $name => [$label, $heightClass, $value]) {
 			$form->addTextArea($name, $label)
-				->setDefaultValue((string) $babysitter[$name])
+				->setDefaultValue($value)
 				->setHtmlAttribute('class', 'form-control updateInput js-autosave-control ' . $heightClass);
 		}
 		$form->addText('shoeSize', 'Veľkosť pracovnej obuvi')
-			->setDefaultValue((string) $babysitter['shoeSize'])
+			->setDefaultValue($babysitter->shoeSize)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addText('germanTaxId', 'Nemecké daňové číslo')
-			->setDefaultValue((string) $babysitter['germanTaxId'])
+			->setDefaultValue($babysitter->germanTaxId)
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		$form->addCheckboxList('diseaseIds', 'Skúsenosti s chorobami', $diseaseOptions)
 			->setDefaultValue($diseaseIds)

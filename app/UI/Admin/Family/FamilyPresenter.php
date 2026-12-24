@@ -2,11 +2,14 @@
 
 namespace App\UI\Admin\Family;
 
+use App\Model\DTO\Family\FamilyDetail;
+use App\Model\DTO\Turnus\RelatedTurnusRow;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Enum\Codelist\Codelist;
 use App\Model\Enum\Family\FamilyType;
 use App\Model\Query\Family\FamilyCountQuery;
 use App\Model\Query\Family\FamilyListQuery;
+use App\Model\Query\Turnus\RelatedTurnusQuery;
 use App\Model\Repository\FamilyRepository;
 use App\Model\Repository\OptionRepository;
 use App\Model\Repository\UserRepository;
@@ -36,13 +39,13 @@ class FamilyPresenter extends AdminPresenter
 
 	private string $activeTab = 'main';
 
-	/** @var array<string, mixed>|null */
-	private ?array $family = null;
+	private ?FamilyDetail $family = null;
 
 	public function __construct(
 		private readonly FamilyRepository $familyRepository,
 		private readonly FamilyCountQuery $familyCountQuery,
 		private readonly FamilyListQuery $familyListQuery,
+		private readonly RelatedTurnusQuery $relatedTurnusQuery,
 		private readonly OptionRepository $optionRepository,
 		private readonly UserRepository $userRepository,
 		private readonly FamilyProposalRepository $familyProposalRepository,
@@ -106,7 +109,7 @@ class FamilyPresenter extends AdminPresenter
 
 		$this->familyId = $id;
 		$this->familyRepository->generateClientNumberIfMissing($id);
-		$this->family = $this->familyRepository->findUpdateRow($id);
+		$this->family = $this->familyRepository->find($id);
 		if ($this->family === null) {
 			$this->error('Rodina neexistuje.', 404);
 		}
@@ -116,21 +119,21 @@ class FamilyPresenter extends AdminPresenter
 		$this->template->id = $id;
 		$this->template->family = $this->family;
 		$this->template->activeTab = $this->activeTab;
-		$this->template->pageTitleText = (int) $this->family['type'] === 1 ? 'Rodina' : 'Projekt';
+		$this->template->pageTitleText = $this->family->type->label();
 		$this->template->canManageFamily = $this->getUser()->isAllowed(Resource::FAMILY->value);
 		$this->template->canOpenProposal = $this->getUser()->isAllowed(Resource::PROPOSAL->value);
 		$this->template->canOpenBabysitter = $this->getUser()->isAllowed(Resource::BABYSITTER->value);
 		$this->template->canOpenTurnus = $this->getUser()->isAllowed(Resource::TURNUS->value);
 		$this->template->canDeleteFamily = $this->getUser()->isAllowed(Resource::FAMILY_DELETE->value)
 			&& $this->familyRepository->canDeleteFamily($id);
-		$turnusRows = $this->activeTab === 'main' ? $this->familyRepository->findTurnusRowsForFamily($id) : [];
+		$turnusRows = $this->activeTab === 'main' ? $this->relatedTurnusQuery->findForFamily($id) : [];
 		$this->template->turnusRowsWithoutDate = array_values(array_filter(
 			$turnusRows,
-			static fn (array $turnus): bool => $turnus['dateFrom'] === null,
+			static fn (RelatedTurnusRow $turnus): bool => $turnus->dateFrom === null,
 		));
 		$this->template->turnusRowsWithDate = array_values(array_filter(
 			$turnusRows,
-			static fn (array $turnus): bool => $turnus['dateFrom'] !== null,
+			static fn (RelatedTurnusRow $turnus): bool => $turnus->dateFrom !== null,
 		));
 		$this->template->proposalRows = $this->activeTab === 'proposals' ? $this->familyProposalRepository->findRowsByFamilyId($id) : [];
 	}
@@ -204,9 +207,9 @@ class FamilyPresenter extends AdminPresenter
 
 		return $this->createConfirmedCreateForm(
 			'Vytvoriť nový návrh',
-			(int) $family['type'] === 1
-				? 'Naozaj chceš vytvoriť návrh pre rodinu?'
-				: 'Naozaj chceš vytvoriť návrh pre projekt?',
+			$family->isProject()
+				? 'Naozaj chceš vytvoriť návrh pre projekt?'
+				: 'Naozaj chceš vytvoriť návrh pre rodinu?',
 			$this->createFamilyProposalFormSucceeded(...),
 		);
 	}
@@ -226,10 +229,7 @@ class FamilyPresenter extends AdminPresenter
 	protected function createComponentFamilyInfoForm(): Form
 	{
 		$family = $this->getFamily();
-		$userOptions = $this->userRepository->findOptions([
-			(int) $family['acquiredByUserId'],
-			(int) $family['userId'],
-		]);
+		$userOptions = $this->userRepository->findOptions([$family->acquiredByUserId, $family->userId]);
 
 		return $this->familyInfoFormFactory->create(
 			$family,
@@ -272,7 +272,7 @@ class FamilyPresenter extends AdminPresenter
 	{
 		$this->assertCanDelete();
 
-		$familyId = (int) $this->getFamily()['id'];
+		$familyId = $this->getFamily()->id;
 		if (!$this->familyRepository->canDeleteFamily($familyId)) {
 			$this->flashMessage('Rodina má turnus, preto sa nedá odstrániť.', 'danger');
 			$this->redirect('this');
@@ -332,13 +332,10 @@ class FamilyPresenter extends AdminPresenter
 		$this->redirect(':Admin:Proposal:update', $id);
 	}
 
-	/**
-	 * @return array<string, mixed>
-	 */
-	private function getFamily(): array
+	private function getFamily(): FamilyDetail
 	{
 		if ($this->family === null) {
-			$this->family = $this->familyRepository->findUpdateRow($this->familyId);
+			$this->family = $this->familyRepository->find($this->familyId);
 			if ($this->family === null) {
 				$this->error('Rodina neexistuje.', 404);
 			}

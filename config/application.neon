@@ -13,7 +13,8 @@ application:
 
 security:
 	authentication:
-		expiration: 1 day
+		# without any request; every request starts the time again. The session below must not end sooner.
+		expiration: 2 hours
 		storage: session
 
 http:

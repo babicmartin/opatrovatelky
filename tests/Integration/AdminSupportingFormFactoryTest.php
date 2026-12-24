@@ -153,7 +153,7 @@ final class AdminSupportingFormFactoryTest extends DatabaseTestCase
 			'acronym' => 'PD',
 			'email' => 'profile.default@example.test',
 			'color' => '#123456',
-		]);
+		], ownProfile: false);
 		$accessForm = $factory->createAccessForm([
 			'id' => 50,
 			'permission' => 5,

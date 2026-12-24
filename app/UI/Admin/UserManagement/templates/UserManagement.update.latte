@@ -34,7 +34,7 @@
 						{input acronym}
 						<div class="text-danger fs-12" n:ifcontent>{inputError acronym}</div>
 					</div>
-					<div class="mb10">
+					<div class="mb10" n:if="!$ownProfile">
 						{label email class => 'inputLabel' /}
 						{input email}
 						<div class="text-danger fs-12" n:ifcontent>{inputError email}</div>
@@ -47,6 +47,27 @@
 				{/form}
 			</div>
 		</div>
+
+		<section class="password-card" aria-labelledby="email-title" n:if="$ownProfile">
+			<h2 id="email-title">Zmena e-mailu</h2>
+			{form userEmailUpdateForm, class => 'email-form'}
+				<ul class="alert alert-danger" n:ifcontent>
+					<li n:foreach="$form->ownErrors as $error">{$error}</li>
+				</ul>
+				<p id="email-hint" class="password-hint">E-mailom sa prihlasujete, preto na jeho zmenu zadajte aj svoje heslo.</p>
+				<div>
+					{label email class => 'inputLabel' /}
+					{input email}
+					<div class="text-danger fs-12" n:ifcontent>{inputError email}</div>
+				</div>
+				<div>
+					{label currentPassword class => 'inputLabel' /}
+					{input currentPassword, aria-describedby => 'email-hint'}
+					<div class="text-danger fs-12" n:ifcontent>{inputError currentPassword}</div>
+				</div>
+				{input save}
+			{/form}
+		</section>
 	</div>
 
 	<div class="col-12 col-md-6 col-xl-4">

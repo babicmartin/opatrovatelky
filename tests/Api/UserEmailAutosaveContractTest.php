@@ -21,7 +21,8 @@ use Tests\Support\PHPUnit\PresenterWorkflowTrait;
 
 /**
  * The e-mail is the login name, so two accounts must never share it (SEC-020): the login takes one of them
- * and the owner of the other one cannot sign in.
+ * and the owner of the other one cannot sign in. Autosave serves the accounts of others only, the own e-mail
+ * is changed with the current password (EmailChangeHttpTest).
  */
 final class UserEmailAutosaveContractTest extends DatabaseTestCase
 {
@@ -47,7 +48,7 @@ final class UserEmailAutosaveContractTest extends DatabaseTestCase
 	#[DataProvider('refusedEmails')]
 	public function testRefusedEmailChangesNothing(string $email, int $colleagueActive): void
 	{
-		$userId = $this->loginAs(UserRole::DEALER_JUNIOR);
+		$userId = $this->openAccountOfAnother();
 		$colleagueId = $this->createColleague($colleagueActive);
 		$before = [$this->readEmail($userId), $this->readEmail($colleagueId)];
 
@@ -61,7 +62,7 @@ final class UserEmailAutosaveContractTest extends DatabaseTestCase
 
 	public function testColleagueCanStillSignIn(): void
 	{
-		$userId = $this->loginAs(UserRole::DEALER_JUNIOR);
+		$userId = $this->openAccountOfAnother();
 		$colleagueId = $this->createColleague(1);
 
 		$this->saveEmail($userId, self::ColleagueEmail);
@@ -72,7 +73,7 @@ final class UserEmailAutosaveContractTest extends DatabaseTestCase
 
 	public function testFreeEmailIsSavedAndLogged(): void
 	{
-		$userId = $this->loginAs(UserRole::DEALER_JUNIOR);
+		$userId = $this->openAccountOfAnother();
 		$this->createColleague(1);
 
 		self::assertSame([200, ['success' => true]], $this->saveEmail($userId, 'new.address@example.test'));
@@ -80,13 +81,46 @@ final class UserEmailAutosaveContractTest extends DatabaseTestCase
 		self::assertSame(1, $this->countChanges());
 	}
 
-	public function testOwnEmailMayChangeTheCaseOfItsLetters(): void
+	public function testEmailMayChangeTheCaseOfItsLetters(): void
 	{
-		$userId = $this->loginAs(UserRole::DEALER_JUNIOR);
+		$userId = $this->openAccountOfAnother();
 		$email = ucfirst($this->readEmail($userId));
 
 		self::assertSame([200, ['success' => true]], $this->saveEmail($userId, $email));
 		self::assertSame($email, $this->readEmail($userId));
+	}
+
+	/**
+	 * @return iterable<string, array{UserRole}>
+	 */
+	public static function rolesWithAProfile(): iterable
+	{
+		yield 'without user management' => [UserRole::DEALER_JUNIOR];
+		yield 'with user management' => [UserRole::CEO];
+	}
+
+	#[DataProvider('rolesWithAProfile')]
+	public function testOwnEmailIsNotSavedWithoutTheCurrentPassword(UserRole $role): void
+	{
+		$userId = $this->loginAs($role);
+		$before = $this->readEmail($userId);
+
+		[$status, $payload] = $this->saveEmail($userId, 'new.address@example.test');
+
+		self::assertSame(403, $status);
+		self::assertFalse($payload['success']);
+		self::assertSame($before, $this->readEmail($userId));
+		self::assertSame(0, $this->countChanges());
+	}
+
+	private function openAccountOfAnother(): int
+	{
+		$this->loginAs(UserRole::CEO);
+
+		return TestDatabase::createUser([
+			UserTableMap::COL_EMAIL => 'employee@example.test',
+			UserTableMap::COL_PERMISSION => UserRole::DEALER_JUNIOR->getPermissionId(),
+		]);
 	}
 
 	/**

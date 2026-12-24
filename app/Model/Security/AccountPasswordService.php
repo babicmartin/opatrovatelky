@@ -27,6 +27,17 @@ final readonly class AccountPasswordService
 
 
 	/**
+	 * Confirms a sensitive change of the own account: an open browser alone must not be enough for it.
+	 */
+	public function isCurrentPassword(int $userId, #[SensitiveParameter] string $password): bool
+	{
+		$account = $this->users->findById($userId);
+
+		return $account !== null && $this->verify($password, (string) $account->{UserTableMap::COL_PASSWORD});
+	}
+
+
+	/**
 	 * Costs as much as verify() with a current hash. Called when no account has the given e-mail,
 	 * otherwise the faster refusal would tell who has an account (SEC-030).
 	 */

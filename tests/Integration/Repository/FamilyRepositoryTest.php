@@ -2,11 +2,11 @@
 
 namespace Tests\Integration\Repository;
 
+use App\Model\DTO\Family\FamilyDetail;
+use App\Model\Enum\Family\FamilyType;
 use App\Model\Repository\FamilyRepository;
 use App\Model\Table\FamilyTableMap;
-use App\Model\Table\PartnerTableMap;
-use App\Model\Table\TurnusTableMap;
-use App\Model\Table\UserTableMap;
+use DateTimeImmutable;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\PHPUnit\DatabaseTestCase;
 
@@ -30,156 +30,99 @@ final class FamilyRepositoryTest extends DatabaseTestCase
 		self::assertSame(0, (int) $project->{FamilyTableMap::COL_DELETED});
 	}
 
-	public function testFindUpdateRowReturnsStoredFamilyAndProjectFields(): void
+	/** Every column has its own value, so two swapped ones do not go unnoticed. */
+	public function testFindReturnsTheWholeProject(): void
 	{
-		$userId = TestDatabase::createUser([
-			UserTableMap::COL_EMAIL => 'agent4.family@example.test',
-		]);
-		$partnerId = TestDatabase::createPartner();
-		$familyId = TestDatabase::createFamily([
+		$id = TestDatabase::createFamily([
 			FamilyTableMap::COL_CLIENT_NUMBER => 'F-AG4-001',
-			FamilyTableMap::COL_TYPE => 2,
-			FamilyTableMap::COL_PARTNER_ID => $partnerId,
-			FamilyTableMap::COL_USER_ID => $userId,
+			FamilyTableMap::COL_TYPE => FamilyType::PROJECT->value,
+			FamilyTableMap::COL_NAME => 'Maria',
+			FamilyTableMap::COL_SURNAME => 'Familia',
+			FamilyTableMap::COL_STREET => 'Hauptstrasse',
+			FamilyTableMap::COL_STREET_NUMBER => '12/A',
+			FamilyTableMap::COL_PSC => '1010',
+			FamilyTableMap::COL_CITY => 'Wien',
+			FamilyTableMap::COL_STATE => 2,
 			FamilyTableMap::COL_PHONE => '+431111111',
 			FamilyTableMap::COL_DATE_START => '2026-06-01',
 			FamilyTableMap::COL_DATE_TO => '2026-12-31',
+			FamilyTableMap::COL_STATUS => 3,
+			FamilyTableMap::COL_PERSON_NAME => 'Karl',
+			FamilyTableMap::COL_PERSON_SURNAME => 'Kontakt',
+			FamilyTableMap::COL_PERSON_PHONE => '+432222222',
+			FamilyTableMap::COL_PERSON_EMAIL => 'karl@example.test',
+			FamilyTableMap::COL_PATIENT_PHONE => '+433333333',
+			FamilyTableMap::COL_NOTICE => 'Notice',
+			FamilyTableMap::COL_BILLING => 'Billing',
+			FamilyTableMap::COL_PARTNER_ID => 4,
+			FamilyTableMap::COL_USER_ID => 5,
+			FamilyTableMap::COL_ACQUIRED_BY_USER_ID => 6,
+			FamilyTableMap::COL_ORDER_STATUS => 7,
+			FamilyTableMap::COL_CONTRACT_STATUS => 8,
 			FamilyTableMap::COL_COMPANY_NAME => 'Agent 4 GmbH',
-			FamilyTableMap::COL_NAME => 'Maria',
-			FamilyTableMap::COL_SURNAME => 'Familia',
-			FamilyTableMap::COL_CITY => 'Wien',
+			FamilyTableMap::COL_EMPLOYER => 'Employer',
+			FamilyTableMap::COL_ACCOMMODATION_ADDRESS => 'Accommodation',
 			FamilyTableMap::COL_DE_PROJECT_NUMBER => 'DE-AG4-77',
-			FamilyTableMap::COL_STATE => 2,
-			FamilyTableMap::COL_PROJECT_DESCRIPTION => 'Project description',
+			FamilyTableMap::COL_PROJECT_DESCRIPTION => 'Description',
+			FamilyTableMap::COL_PROJECT_POSITIONS => 'Positions',
+			FamilyTableMap::COL_PROJECT_AVAILABLE_POSITIONS => 'Available positions',
+			FamilyTableMap::COL_WORK_STATUS_STAFF => 9,
 		]);
 
-		$row = $this->repository()->findUpdateRow($familyId);
-
-		self::assertNotNull($row);
-		self::assertSame('F-AG4-001', $row['clientNumber']);
-		self::assertSame(2, $row['type']);
-		self::assertSame($partnerId, $row['partnerId']);
-		self::assertSame($userId, $row['userId']);
-		self::assertSame('+431111111', $row['phone']);
-		self::assertSame('2026-06-01', $row['dateStart']->format('Y-m-d'));
-		self::assertSame('2026-12-31', $row['dateTo']->format('Y-m-d'));
-		self::assertSame('Agent 4 GmbH', $row['companyName']);
-		self::assertSame('Maria', $row['name']);
-		self::assertSame('Familia', $row['surname']);
-		self::assertSame('Wien', $row['city']);
-		self::assertSame('DE-AG4-77', $row['deProjectNumber']);
-		self::assertSame(2, $row['state']);
-		self::assertSame('Project description', $row['projectDescription']);
+		self::assertEquals(new FamilyDetail(
+			id: $id,
+			type: FamilyType::PROJECT,
+			clientNumber: 'F-AG4-001',
+			name: 'Maria',
+			surname: 'Familia',
+			street: 'Hauptstrasse',
+			streetNumber: '12/A',
+			psc: '1010',
+			city: 'Wien',
+			countryId: 2,
+			phone: '+431111111',
+			dateStart: new DateTimeImmutable('2026-06-01'),
+			dateTo: new DateTimeImmutable('2026-12-31'),
+			statusId: 3,
+			personName: 'Karl',
+			personSurname: 'Kontakt',
+			personPhone: '+432222222',
+			personEmail: 'karl@example.test',
+			patientPhone: '+433333333',
+			notice: 'Notice',
+			billing: 'Billing',
+			partnerId: 4,
+			userId: 5,
+			acquiredByUserId: 6,
+			orderStatusId: 7,
+			contractStatusId: 8,
+			companyName: 'Agent 4 GmbH',
+			employer: 'Employer',
+			accommodationAddress: 'Accommodation',
+			deProjectNumber: 'DE-AG4-77',
+			projectDescription: 'Description',
+			projectPositions: 'Positions',
+			projectAvailablePositions: 'Available positions',
+			workStatusStaffId: 9,
+		), $this->repository()->find($id));
 	}
 
-	public function testFindFamilyRowsAppliesTypeFiltersAndJoins(): void
+	public function testFindReturnsANewFamilyWithEmptyValuesAndNoDeletedOne(): void
 	{
 		$repository = $this->repository();
-		$userId = TestDatabase::createUser([
-			UserTableMap::COL_NAME => 'Agent',
-			UserTableMap::COL_SECOND_NAME => 'Four',
-			UserTableMap::COL_ACRONYM => 'A4',
-			UserTableMap::COL_EMAIL => 'agent4.family.filter@example.test',
-			UserTableMap::COL_COLOR => '#123456',
-		]);
-		$partnerId = TestDatabase::createPartner([
-			PartnerTableMap::COL_NAME => 'Filter partner',
-		]);
-		$matchingId = TestDatabase::createFamily([
-			FamilyTableMap::COL_CLIENT_NUMBER => 'F-AG4-101',
-			FamilyTableMap::COL_NAME => 'Greta',
-			FamilyTableMap::COL_SURNAME => 'Kaiser',
-			FamilyTableMap::COL_STATE => 2,
-			FamilyTableMap::COL_STATUS => 1,
-			FamilyTableMap::COL_PARTNER_ID => $partnerId,
-			FamilyTableMap::COL_CITY => 'Wien',
-			FamilyTableMap::COL_USER_ID => $userId,
-			FamilyTableMap::COL_PERSON_EMAIL => 'greta.kaiser@example.test',
-			FamilyTableMap::COL_TYPE => 1,
-		]);
-		TestDatabase::createFamily([
-			FamilyTableMap::COL_CLIENT_NUMBER => 'F-AG4-102',
-			FamilyTableMap::COL_SURNAME => 'Novak',
-			FamilyTableMap::COL_STATE => 2,
-			FamilyTableMap::COL_CITY => 'Wien',
-			FamilyTableMap::COL_TYPE => 1,
-		]);
-		TestDatabase::createFamily([
-			FamilyTableMap::COL_CLIENT_NUMBER => 'P-AG4-103',
-			FamilyTableMap::COL_SURNAME => 'Kaiser',
-			FamilyTableMap::COL_STATE => 2,
-			FamilyTableMap::COL_CITY => 'Wien',
-			FamilyTableMap::COL_TYPE => 2,
-		]);
-		TestDatabase::createFamily([
-			FamilyTableMap::COL_CLIENT_NUMBER => 'F-AG4-104',
-			FamilyTableMap::COL_SURNAME => 'Kovac',
-			FamilyTableMap::COL_STATE => 2,
-			FamilyTableMap::COL_CITY => 'Wien',
-			FamilyTableMap::COL_TYPE => 1,
-			FamilyTableMap::COL_DELETED => 1,
-		]);
+		$family = $repository->find($repository->createEmptyFamily());
 
-		$pageCount = 0;
-		$totalCount = 0;
-		$rows = $repository->findFamilyRows(1, 10, 2, 1, $partnerId, 'K', 'Wien', $userId, $pageCount, $totalCount);
+		self::assertNotNull($family);
+		self::assertSame(FamilyType::FAMILY, $family->type);
+		self::assertFalse($family->isProject());
+		self::assertSame('', $family->clientNumber);
+		self::assertSame('', $family->surname);
+		self::assertNull($family->dateStart);
+		self::assertNull($family->dateTo);
+		self::assertSame(0, $family->partnerId);
 
-		self::assertSame(1, $pageCount);
-		self::assertSame(1, $totalCount);
-		self::assertCount(1, $rows);
-		self::assertSame($matchingId, $rows[0]['id']);
-		self::assertSame('Greta', $rows[0]['name']);
-		self::assertSame('Kaiser', $rows[0]['surname']);
-		self::assertSame('Filter partner', $rows[0]['partnerName']);
-		self::assertSame('A4', $rows[0]['userAcronym']);
-		self::assertSame('#123456', $rows[0]['userColor']);
-		self::assertSame('Aktívna', $rows[0]['statusLabel']);
-	}
-
-	public function testFindTurnusRowsForFamily(): void
-	{
-		$repository = $this->repository();
-		$partnerId = TestDatabase::createPartner([
-			PartnerTableMap::COL_NAME => 'AAA Family partner',
-		]);
-		$familyId = TestDatabase::createFamily([
-			FamilyTableMap::COL_CLIENT_NUMBER => 'F-AG4-201',
-			FamilyTableMap::COL_NAME => 'Maria',
-			FamilyTableMap::COL_SURNAME => 'Turnusova',
-			FamilyTableMap::COL_STATE => 2,
-			FamilyTableMap::COL_PARTNER_ID => $partnerId,
-			FamilyTableMap::COL_CITY => 'Graz',
-			FamilyTableMap::COL_DE_PROJECT_NUMBER => 'DE-TURNUS',
-		]);
-		$babysitterId = TestDatabase::createBabysitter([
-			'client_number' => 'B-AG4-201',
-			'name' => 'Anna',
-			'surname' => 'Care',
-		]);
-		$turnusId = TestDatabase::createTurnus([
-			TurnusTableMap::COL_FAMILY_ID => $familyId,
-			TurnusTableMap::COL_BABYSITTER_ID => $babysitterId,
-			TurnusTableMap::COL_STATUS => 1,
-			TurnusTableMap::COL_INVOICE_STATUS => 1,
-			TurnusTableMap::COL_WORK_POSITION_ID => 1,
-			TurnusTableMap::COL_DATE_FROM => '2026-06-10',
-			TurnusTableMap::COL_DATE_TO => '2026-06-20',
-		]);
-		TestDatabase::createTurnus([
-			TurnusTableMap::COL_FAMILY_ID => $familyId,
-			TurnusTableMap::COL_DELETED => 1,
-		]);
-
-		$turnusRows = $repository->findTurnusRowsForFamily($familyId);
-
-		self::assertCount(1, $turnusRows);
-		self::assertSame($turnusId, $turnusRows[0]['id']);
-		self::assertSame('Maria Turnusova', $turnusRows[0]['familyName']);
-		self::assertSame('Anna Care', $turnusRows[0]['babysitterName']);
-		self::assertSame('DE-TURNUS', $turnusRows[0]['familyProjectNumber']);
-		self::assertSame('Opatrovanie', $turnusRows[0]['workPosition']);
-		// Country 2 counts the same as country 3, see TurnusInvoicePaymentStatusService.
-		self::assertTrue($turnusRows[0]['isInvoiceUnpaid']);
+		self::assertNull($repository->find(TestDatabase::createFamily([FamilyTableMap::COL_DELETED => 1])));
+		self::assertNull($repository->find(999_999));
 	}
 
 	/**

@@ -32,22 +32,22 @@ class BabysitterPdfRepository extends BaseRepository
 
 	public function findPdfData(int $babysitterId): ?BabysitterPdfData
 	{
-		$babysitter = $this->babysitterRepository->findUpdateRow($babysitterId);
+		$babysitter = $this->babysitterRepository->find($babysitterId);
 		if ($babysitter === null) {
 			return null;
 		}
 
-		$language = $this->findLanguage((int) $babysitter['languageSkills']);
+		$language = $this->findLanguage($babysitter->languageSkillId);
 
 		return new BabysitterPdfData(
 			babysitter: $babysitter,
-			countryName: $this->findColumnValue(CountryTableMap::TABLE_NAME, (int) $babysitter['country'], CountryTableMap::COL_NAME),
-			smokerGerman: $this->findColumnValue(SelectSmokerTableMap::TABLE_NAME, (int) $babysitter['smoker'], SelectSmokerTableMap::COL_GERMAN),
-			allergyGerman: $this->findColumnValue(SelectYesNoTableMap::TABLE_NAME, (int) $babysitter['allergy'], SelectYesNoTableMap::COL_GERMAN),
-			driverLicenceGerman: $this->findColumnValue(SelectYesNoTableMap::TABLE_NAME, (int) $babysitter['drivingLicence'], SelectYesNoTableMap::COL_GERMAN),
-			readyDriveGerman: $this->findColumnValue(SelectYesNoTableMap::TABLE_NAME, (int) $babysitter['readyDrive'], SelectYesNoTableMap::COL_GERMAN),
-			educationGerman: $this->findColumnValue(SelectEducationTableMap::TABLE_NAME, (int) $babysitter['education'], SelectEducationTableMap::COL_GERMAN),
-			courseGerman: $this->findColumnValue(SelectYesNoTableMap::TABLE_NAME, (int) $babysitter['course'], SelectYesNoTableMap::COL_GERMAN),
+			countryName: $this->findColumnValue(CountryTableMap::TABLE_NAME, $babysitter->countryId, CountryTableMap::COL_NAME),
+			smokerGerman: $this->findColumnValue(SelectSmokerTableMap::TABLE_NAME, $babysitter->smokerId, SelectSmokerTableMap::COL_GERMAN),
+			allergyGerman: $this->findColumnValue(SelectYesNoTableMap::TABLE_NAME, $babysitter->allergy, SelectYesNoTableMap::COL_GERMAN),
+			driverLicenceGerman: $this->findColumnValue(SelectYesNoTableMap::TABLE_NAME, $babysitter->drivingLicenceId, SelectYesNoTableMap::COL_GERMAN),
+			readyDriveGerman: $this->findColumnValue(SelectYesNoTableMap::TABLE_NAME, $babysitter->readyDrive, SelectYesNoTableMap::COL_GERMAN),
+			educationGerman: $this->findColumnValue(SelectEducationTableMap::TABLE_NAME, $babysitter->educationId, SelectEducationTableMap::COL_GERMAN),
+			courseGerman: $this->findColumnValue(SelectYesNoTableMap::TABLE_NAME, $babysitter->course, SelectYesNoTableMap::COL_GERMAN),
 			languageGerman: $language['german'],
 			languageStars: $language['stars'],
 			diseases: $this->findDiseases(),

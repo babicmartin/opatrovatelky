@@ -1,8 +1,15 @@
-{varType list<array<string, mixed>> $rows}
+{varType App\Model\DTO\Audit\LoginLogRow[] $rows}
 {varType App\Model\Utils\Paginator\Paginator $paginator}
 {varType array<string, string> $filters}
 {varType array<string, string> $eventOptions}
 {varType array<int|string, string> $userOptions}
+
+{var $eventClasses = [
+	login_success => 'bg-success',
+	login_failed => 'bg-danger',
+	login_blocked => 'bg-warning text-dark',
+	login_limit_unavailable => 'bg-dark',
+]}
 
 {block pageTitle}Evidencia prihlásení{/block}
 
@@ -65,32 +72,32 @@
 				</thead>
 				<tbody>
 					<tr n:foreach="$rows as $row">
-						<td class="text-nowrap">{if $row['createdAt'] !== null}{$row['createdAt']|date:'d.m.Y H:i:s'}{/if}</td>
-						<td><span class="badge {$row['eventClass']}">{$row['eventLabel']}</span></td>
+						<td class="text-nowrap">{if $row->createdAt !== null}{$row->createdAt|date:'d.m.Y H:i:s'}{/if}</td>
+						<td><span class="badge {$eventClasses[$row->event->value]}">{$row->event->label()}</span></td>
 						<td>
-							{if $row['userName'] !== ''}
-								{$row['userName']}
+							{if $row->userName !== ''}
+								{$row->userName}
 							{else}
 								<span class="text-muted">Bez používateľa</span>
 							{/if}
 						</td>
 						<td>
-							{if $row['email'] !== ''}
-								{$row['email']}
+							{if $row->email !== ''}
+								{$row->email}
 							{else}
 								<span class="text-muted">-</span>
 							{/if}
 						</td>
 						<td class="text-nowrap">
-							{if $row['ipAddress'] !== ''}
-								{$row['ipAddress']}
+							{if $row->ipAddress !== ''}
+								{$row->ipAddress}
 							{else}
 								<span class="text-muted">-</span>
 							{/if}
 						</td>
 						<td class="text-break">
-							{if $row['userAgent'] !== ''}
-								{$row['userAgent']}
+							{if $row->userAgent !== ''}
+								{$row->userAgent}
 							{else}
 								<span class="text-muted">-</span>
 							{/if}

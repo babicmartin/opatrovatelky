@@ -2,6 +2,7 @@
 
 namespace App\UI\Admin\Form\Family\FamilyAddress;
 
+use App\Model\DTO\Family\FamilyDetail;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Form\Factory\BaseFormFactory;
 use Nette\Application\UI\Form;
@@ -15,47 +16,43 @@ final readonly class FamilyAddressFormFactory
 	) {
 	}
 
-	/**
-	 * @param array<string, mixed> $family
-	 */
-	public function create(array $family): Form
+	public function create(FamilyDetail $family): Form
 	{
 		if (!$this->user->isAllowed(Resource::FAMILY->value)) {
 			throw new \Nette\Application\ForbiddenRequestException('Prístup zamietnutý');
 		}
 
-		$form = $this->baseFormFactory->createAutosave('family-address-form', (int) $family['id']);
+		$form = $this->baseFormFactory->createAutosave('family-address-form', $family->id);
 		$form->getElementPrototype()->setAttribute('style', 'display:contents;');
 		foreach ([
-			'companyName' => 'Meno spoločnosti',
-			'name' => 'Meno',
-			'surname' => 'Priezvisko',
-			'street' => 'Ulica',
-			'streetNumber' => 'Číslo ulice',
-			'psc' => 'PSČ',
-			'city' => 'Mesto',
-			'personSurname' => 'Kontaktná osoba - priezvisko',
-			'personName' => 'Kontaktná osoba - meno',
-			'personPhone' => 'Kontaktná osoba - telefónne číslo',
-			'personEmail' => 'Kontaktná osoba - email',
-			'patientPhone' => 'Pacient - telefónne číslo',
-		] as $name => $label) {
+			'companyName' => ['Meno spoločnosti', $family->companyName],
+			'name' => ['Meno', $family->name],
+			'surname' => ['Priezvisko', $family->surname],
+			'street' => ['Ulica', $family->street],
+			'streetNumber' => ['Číslo ulice', $family->streetNumber],
+			'psc' => ['PSČ', $family->psc],
+			'city' => ['Mesto', $family->city],
+			'personSurname' => ['Kontaktná osoba - priezvisko', $family->personSurname],
+			'personName' => ['Kontaktná osoba - meno', $family->personName],
+			'personPhone' => ['Kontaktná osoba - telefónne číslo', $family->personPhone],
+			'personEmail' => ['Kontaktná osoba - email', $family->personEmail],
+			'patientPhone' => ['Pacient - telefónne číslo', $family->patientPhone],
+		] as $name => [$label, $value]) {
 			$form->addText($name, $label)
-				->setDefaultValue((string) $family[$name])
+				->setDefaultValue($value)
 				->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		}
 
 		foreach ([
-			'billing' => ['Fakturačné údaje', 'h100'],
-			'employer' => ['Zamestnávateľ', 'h100'],
-			'accommodationAddress' => ['Adresa ubytovania', 'h100'],
-			'notice' => ['Poznámka', 'h150'],
-		] as $name => [$label, $heightClass]) {
+			'billing' => ['Fakturačné údaje', 'h100', $family->billing],
+			'employer' => ['Zamestnávateľ', 'h100', $family->employer],
+			'accommodationAddress' => ['Adresa ubytovania', 'h100', $family->accommodationAddress],
+			'notice' => ['Poznámka', 'h150', $family->notice],
+		] as $name => [$label, $heightClass, $value]) {
 			$form->addTextArea($name, $label)
-				->setDefaultValue((string) $family[$name])
+				->setDefaultValue($value)
 				->setHtmlAttribute('class', 'form-control updateInput js-autosave-control ' . $heightClass);
 		}
-
 
 		return $form;
 	}

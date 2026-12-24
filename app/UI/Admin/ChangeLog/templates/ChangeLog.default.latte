@@ -1,9 +1,22 @@
-{varType list<array<string, mixed>> $rows}
+{varType App\Model\DTO\Audit\ChangeLogRow[] $rows}
 {varType App\Model\Utils\Paginator\Paginator $paginator}
 {varType array<string, string> $filters}
 {varType array<int|string, string> $userOptions}
 {varType array<string, string> $sectionOptions}
 {varType array<string, string> $actionOptions}
+
+{var $actionClasses = [created => 'bg-success', updated => 'bg-warning text-dark', deleted => 'bg-danger']}
+{var $updatePages = [
+	babysitter => ':Admin:Babysitter:update',
+	family => ':Admin:Family:update',
+	turnus => ':Admin:Turnus:update',
+	proposal => ':Admin:Proposal:update',
+	todo => ':Admin:Todo:update',
+	partner => ':Admin:Partner:update',
+	agency => ':Admin:Agency:update',
+	user => ':Admin:UserManagement:update',
+	country => ':Admin:Country:update',
+]}
 
 {define auditValue, ?string $valueId, ?string $valueLabel}
 	{if $valueLabel !== null && $valueLabel !== ''}
@@ -85,47 +98,31 @@
 				</thead>
 				<tbody>
 					<tr n:foreach="$rows as $row">
-						<td class="text-nowrap">{if $row['createdAt'] !== null}{$row['createdAt']|date:'d.m.Y H:i:s'}{/if}</td>
+						<td class="text-nowrap">{if $row->createdAt !== null}{$row->createdAt|date:'d.m.Y H:i:s'}{/if}</td>
 						<td>
-							{if $row['userName'] !== ''}
-								{$row['userName']}
+							{if $row->userName !== ''}
+								{$row->userName}
 							{else}
 								<span class="text-muted">Bez používateľa</span>
 							{/if}
 						</td>
 						<td>
-							<div class="text-muted small">{$row['sectionLabel']}</div>
-							{if $row['entityLinkType'] === 'babysitter'}
-								<a href="{plink :Admin:Babysitter:update, id: $row['entityLinkId']}" class="filterLink">{$row['entityLabel']}</a>
-							{elseif $row['entityLinkType'] === 'family'}
-								<a href="{plink :Admin:Family:update, id: $row['entityLinkId']}" class="filterLink">{$row['entityLabel']}</a>
-							{elseif $row['entityLinkType'] === 'turnus'}
-								<a href="{plink :Admin:Turnus:update, id: $row['entityLinkId']}" class="filterLink">{$row['entityLabel']}</a>
-							{elseif $row['entityLinkType'] === 'proposal'}
-								<a href="{plink :Admin:Proposal:update, id: $row['entityLinkId']}" class="filterLink">{$row['entityLabel']}</a>
-							{elseif $row['entityLinkType'] === 'todo'}
-								<a href="{plink :Admin:Todo:update, id: $row['entityLinkId']}" class="filterLink">{$row['entityLabel']}</a>
-							{elseif $row['entityLinkType'] === 'partner'}
-								<a href="{plink :Admin:Partner:update, id: $row['entityLinkId']}" class="filterLink">{$row['entityLabel']}</a>
-							{elseif $row['entityLinkType'] === 'agency'}
-								<a href="{plink :Admin:Agency:update, id: $row['entityLinkId']}" class="filterLink">{$row['entityLabel']}</a>
-							{elseif $row['entityLinkType'] === 'user'}
-								<a href="{plink :Admin:UserManagement:update, id: $row['entityLinkId']}" class="filterLink">{$row['entityLabel']}</a>
-							{elseif $row['entityLinkType'] === 'country'}
-								<a href="{plink :Admin:Country:update, id: $row['entityLinkId']}" class="filterLink">{$row['entityLabel']}</a>
+							<div class="text-muted small">{$row->sectionLabel}</div>
+							{if $row->entity->isOpenable}
+								<a href="{plink $updatePages[$row->entity->type->value], id: $row->entity->id}" class="filterLink">{$row->entity->label}</a>
 							{else}
-								<span>{$row['entityLabel']}</span>
+								<span>{$row->entity->label}</span>
 							{/if}
-							<div n:if="$row['entityNote'] !== ''" class="text-muted small">{$row['entityNote']}</div>
+							<div n:if="$row->entity->fileName !== ''" class="text-muted small">Súbor: {$row->entity->fileName}</div>
 						</td>
 						<td>
-							<div>{$row['fieldLabel']}</div>
-							<div class="text-muted small">{$row['contextLabel']}</div>
+							<div>{$row->fieldLabel}</div>
+							<div class="text-muted small">{$row->contextLabel}</div>
 						</td>
-						<td>{include auditValue, $row['oldValueId'], $row['oldValueLabel']}</td>
-						<td>{include auditValue, $row['newValueId'], $row['newValueLabel']}</td>
-						<td><span class="badge {$row['actionClass']}">{$row['actionLabel']}</span></td>
-						<td>{$row['valueTypeLabel']}</td>
+						<td>{include auditValue, $row->oldValueId, $row->oldValueLabel}</td>
+						<td>{include auditValue, $row->newValueId, $row->newValueLabel}</td>
+						<td><span class="badge {$actionClasses[$row->action->value]}">{$row->action->label()}</span></td>
+						<td>{$row->valueTypeLabel}</td>
 					</tr>
 					<tr n:if="count($rows) === 0">
 						<td colspan="8" class="text-center text-muted">Zatiaľ nie sú evidované žiadne zmeny.</td>

@@ -2,6 +2,7 @@
 
 namespace App\Model\Query;
 
+use DateTimeInterface;
 use Nette\Database\SqlLiteral;
 
 /**
@@ -43,6 +44,36 @@ final class SqlConditions
 	public function startsWithIfSet(string $column, ?string $prefix): static
 	{
 		return $prefix === null || $prefix === '' ? $this : $this->add($column . ' LIKE ?', $prefix . '%');
+	}
+
+	/**
+	 * Any of the columns contains the text.
+	 *
+	 * @param non-empty-list<literal-string> $columns
+	 */
+	public function containsIfSet(array $columns, ?string $text): static
+	{
+		return $text === null || $text === '' ? $this : $this->add(
+			'(' . implode(' OR ', array_map(static fn (string $column): string => $column . ' LIKE ?', $columns)) . ')',
+			...array_fill(0, count($columns), '%' . $text . '%'),
+		);
+	}
+
+	/**
+	 * Both days are included, whatever the time in the column.
+	 *
+	 * @param literal-string $column
+	 */
+	public function betweenDaysIfSet(string $column, ?DateTimeInterface $from, ?DateTimeInterface $to): static
+	{
+		if ($from !== null) {
+			$this->add($column . ' >= ?', $from->format('Y-m-d 00:00:00'));
+		}
+		if ($to !== null) {
+			$this->add($column . ' <= ?', $to->format('Y-m-d 23:59:59'));
+		}
+
+		return $this;
 	}
 
 	public function toLiteral(): SqlLiteral

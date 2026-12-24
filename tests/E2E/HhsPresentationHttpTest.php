@@ -4,11 +4,13 @@ namespace Tests\E2E;
 
 use App\Command\HhsPresentationCommand;
 use App\Model\DataProvider\Directory\StorageDirProvider;
+use App\Model\Enum\UserRole\UserRole;
 use App\Model\Service\Hhs\HhsPresentationService;
 use App\Model\Table\OpatrovatelkaTableMap;
 use App\Model\Table\UserTableMap;
 use DateTimeImmutable;
 use Dom\HTMLDocument;
+use Psr\Http\Message\ResponseInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 use Tests\Support\Database\TestDatabase;
 use Tests\Support\Http\TestWebClient;
@@ -126,14 +128,38 @@ final class HhsPresentationHttpTest extends DatabaseTestCase
 	}
 
 
-	public function testBothOperationsRequirePermissionAndAnActiveBabysitter(): void
+	/** Babysitters are open to every role, see AuthorizatorFactory::ROLE_RESOURCES. */
+	public function testTheLowestRoleCreatesAndDownloadsThePresentation(): void
+	{
+		$this->getDatabase()->table(UserTableMap::TABLE_NAME)->wherePrimary($this->userId)
+			->update([UserTableMap::COL_PERMISSION => UserRole::DEALER_JUNIOR->getPermissionId()]);
+
+		$this->generate();
+
+		self::assertSame(200, $this->web->get($this->page . '&do=downloadHhsPresentation')->getStatusCode());
+	}
+
+
+	public function testGuestNeitherCreatesNorDownloadsThePresentation(): void
+	{
+		$this->web->forgetCookie('PHPSESSID');
+		$submit = fn (): ResponseInterface => $this->web->post($this->page, ['_do' => 'generateHhsPresentationForm-submit']);
+
+		$this->assertSentToLogin($submit());
+		self::assertFileDoesNotExist($this->path);
+
+		$this->getContainer()->getByType(HhsPresentationService::class)->generate($this->id);
+		$original = file_get_contents($this->path);
+		$this->assertSentToLogin($this->web->get($this->page . '&do=downloadHhsPresentation'));
+		$this->assertSentToLogin($submit());
+		self::assertSame($original, file_get_contents($this->path));
+	}
+
+
+	public function testBothOperationsRequireAnActiveBabysitter(): void
 	{
 		$this->generate();
 		$profile = $this->getDatabase()->table(OpatrovatelkaTableMap::TABLE_NAME)->wherePrimary($this->id);
-		$user = $this->getDatabase()->table(UserTableMap::TABLE_NAME)->wherePrimary($this->userId);
-		$user->update(['permission' => 2]);
-		$this->assertAccessDenied(403);
-		$user->update(['permission' => 10]);
 		$profile->update(['type' => 2]);
 		$html = (string) $this->web->get($this->page)->getBody();
 		self::assertStringNotContainsString('Prezentácia pre HHS', $html);
@@ -155,6 +181,13 @@ final class HhsPresentationHttpTest extends DatabaseTestCase
 		$page = $this->web->get($location);
 		self::assertSame(200, $page->getStatusCode());
 		return (string) $page->getBody();
+	}
+
+
+	private function assertSentToLogin(ResponseInterface $response): void
+	{
+		self::assertContains($response->getStatusCode(), [302, 303]);
+		self::assertSame('/login/', parse_url($response->getHeaderLine('Location'), PHP_URL_PATH));
 	}
 
 

@@ -3,6 +3,7 @@
 namespace App\UI\Admin\Form\UserManagement\UserProfileUpdate;
 
 use App\Model\Enum\Acl\Resource;
+use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserEmailUpdateForm;
 use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserPasswordUpdateForm;
 use App\Model\Form\Factory\BaseFormFactory;
 use Nette\Application\ForbiddenRequestException;
@@ -13,6 +14,9 @@ use Nette\Utils\Strings;
 
 final class UserProfileUpdateFormFactory
 {
+	/** Width of sany_users.email. Production shortens a longer value without an error and the owner could not sign in. */
+	private const int EMAIL_MAX_LENGTH = 100;
+
 	public function __construct(
 		private readonly BaseFormFactory $baseFormFactory,
 		private readonly User $user,
@@ -21,10 +25,11 @@ final class UserProfileUpdateFormFactory
 
 	/**
 	 * Saved field by field, which also logs who changed what (SEC-021).
+	 * The own e-mail is not among the fields, it is changed by createEmailForm() with the current password (SEC-020).
 	 *
 	 * @param array<string, mixed> $user
 	 */
-	public function createProfileForm(array $user): Form
+	public function createProfileForm(array $user, bool $ownProfile): Form
 	{
 		$form = $this->baseFormFactory->createAutosave('user-profile-update-form', (int) $user['id']);
 
@@ -37,9 +42,11 @@ final class UserProfileUpdateFormFactory
 		$form->addText('acronym', 'Skratka')
 			->setDefaultValue((string) $user['acronym'])
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
-		$form->addEmail('email', 'Email')
-			->setDefaultValue((string) $user['email'])
-			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
+		if (!$ownProfile) {
+			$form->addEmail('email', 'Email')
+				->setDefaultValue((string) $user['email'])
+				->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
+		}
 		$form->addText('color', 'Farba pozadia skratky')
 			->setDefaultValue((string) $user['color'])
 			->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
@@ -72,14 +79,31 @@ final class UserProfileUpdateFormFactory
 		return $form;
 	}
 
+	/** @param callable(Form, UserEmailUpdateForm): void $onSuccess */
+	public function createEmailForm(string $email, callable $onSuccess): Form
+	{
+		$form = $this->baseFormFactory->create();
+		$form->addEmail('email', 'Email')
+			->setRequired('Zadajte e-mail.')
+			->addRule(Form::MaxLength, 'E-mail môže mať najviac %d znakov.', self::EMAIL_MAX_LENGTH)
+			->setDefaultValue($email)
+			->setHtmlAttribute('autocomplete', 'email')
+			->setHtmlAttribute('class', 'form-control updateInput');
+		$this->addCurrentPasswordControl($form);
+		$form->addSubmit('save', 'Zmeniť e-mail')
+			->setHtmlAttribute('class', 'btn btn-success btn-sm');
+
+		$form->onSuccess[] = static function (Form $form, ArrayHash $values) use ($onSuccess): void {
+			$onSuccess($form, new UserEmailUpdateForm((string) $values->email, (string) $values->currentPassword));
+		};
+		return $form;
+	}
+
 	/** @param callable(Form, UserPasswordUpdateForm): void $onSuccess */
 	public function createPasswordForm(callable $onSuccess): Form
 	{
 		$form = $this->baseFormFactory->create();
-		$form->addPassword('currentPassword', 'Aktuálne heslo')
-			->setRequired('Zadajte aktuálne heslo.')
-			->setHtmlAttribute('autocomplete', 'current-password')
-			->setHtmlAttribute('class', 'form-control updateInput');
+		$this->addCurrentPasswordControl($form);
 		$this->addNewPasswordControls($form, 'Zmeniť heslo');
 
 		$form->onSuccess[] = static function (Form $form, ArrayHash $values) use ($onSuccess): void {
@@ -98,6 +122,14 @@ final class UserProfileUpdateFormFactory
 			$onSuccess($form, (string) $values->password);
 		};
 		return $form;
+	}
+
+	private function addCurrentPasswordControl(Form $form): void
+	{
+		$form->addPassword('currentPassword', 'Aktuálne heslo')
+			->setRequired('Zadajte aktuálne heslo.')
+			->setHtmlAttribute('autocomplete', 'current-password')
+			->setHtmlAttribute('class', 'form-control updateInput');
 	}
 
 	private function addNewPasswordControls(Form $form, string $submitLabel): void

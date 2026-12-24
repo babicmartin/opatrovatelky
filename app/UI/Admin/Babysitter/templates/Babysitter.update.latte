@@ -1,11 +1,11 @@
 {varType int $id}
-{varType array $babysitter}
+{varType App\Model\DTO\Babysitter\BabysitterDetail $babysitter}
 {varType string $activeTab}
 {varType string $pageTitleText}
 {varType bool $canManageBabysitter}
 {varType bool $canOpenFamily}
 {varType bool $canOpenTurnus}
-{varType array $turnusRows}
+{varType App\Model\DTO\Turnus\RelatedTurnusRow[] $turnusRows}
 {varType bool $pdfExists}
 {varType ?\DateTimeImmutable $pdfGeneratedAt}
 {varType ?\DateTimeImmutable $hhsGeneratedAt}
@@ -19,11 +19,11 @@
 		<a href="{plink :Admin:Babysitter:update, id: $id, tab: 'info'}" class="btn btn-sm btn-success">Základné informácie</a>
 		<a href="{plink :Admin:Babysitter:update, id: $id, tab: 'education'}" class="btn btn-sm btn-success">Vzdelanie</a>
 		<a href="{plink :Admin:Babysitter:update, id: $id, tab: 'profil'}" class="btn btn-sm btn-success">Profil</a>
-		<a n:if="(int) $babysitter['type'] === 2" href="{plink :Admin:Babysitter:update, id: $id, tab: 'work-profile'}" class="btn btn-sm btn-success">Odborné zameranie</a>
+		<a n:if="$babysitter->isWorker()" href="{plink :Admin:Babysitter:update, id: $id, tab: 'work-profile'}" class="btn btn-sm btn-success">Odborné zameranie</a>
 		<a href="{plink :Admin:Babysitter:update, id: $id, tab: 'documents'}" class="btn btn-sm btn-success">Dokumenty</a>
-		<a n:if="(int) $babysitter['type'] === 1" href="{plink :Admin:Babysitter:update, id: $id, tab: 'pdf'}" class="btn btn-sm btn-success">PDF</a>
+		<a n:if="$babysitter->isBabysitter()" href="{plink :Admin:Babysitter:update, id: $id, tab: 'pdf'}" class="btn btn-sm btn-success">PDF</a>
 		<a href="{plink :Admin:Babysitter:update, id: $id, tab: 'video'}" class="btn btn-sm btn-success">Video</a>
-		<a n:if="(int) $babysitter['type'] === 1" href="{plink :Admin:Babysitter:update, id: $id, tab: 'hhs'}" class="btn btn-sm btn-success">Partnerské údaje HHS</a>
+		<a n:if="$babysitter->isBabysitter()" href="{plink :Admin:Babysitter:update, id: $id, tab: 'hhs'}" class="btn btn-sm btn-success">Partnerské údaje HHS</a>
 
 		<div class="space20">&nbsp;</div>
 
@@ -37,7 +37,7 @@
 				</div>
 				<div class="col-xl-8 col-md-12">
 					<div class="divone">
-						<h3 style="font-size:18px; margin:0 0 15px;">{if (int) $babysitter['type'] === 1}Evidencia opatrovania{else}Evidencia turnusov{/if}</h3>
+						<h3 style="font-size:18px; margin:0 0 15px;">{if $babysitter->isBabysitter()}Evidencia opatrovania{else}Evidencia turnusov{/if}</h3>
 						{form createBabysitterTurnusForm}
 							{input create}
 						{/form}
@@ -49,25 +49,25 @@
 										<th class="tcenter">Status</th>
 										<th class="tcenter w90">Od</th>
 										<th class="tcenter w90">Do</th>
-										<th class="tcenter">{if (int) $babysitter['type'] === 1}Rodina{else}Projekt DE{/if}</th>
-										<th class="tcenter">{if (int) $babysitter['type'] === 1}Opatrovateľka{else}Pracovník{/if}</th>
-										<th n:if="(int) $babysitter['type'] === 2" class="tcenter">Pozícia</th>
+										<th class="tcenter">{if $babysitter->isBabysitter()}Rodina{else}Projekt DE{/if}</th>
+										<th class="tcenter">{if $babysitter->isBabysitter()}Opatrovateľka{else}Pracovník{/if}</th>
+										<th n:if="$babysitter->isWorker()" class="tcenter">Pozícia</th>
 										<th class="tcenter">Možnosti</th>
 									</tr>
 								</thead>
 								<tbody>
-									<tr n:foreach="$turnusRows as $turnus" n:attr="data-bs-toggle: $turnus['isInvoiceUnpaid'] ? 'tooltip', data-bs-title: $turnus['isInvoiceUnpaid'] ? 'Stav faktúry: ' . ($turnus['invoiceStatusLabel'] ?: 'bez statusu FA'), style: $turnus['isInvoiceUnpaid'] ? 'background:#d6f2fa'">
-										<td class="tcenter"><span n:if="$turnus['status'] !== ''" class="badge" style="background-color:{$turnus['statusColor']|noescape}">{$turnus['status']}</span></td>
-										<td class="tcenter">{$turnus['dateFrom']|date:'j.n.Y'}</td>
-										<td class="tcenter">{$turnus['dateTo']|date:'j.n.Y'}</td>
+									<tr n:foreach="$turnusRows as $turnus" n:attr="data-bs-toggle: $turnus->isInvoiceUnpaid ? 'tooltip', data-bs-title: $turnus->isInvoiceUnpaid ? 'Stav faktúry: ' . ($turnus->invoiceStatusLabel ?: 'bez statusu FA'), style: $turnus->isInvoiceUnpaid ? 'background:#d6f2fa'">
+										<td class="tcenter"><span n:if="$turnus->statusLabel !== ''" class="badge" style={['background-color' => $turnus->statusColor]}>{$turnus->statusLabel}</span></td>
+										<td class="tcenter">{$turnus->dateFrom|date:'j.n.Y'}</td>
+										<td class="tcenter">{$turnus->dateTo|date:'j.n.Y'}</td>
 										<td class="tcenter">
-											<a n:if="$canOpenFamily && $turnus['familyId'] > 0 && !$turnus['isFamilyDeleted']" href="{plink :Admin:Family:update, id: $turnus['familyId']}" class="filterLink">{if (int) $babysitter['type'] === 1}{$turnus['familyName']}{else}{$turnus['familyProjectNumber']}{/if}</a>
-											<span n:if="!$canOpenFamily || $turnus['familyId'] <= 0 || $turnus['isFamilyDeleted']">{if (int) $babysitter['type'] === 1}{$turnus['familyName']}{else}{$turnus['familyProjectNumber']}{/if}</span>
+											<a n:if="$canOpenFamily && $turnus->familyId > 0 && !$turnus->isFamilyDeleted" href="{plink :Admin:Family:update, id: $turnus->familyId}" class="filterLink">{if $babysitter->isBabysitter()}{$turnus->familyName}{else}{$turnus->familyProjectNumber}{/if}</a>
+											<span n:if="!$canOpenFamily || $turnus->familyId <= 0 || $turnus->isFamilyDeleted">{if $babysitter->isBabysitter()}{$turnus->familyName}{else}{$turnus->familyProjectNumber}{/if}</span>
 										</td>
-										<td class="tcenter">{$turnus['babysitterName']}</td>
-										<td n:if="(int) $babysitter['type'] === 2" class="tcenter">{$turnus['workPosition']}</td>
+										<td class="tcenter">{$turnus->babysitterName}</td>
+										<td n:if="$babysitter->isWorker()" class="tcenter">{$turnus->workPosition}</td>
 										<td class="tcenter">
-											<a n:if="$canOpenTurnus" href="{plink :Admin:Turnus:update, id: $turnus['id']}" class="btn btn-success btn-sm">&gt;</a>
+											<a n:if="$canOpenTurnus" href="{plink :Admin:Turnus:update, id: $turnus->id}" class="btn btn-success btn-sm">&gt;</a>
 										</td>
 									</tr>
 								</tbody>
@@ -213,16 +213,16 @@
 							</div>
 							<div class="col-xl-2 col-md-12">
 								<div class="divone">
-									<div n:if="(int) $babysitter['type'] === 1" class="mb10">{label dailyCare class => 'inputLabel' /}{input dailyCare}</div>
-									<div n:if="(int) $babysitter['type'] === 1" class="mb10">{label hourlyCare class => 'inputLabel' /}{input hourlyCare}</div>
-									<div n:if="(int) $babysitter['type'] === 2" class="mb10">{label accommodationType class => 'inputLabel' /}{input accommodationType}</div>
+									<div n:if="$babysitter->isBabysitter()" class="mb10">{label dailyCare class => 'inputLabel' /}{input dailyCare}</div>
+									<div n:if="$babysitter->isBabysitter()" class="mb10">{label hourlyCare class => 'inputLabel' /}{input hourlyCare}</div>
+									<div n:if="$babysitter->isWorker()" class="mb10">{label accommodationType class => 'inputLabel' /}{input accommodationType}</div>
 									<div class="mb10">{label timeScale class => 'inputLabel' /}{input timeScale}</div>
 									<div class="mb10">{label workPlace class => 'inputLabel' /}{input workPlace}</div>
 								</div>
 							</div>
 							<div class="col-xl-5 col-md-12">
 								<div class="divone">
-									<div n:if="(int) $babysitter['type'] === 2" class="mb10">{label jobPositionInterest class => 'inputLabel' /}{input jobPositionInterest}</div>
+									<div n:if="$babysitter->isWorker()" class="mb10">{label jobPositionInterest class => 'inputLabel' /}{input jobPositionInterest}</div>
 									<div class="mb10">{label workDescription class => 'inputLabel' /}{input workDescription}</div>
 									<div class="mb10">{label generalActivities class => 'inputLabel' /}{input generalActivities}</div>
 									<div class="mb10">{label ratingAgency class => 'inputLabel' /}{input ratingAgency}</div>
@@ -230,10 +230,10 @@
 							</div>
 							<div class="col-xl-3 col-md-12">
 								<div class="divone">
-									<div n:if="(int) $babysitter['type'] === 2" class="mb10">{label workShoes class => 'inputLabel' /}{input workShoes}</div>
-									<div n:if="(int) $babysitter['type'] === 2" class="mb10">{label shoeSize class => 'inputLabel' /}{input shoeSize}</div>
-									<div n:if="(int) $babysitter['type'] === 2" class="mb10">{label germanTaxId class => 'inputLabel' /}{input germanTaxId}</div>
-									<div n:if="(int) $babysitter['type'] === 1" class="mb10">{include checkboxList, control: $form['diseaseIds']}</div>
+									<div n:if="$babysitter->isWorker()" class="mb10">{label workShoes class => 'inputLabel' /}{input workShoes}</div>
+									<div n:if="$babysitter->isWorker()" class="mb10">{label shoeSize class => 'inputLabel' /}{input shoeSize}</div>
+									<div n:if="$babysitter->isWorker()" class="mb10">{label germanTaxId class => 'inputLabel' /}{input germanTaxId}</div>
+									<div n:if="$babysitter->isBabysitter()" class="mb10">{include checkboxList, control: $form['diseaseIds']}</div>
 								</div>
 							</div>
 						</div>
@@ -280,7 +280,7 @@
 						{/form}
 					</div>
 				</div>
-				<div n:class="(int) $babysitter['type'] === 1 ? col-xl-4 : col-xl-8, col-md-12">
+				<div n:class="$babysitter->isBabysitter() ? col-xl-4 : col-xl-8, col-md-12">
 					<div class="divone">
 						<h3 style="font-size:18px; margin:0 0 15px;">Pdf</h3>
 						<a href="{link generatePdf!, id: $id}" id="pdfGenerateBtn" class="btn btn-success btn-sm">
@@ -299,7 +299,7 @@
 						{/if}
 					</div>
 				</div>
-				<div n:if="(int) $babysitter['type'] === 1" class="col-xl-4 col-md-12">
+				<div n:if="$babysitter->isBabysitter()" class="col-xl-4 col-md-12">
 					<div class="divone">
 						<h3 style="font-size:18px; margin:0 0 15px;">Prezentácia pre HHS</h3>
 						{form generateHhsPresentationForm}
@@ -347,11 +347,11 @@
 	<div class="divone">
 		<div class="mb10">
 			<div class="inputLabel">Meno</div>
-			<input type="text" class="form-control" disabled value="{$babysitter['name']} {$babysitter['surname']}">
+			<input type="text" class="form-control" disabled value="{$babysitter->name} {$babysitter->surname}">
 		</div>
 		<div class="mb10">
 			<div class="inputLabel">Číslo klienta</div>
-			<input type="text" class="form-control updateInput" disabled value="{$babysitter['clientNumber']}">
+			<input type="text" class="form-control updateInput" disabled value="{$babysitter->clientNumber}">
 		</div>
 		{include profileImage}
 	</div>

@@ -247,6 +247,54 @@ final class LoginSessionHttpTest extends DatabaseTestCase
 	}
 
 
+	public function testEveryRequestStartsTheTwoHoursWithoutActivityAgain(): void
+	{
+		$this->assertLoginSucceeds();
+		$this->shiftLoginExpiration(time() + 60);
+
+		self::assertSame(200, $this->web->get('/change-log')->getStatusCode());
+		self::assertEqualsWithDelta(time() + 2 * 3600, $this->readLoginExpiration(), 5);
+	}
+
+
+	public function testLoginEndsAfterTwoHoursWithoutActivityAndReturnsToTheOpenedPage(): void
+	{
+		$this->assertLoginSucceeds();
+		self::assertEqualsWithDelta(time() + 2 * 3600, $this->readLoginExpiration(), 5);
+		$this->shiftLoginExpiration(time() - 1);
+
+		$response = $this->web->get('/change-log');
+		self::assertSame(302, $response->getStatusCode());
+		$login = $response->getHeaderLine('Location');
+		self::assertSame('/login/', parse_url($login, PHP_URL_PATH));
+		$this->assertMediaCookieRemoved($response);
+
+		$signedIn = $this->web->submitForm($login, 'frm-login-form', ['email' => self::Email, 'password' => self::Password]);
+		self::assertSame('/change-log', rtrim((string) parse_url($signedIn->getHeaderLine('Location'), PHP_URL_PATH), '/'));
+	}
+
+
+	public function testAutosaveAfterTheLoginEndedSavesNothingAndSaysSo(): void
+	{
+		$this->assertLoginSucceeds();
+		$this->shiftLoginExpiration(time() - 1);
+
+		$response = $this->web->post('/user-management/update/' . $this->userId, [
+			'_do' => 'autosavePartial',
+			'__autosave_context' => 'user.profile',
+			'__autosave_field' => 'name',
+			'__autosave_value' => 'Changed',
+			'id' => (string) $this->userId,
+		], ['X-Requested-With' => 'XMLHttpRequest', 'Sec-Fetch-Site' => 'same-origin']);
+
+		$payload = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+		self::assertIsArray($payload);
+		self::assertTrue($payload['signedOut'] ?? null);
+		self::assertArrayNotHasKey('success', $payload);
+		self::assertNotSame('Changed', $this->getDatabase()->table(UserTableMap::TABLE_NAME)->get($this->userId)?->{UserTableMap::COL_NAME});
+	}
+
+
 	public function testRoleChangeTakesEffectOnTheNextRequestWithoutAnotherLogin(): void
 	{
 		$this->assertLoginSucceeds();
@@ -573,6 +621,36 @@ final class LoginSessionHttpTest extends DatabaseTestCase
 			'hash' => (string) $row->{UserTableMap::COL_PASSWORD},
 			'version' => (int) $row->{UserTableMap::COL_SESSION_VERSION},
 		];
+	}
+
+
+	/** Moves the end of the login in the session file of this browser, so the test does not wait two hours. */
+	private function shiftLoginExpiration(int $timestamp): void
+	{
+		$file = $this->sessionFile();
+		$count = 0;
+		file_put_contents($file, preg_replace('~("expireTime";i:)\d+~', '${1}' . $timestamp, (string) file_get_contents($file), -1, $count));
+		self::assertSame(1, $count);
+	}
+
+
+	private function readLoginExpiration(): int
+	{
+		if (preg_match('~"expireTime";i:(\d+)~', (string) file_get_contents($this->sessionFile()), $matches) !== 1) {
+			self::fail('The session has no end of the login.');
+		}
+
+		return (int) $matches[1];
+	}
+
+
+	private function sessionFile(): string
+	{
+		$sessionId = $this->web->cookieValue($this->getContainer()->getByType(Session::class)->getName());
+		self::assertIsString($sessionId);
+		$file = dirname(__DIR__, 2) . '/temp/test-sessions/sess_' . $sessionId;
+		self::assertFileExists($file);
+		return $file;
 	}
 
 

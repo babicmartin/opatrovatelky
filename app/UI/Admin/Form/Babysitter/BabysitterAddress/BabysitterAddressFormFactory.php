@@ -2,6 +2,7 @@
 
 namespace App\UI\Admin\Form\Babysitter\BabysitterAddress;
 
+use App\Model\DTO\Babysitter\BabysitterDetail;
 use App\Model\Enum\Acl\Resource;
 use App\Model\Form\Factory\BaseFormFactory;
 use Nette\Application\UI\Form;
@@ -16,52 +17,51 @@ final readonly class BabysitterAddressFormFactory
 	}
 
 	/**
-	 * @param array<string, mixed> $babysitter
 	 * @param array<int, string> $genderOptions
 	 * @param array<int, string> $countryOptions
 	 */
-	public function create(array $babysitter, array $genderOptions, array $countryOptions): Form
+	public function create(BabysitterDetail $babysitter, array $genderOptions, array $countryOptions): Form
 	{
 		if (!$this->user->isAllowed(Resource::BABYSITTER->value)) {
 			throw new \Nette\Application\ForbiddenRequestException('Prístup zamietnutý');
 		}
 
-		$form = $this->baseFormFactory->createAutosave('babysitter-address-form', (int) $babysitter['id']);
+		$form = $this->baseFormFactory->createAutosave('babysitter-address-form', $babysitter->id);
 		$form->getElementPrototype()->setAttribute('style', 'display:contents;');
 		foreach ([
-			'name' => 'Meno',
-			'surname' => 'Priezvisko',
-			'city' => 'Mesto',
-			'street' => 'Ulica',
-			'postalCode' => 'PSČ',
-			'phone' => 'Telefón',
-			'phone2' => 'Telefón č.2',
-			'email' => 'Email',
-			'height' => 'Výška',
-			'weight' => 'Váha',
-			'contactPersonName' => 'Kont. osoba - meno',
-			'contactPersonPhone' => 'Kont. osoba - telefón',
-		] as $name => $label) {
+			'name' => ['Meno', $babysitter->name],
+			'surname' => ['Priezvisko', $babysitter->surname],
+			'city' => ['Mesto', $babysitter->city],
+			'street' => ['Ulica', $babysitter->street],
+			'postalCode' => ['PSČ', $babysitter->postalCode],
+			'phone' => ['Telefón', $babysitter->phone],
+			'phone2' => ['Telefón č.2', $babysitter->phone2],
+			'email' => ['Email', $babysitter->email],
+			'height' => ['Výška', $babysitter->height],
+			'weight' => ['Váha', $babysitter->weight],
+			'contactPersonName' => ['Kont. osoba - meno', $babysitter->contactPersonName],
+			'contactPersonPhone' => ['Kont. osoba - telefón', $babysitter->contactPersonPhone],
+		] as $name => [$label, $value]) {
 			$form->addText($name, $label)
-				->setDefaultValue((string) $babysitter[$name])
+				->setDefaultValue($value)
 				->setHtmlAttribute('class', 'form-control updateInput js-autosave-control');
 		}
 		$form->addText('birthday', 'Dátum narodenia')
-			->setDefaultValue($babysitter['birthday'] instanceof \DateTimeImmutable ? $babysitter['birthday']->format('d.m.Y') : '')
+			->setDefaultValue($babysitter->birthday?->format('d.m.Y') ?? '')
 			->setHtmlAttribute('class', 'form-control updateDate datepicker js-autosave-control')
 			->setHtmlAttribute('autocomplete', 'off');
 		$form->addSelect('pohlavie', 'Pohlavie', $genderOptions)
-			->setDefaultValue((int) $babysitter['pohlavie'])
+			->setDefaultValue($babysitter->genderId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		$form->addSelect('country', 'Národnosť', $countryOptions)
-			->setDefaultValue((int) $babysitter['country'])
+			->setDefaultValue($babysitter->countryId)
 			->setHtmlAttribute('class', 'form-select updateSelect js-autosave-control');
 		foreach ([
-			'about' => ['O sebe', 'h200'],
-			'requirements' => ['Požiadavky', 'h200'],
-		] as $name => [$label, $heightClass]) {
+			'about' => ['O sebe', 'h200', $babysitter->about],
+			'requirements' => ['Požiadavky', 'h200', $babysitter->requirements],
+		] as $name => [$label, $heightClass, $value]) {
 			$form->addTextArea($name, $label)
-				->setDefaultValue((string) $babysitter[$name])
+				->setDefaultValue($value)
 				->setHtmlAttribute('class', 'form-control updateInput js-autosave-control ' . $heightClass);
 		}
 

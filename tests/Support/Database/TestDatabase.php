@@ -23,6 +23,9 @@ final class TestDatabase
 {
 	private static bool $schemaReady = false;
 
+	/** One connection for the whole process; a new one for every write used up the ports of the computer. */
+	private static ?PDO $pdo = null;
+
 	public static function ensureSchema(): void
 	{
 		if (self::$schemaReady) {
@@ -72,7 +75,7 @@ final class TestDatabase
 	{
 		self::ensureSchema();
 
-		return self::createPdo(self::env('TEST_DATABASE_DSN', 'mysql:host=127.0.0.1;port=3307;dbname=opatrovatelky_nette_test'));
+		return self::$pdo ??= self::createPdo(self::env('TEST_DATABASE_DSN', 'mysql:host=127.0.0.1;port=3307;dbname=opatrovatelky_nette_test'));
 	}
 
 	/**

@@ -3,10 +3,11 @@
 namespace App\UI\Admin\Babysitter;
 
 use App\Model\DataProvider\Directory\StorageDirProvider;
+use App\Model\DTO\Babysitter\BabysitterDetail;
 use App\Model\Enum\Acl\Resource;
-use App\Model\Enum\Babysitter\PersonType;
 use App\Model\Enum\Codelist\Codelist;
 use App\Model\Form\Factory\BaseFormFactory;
+use App\Model\Query\Turnus\RelatedTurnusQuery;
 use App\Model\Repository\BabysitterRepository;
 use App\Model\Repository\OptionRepository;
 use App\Model\Repository\UserRepository;
@@ -49,11 +50,11 @@ class BabysitterPresenter extends AdminPresenter
 
 	private string $activeTab = 'main';
 
-	/** @var array<string, mixed>|null */
-	private ?array $babysitter = null;
+	private ?BabysitterDetail $babysitter = null;
 
 	public function __construct(
 		private readonly BabysitterRepository $babysitterRepository,
+		private readonly RelatedTurnusQuery $relatedTurnusQuery,
 		private readonly OptionRepository $optionRepository,
 		private readonly UserRepository $userRepository,
 		private readonly BabysitterMainFormFactory $babysitterMainFormFactory,
@@ -142,7 +143,7 @@ class BabysitterPresenter extends AdminPresenter
 
 		$this->babysitterId = $id;
 		$this->babysitterRepository->generateClientNumberIfMissing($id);
-		$this->babysitter = $this->babysitterRepository->findUpdateRow($id);
+		$this->babysitter = $this->babysitterRepository->find($id);
 		if ($this->babysitter === null) {
 			$this->error('Opatrovateľka neexistuje.', 404);
 		}
@@ -151,20 +152,20 @@ class BabysitterPresenter extends AdminPresenter
 
 		$this->template->id = $id;
 		$this->template->babysitter = $this->babysitter;
-		$this->template->profileImagePath = $this->babysitterPhotoFinder->find((string) $this->babysitter['image'])
+		$this->template->profileImagePath = $this->babysitterPhotoFinder->find($this->babysitter->image)
 			?? $this->storageDirProvider->getUserImagesEmpty();
-		if ($tab === 'hhs' && (int) $this->babysitter['type'] === 1) {
+		if ($tab === 'hhs' && $this->babysitter->isBabysitter()) {
 			$this->activeTab = 'hhs';
 		}
 		$this->template->activeTab = $this->activeTab;
-		$this->template->pageTitleText = (int) $this->babysitter['type'] === 1 ? 'Opatrovateľka' : 'Pracovník';
+		$this->template->pageTitleText = $this->babysitter->isBabysitter() ? 'Opatrovateľka' : 'Pracovník';
 		$this->template->canManageBabysitter = $this->getUser()->isAllowed(Resource::BABYSITTER->value);
 		$this->template->canOpenFamily = $this->getUser()->isAllowed(Resource::FAMILY->value);
 		$this->template->canOpenTurnus = $this->getUser()->isAllowed(Resource::TURNUS->value);
-		$this->template->turnusRows = $this->activeTab === 'main' ? $this->babysitterRepository->findTurnusRowsForBabysitter($id) : [];
+		$this->template->turnusRows = $this->activeTab === 'main' ? $this->relatedTurnusQuery->findForBabysitter($id) : [];
 		$this->template->pdfExists = $this->babysitterPdfService->exists($id);
 		$this->template->pdfGeneratedAt = $this->babysitterPdfService->getGeneratedAt($id);
-		if ($this->activeTab === 'pdf' && (int) $this->babysitter['type'] === 1) {
+		if ($this->activeTab === 'pdf' && $this->babysitter->isBabysitter()) {
 			$this->template->hhsGeneratedAt = $this->hhsPresentationService->getGeneratedAt($id);
 		}
 	}
@@ -224,11 +225,11 @@ class BabysitterPresenter extends AdminPresenter
 	 */
 	private function assertPdfAvailable(int $id): void
 	{
-		$babysitter = $this->babysitterRepository->findUpdateRow($id);
+		$babysitter = $this->babysitterRepository->find($id);
 		if ($babysitter === null) {
 			$this->refusePdf('Opatrovateľka neexistuje.', 404);
 		}
-		if ((int) $babysitter['type'] !== PersonType::BABYSITTER->value) {
+		if (!$babysitter->isBabysitter()) {
 			$this->refusePdf('PDF je dostupné iba pre opatrovateľky.', 403);
 		}
 	}
@@ -281,7 +282,7 @@ class BabysitterPresenter extends AdminPresenter
 	private function assertHhsProfileAccess(): void
 	{
 		$this->assertCanManage();
-		if ((int) $this->getBabysitter()['type'] !== 1) {
+		if (!$this->getBabysitter()->isBabysitter()) {
 			$this->error('Partnerské údaje HHS sú dostupné iba pre opatrovateľky.', 403);
 		}
 	}
@@ -297,7 +298,7 @@ class BabysitterPresenter extends AdminPresenter
 			$this->optionRepository->findOptions(Codelist::AGENCY, withEmpty: true),
 			$this->optionRepository->findOptions(Codelist::WORKING_STATUS, withEmpty: true),
 			$this->optionRepository->findOptions(Codelist::BABYSITTER_STATUS, withEmpty: true),
-			$this->userRepository->findOptions([(int) $babysitter['firstContactUserId']]),
+			$this->userRepository->findOptions([$babysitter->firstContactUserId]),
 			$this->optionRepository->findOptions(Codelist::YES_NO, withEmpty: true),
 		);
 	}
@@ -358,7 +359,7 @@ class BabysitterPresenter extends AdminPresenter
 			$this->optionRepository->findOptions(Codelist::YES_NO, withEmpty: true),
 			$this->optionRepository->findOptions(Codelist::ACCOMMODATION_TYPE, withEmpty: true),
 			$this->optionRepository->findOptions(Codelist::DISEASE, withEmpty: true),
-			$this->babysitterRepository->findDiseaseIds((int) $babysitter['id']),
+			$this->babysitterRepository->findDiseaseIds($babysitter->id),
 		);
 	}
 
@@ -377,8 +378,8 @@ class BabysitterPresenter extends AdminPresenter
 		return $this->babysitterWorkProfileFormFactory->create(
 			$babysitter,
 			$this->optionRepository->findOptions(Codelist::WORK_POSITION, withEmpty: true),
-			$this->babysitterRepository->findQualificationIds((int) $babysitter['id']),
-			$this->babysitterRepository->findPreferenceIds((int) $babysitter['id']),
+			$this->babysitterRepository->findQualificationIds($babysitter->id),
+			$this->babysitterRepository->findPreferenceIds($babysitter->id),
 		);
 	}
 
@@ -414,7 +415,7 @@ class BabysitterPresenter extends AdminPresenter
 
 			$upload = $values->image;
 			assert($upload instanceof FileUpload);
-			$id = (int) $this->getBabysitter()['id'];
+			$id = $this->getBabysitter()->id;
 
 			try {
 				$this->imageReplacementService->replace($upload, new ImageReplacement(
@@ -423,7 +424,7 @@ class BabysitterPresenter extends AdminPresenter
 					entityId: $id,
 					directory: $this->storageDirProvider->getUserImages(),
 					filePrefix: 'babysitter-' . $id,
-					currentPath: $this->babysitterPhotoFinder->find((string) $this->getBabysitter()['image']),
+					currentPath: $this->babysitterPhotoFinder->find($this->getBabysitter()->image),
 				), fn (string $fileName) => $this->babysitterRepository->updateImage($id, $fileName));
 			} catch (InvalidImageException $e) {
 				$form->addError($e->getMessage());
@@ -459,13 +460,10 @@ class BabysitterPresenter extends AdminPresenter
 		$this->redirect(':Admin:Turnus:update', $id);
 	}
 
-	/**
-	 * @return array<string, mixed>
-	 */
-	private function getBabysitter(): array
+	private function getBabysitter(): BabysitterDetail
 	{
 		if ($this->babysitter === null) {
-			$this->babysitter = $this->babysitterRepository->findUpdateRow($this->babysitterId);
+			$this->babysitter = $this->babysitterRepository->find($this->babysitterId);
 			if ($this->babysitter === null) {
 				$this->error('Opatrovateľka neexistuje.', 404);
 			}

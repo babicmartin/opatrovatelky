@@ -2,16 +2,17 @@
 
 namespace App\Model\DTO\Pdf;
 
+use App\Model\DTO\Babysitter\BabysitterDetail;
+
 final readonly class BabysitterPdfData
 {
 	/**
-	 * @param array<string, mixed> $babysitter
 	 * @param list<array{id:int,german:string}> $diseases
 	 * @param list<int> $selectedDiseaseIds
 	 * @param array<int, array{slovak:string,german:string}> $translations indexed by translation row id
 	 */
 	public function __construct(
-		public array $babysitter,
+		public BabysitterDetail $babysitter,
 		public string $countryName,
 		public string $smokerGerman,
 		public string $allergyGerman,

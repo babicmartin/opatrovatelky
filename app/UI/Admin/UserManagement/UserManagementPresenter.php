@@ -4,12 +4,14 @@ namespace App\UI\Admin\UserManagement;
 
 use App\Model\DataProvider\Directory\StorageDirProvider;
 use App\Model\Enum\Codelist\Codelist;
+use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserEmailUpdateForm;
 use App\Model\Form\DTO\Admin\UserManagement\UserProfileUpdate\UserPasswordUpdateForm;
 use App\Model\Repository\OptionRepository;
 use App\Model\Repository\UserRepository;
 use App\Model\Security\AccountPasswordService;
 use App\Model\Security\Authorization\UserAccessPolicy;
 use App\Model\Service\Audit\ChangeAuditLogger;
+use App\Model\Service\Autosave\AutosaveFieldUpdateService;
 use App\Model\Service\Image\ImageReplacement;
 use App\Model\Service\Image\ImageReplacementService;
 use App\Model\Service\Image\InvalidImageException;
@@ -42,6 +44,7 @@ final class UserManagementPresenter extends AdminPresenter
 		private readonly ChangeAuditLogger $changeAuditLogger,
 		private readonly UserAccessPolicy $policy,
 		private readonly ColorValidator $colorValidator,
+		private readonly AutosaveFieldUpdateService $fieldUpdateService,
 	) {
 		parent::__construct();
 	}
@@ -103,6 +106,19 @@ final class UserManagementPresenter extends AdminPresenter
 	{
 		return $this->userProfileUpdateFormFactory->createProfileForm(
 			$this->createUserTemplateData($this->getCurrentUserRow()),
+			$this->policy->isOwnAccount($this->getEditableUserId()),
+		);
+	}
+
+	protected function createComponentUserEmailUpdateForm(): Form
+	{
+		if (!$this->policy->isOwnAccount($this->getEditableUserId())) {
+			$this->error('Prístup zamietnutý', 403);
+		}
+
+		return $this->userProfileUpdateFormFactory->createEmailForm(
+			(string) $this->getCurrentUserRow()->{UserTableMap::COL_EMAIL},
+			$this->userEmailUpdateFormSucceeded(...),
 		);
 	}
 
@@ -170,6 +186,35 @@ final class UserManagementPresenter extends AdminPresenter
 		$this->redirect('update', $id);
 	}
 
+	private function userEmailUpdateFormSucceeded(Form $form, UserEmailUpdateForm $values): void
+	{
+		$userId = $this->getEditableUserId();
+		if (!$this->policy->isOwnAccount($userId)) {
+			$this->error('Prístup zamietnutý', 403);
+		}
+
+		// The password first: without it the answer must not tell whether another account has the e-mail.
+		if (!$this->accountPasswords->isCurrentPassword($userId, $values->currentPassword)) {
+			$this->addControlError($form, 'currentPassword', 'Aktuálne heslo nie je správne.');
+			return;
+		}
+
+		if (!$this->fieldUpdateService->saveField('user.profile', $userId, 'email', $values->email)) {
+			$this->addControlError($form, 'email', 'E-mail nie je platný alebo ho už má iný účet.');
+			return;
+		}
+
+		$this->flashMessage('E-mail bol zmenený. Pri ďalšom prihlásení použite nový.', 'success');
+		$this->redirect('this');
+	}
+
+	private function addControlError(Form $form, string $name, string $message): void
+	{
+		$control = $form[$name];
+		assert($control instanceof TextInput);
+		$control->addError($message);
+	}
+
 	private function userPasswordUpdateFormSucceeded(Form $form, UserPasswordUpdateForm $values): void
 	{
 		$userId = $this->getEditableUserId();
@@ -180,9 +225,7 @@ final class UserManagementPresenter extends AdminPresenter
 
 		$version = $this->accountPasswords->changeOwnPassword($userId, $values->currentPassword, $values->getPassword());
 		if ($version === null) {
-			$currentPassword = $form['currentPassword'];
-			assert($currentPassword instanceof TextInput);
-			$currentPassword->addError('Aktuálne heslo nie je správne.');
+			$this->addControlError($form, 'currentPassword', 'Aktuálne heslo nie je správne.');
 			return;
 		}
 
@@ -277,6 +320,15 @@ final class UserManagementPresenter extends AdminPresenter
 
 		if ($context === 'user.profile' && !$this->policy->canEditProfile($entityId, $permission)) {
 			$this->sendAutosavePartialError(403, 'Prístup zamietnutý.');
+		}
+
+		// The form for the own e-mail asks for the current password, a request sent by hand must not avoid it.
+		if (
+			$context === 'user.profile'
+			&& $this->getHttpRequest()->getPost('__autosave_field') === 'email'
+			&& $this->policy->isOwnAccount($entityId)
+		) {
+			$this->sendAutosavePartialError(403, 'Vlastný e-mail sa mení iba s aktuálnym heslom.');
 		}
 	}
 

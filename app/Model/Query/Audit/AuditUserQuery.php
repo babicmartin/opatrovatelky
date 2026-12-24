@@ -2,6 +2,7 @@
 
 namespace App\Model\Query\Audit;
 
+use App\Model\Enum\Audit\LoginEvent;
 use App\Model\Query\SqlConditions;
 use App\Model\Table\ChangeLogTableMap;
 use App\Model\Table\SecurityAuditLogTableMap;
@@ -13,6 +14,8 @@ use Nette\Database\Explorer;
  */
 final readonly class AuditUserQuery
 {
+	use AuditUserTrait;
+
 	public function __construct(
 		private Explorer $database,
 	) {
@@ -27,15 +30,14 @@ final readonly class AuditUserQuery
 	}
 
 	/**
-	 * @param non-empty-list<string> $eventTypes events the login log shows
 	 * @return array<int, string>
 	 */
-	public function findLoginUsers(array $eventTypes): array
+	public function findLoginUsers(): array
 	{
 		return $this->findUsers(
 			SecurityAuditLogTableMap::TABLE_NAME,
 			SecurityAuditLogTableMap::COL_USER_ID,
-			(new SqlConditions())->add('l.' . SecurityAuditLogTableMap::COL_EVENT_TYPE . ' IN (?)', $eventTypes),
+			(new SqlConditions())->add('l.' . SecurityAuditLogTableMap::COL_EVENT_TYPE . ' IN (?)', array_column(LoginEvent::cases(), 'value')),
 		);
 	}
 
@@ -49,24 +51,17 @@ final readonly class AuditUserQuery
 	{
 		$rows = $this->database->query(
 			'SELECT DISTINCT
-				u.' . UserTableMap::COL_ID . ' AS id,
-				u.' . UserTableMap::COL_NAME . ' AS name,
-				u.' . UserTableMap::COL_SECOND_NAME . ' AS second_name,
-				u.' . UserTableMap::COL_EMAIL . ' AS email,
-				u.' . UserTableMap::COL_ACRONYM . ' AS acronym
+				u.' . UserTableMap::COL_ID . ' AS id,' . self::USER_COLUMNS . '
 			FROM ' . $table . ' l
 			INNER JOIN ' . UserTableMap::TABLE_NAME . ' u ON u.' . UserTableMap::COL_ID . ' = l.' . $userColumn . '
 			WHERE ?
 			ORDER BY u.' . UserTableMap::COL_SECOND_NAME . ' ASC, u.' . UserTableMap::COL_NAME . ' ASC',
 			$conditions->toLiteral(),
-		);
+		)->fetchAll();
 
 		$options = [];
 		foreach ($rows as $row) {
-			$options[(int) $row->id] = trim($row->name . ' ' . $row->second_name)
-				?: (string) $row->email
-				?: (string) $row->acronym
-				?: 'Používateľ #' . $row->id;
+			$options[(int) $row->id] = $this->readUserName($row) ?: 'Používateľ #' . $row->id;
 		}
 
 		return $options;

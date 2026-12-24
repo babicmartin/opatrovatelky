@@ -1,6 +1,6 @@
 # Architektúra dátovej vrstvy
 
-Záväzné pravidlá pre `app/Model/Repository`, `app/Model/Query` a `app/Model/DTO`. Staršie repozitáre ich ešte nespĺňajú, prechádzajú na ne po etapách. Dôvody, stav a poradie sú vo [workflow/_active/_repository](../../workflow/_active/_repository/ANALYZA_A_WORKFLOW.md).
+Záväzné pravidlá pre `app/Model/Repository`, `app/Model/Query` a `app/Model/DTO`. Prechod na ne je dokončený (25. 12. 2026), nový kód ich dodržiava od začiatku. Dôvody a priebeh sú vo [workflow/_active/_repository](../../workflow/_active/_repository/ANALYZA_A_WORKFLOW.md).
 
 Vzor: `app/Model/Query/Family/FamilyCountQuery.php` (počty), `app/Model/Repository/MissingRegistryRepository.php` (záznamy).
 

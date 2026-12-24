@@ -1,0 +1,5 @@
+{
+	"lint-php": {
+		"exclude": ["*.php", "*.phpt"]
+	}
+}
